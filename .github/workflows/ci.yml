@@ -1,0 +1,21 @@
+name: EasyPOS CI Verification
+
+on:
+  pull_request:
+    branches: [ main, develop ]
+  push:
+    branches: [ main, develop ]
+
+jobs:
+  verify-structure-and-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify required SCM directories exist
+        run: |
+          test -d docs
+          test -d src
+          test -d tests
+          test -d releases
