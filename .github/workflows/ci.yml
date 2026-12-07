@@ -19,3 +19,13 @@ jobs:
           test -d src
           test -d tests
           test -d releases
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run backend smoke check and unit tests
+        run: |
+          python src/backend/manage.py check
+          python -m unittest discover -s tests/backend -v
