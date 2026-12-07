@@ -1,0 +1,34 @@
+# Python & Django
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+venv/
+.venv/
+env/
+*.sqlite3
+db.sqlite3
+
+# Node, React & Vite
+node_modules/
+dist/
+build/
+coverage/
+*.local
+
+# Environment & Secrets (EPOS-SCMP-001 Section 1.3)
+.env
+.env.*
+!.env.example
+
+# IDE & Editor Settings
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Logs & OS Artifacts
+*.log
+.DS_Store
+Thumbs.db
