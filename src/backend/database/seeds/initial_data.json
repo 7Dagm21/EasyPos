@@ -1,0 +1,38 @@
+{
+  "users": [
+    {
+      "username": "cashier1",
+      "full_name": "Demo Cashier",
+      "role": "cashier",
+      "is_active": true,
+      "pin_hash": "03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4"
+    },
+    {
+      "username": "inactive_user",
+      "full_name": "Inactive Cashier",
+      "role": "cashier",
+      "is_active": false,
+      "pin_hash": "03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4"
+    }
+  ],
+  "products": [
+    {
+      "sku": "SKU-101",
+      "name": "Roasted Coffee (250g)",
+      "unit_price": 320.0,
+      "stock": 25
+    },
+    {
+      "sku": "SKU-102",
+      "name": "Bottled Water (500ml)",
+      "unit_price": 25.0,
+      "stock": 60
+    },
+    {
+      "sku": "SKU-103",
+      "name": "Whole Milk (1L)",
+      "unit_price": 95.0,
+      "stock": 12
+    }
+  ]
+}
