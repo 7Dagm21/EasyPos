@@ -9,6 +9,7 @@ venv/
 env/
 *.sqlite3
 db.sqlite3
+staticfiles/
 
 # Node, React & Vite
 node_modules/
@@ -16,6 +17,7 @@ dist/
 build/
 coverage/
 *.local
+frontend/src/routeTree.gen.ts
 
 # Environment & Secrets (EPOS-SCMP-001 Section 1.3)
 .env

@@ -6,8 +6,7 @@ import sys
 import unittest
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
-BACKEND_DIR = REPO_ROOT / "src" / "backend"
+BACKEND_DIR = Path(__file__).resolve().parents[1]
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
@@ -20,7 +19,7 @@ class EasyPOSCoreTests(unittest.TestCase):
     """Verify authentication, inventory reservation, and checkout calculations."""
 
     def setUp(self) -> None:
-        seed_path = BACKEND_DIR / "database" / "seeds" / "initial_data.json"
+        seed_path = BACKEND_DIR / "fixtures" / "initial_data.json"
         self.seed = copy.deepcopy(json.loads(seed_path.read_text(encoding="utf-8")))
 
     def test_authenticate_active_cashier_succeeds(self) -> None:

@@ -1,0 +1,1 @@
+"""EasyPOS Django configuration package."""
