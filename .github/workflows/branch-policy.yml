@@ -1,0 +1,117 @@
+name: Branch Protection Policy
+
+on:
+  pull_request_target:
+    branches: [ main, master, prod ]
+  push:
+    branches: [ main, master, prod ]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  push-policy:
+    name: Verify Protected Branch Push
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Verify push came from a merged PR
+        uses: ./.github/actions/verify-pr-merge
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+  pr-policy:
+    name: Verify Pull Request Refs & Fork Safety
+    if: github.event_name == 'pull_request_target'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate target/head refs and fork restrictions
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_REF: ${{ github.head_ref }}
+          BASE_REPO: ${{ github.event.pull_request.base.repo.full_name }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          IS_FORK: ${{ github.event.pull_request.head.repo.fork }}
+        run: |
+          set -euo pipefail
+
+          if [[ "$BASE_REPO" != "$REPO" ]]; then
+            echo "::error::Base repository '${BASE_REPO}' does not match '${REPO}'."
+            exit 1
+          fi
+
+          if [[ ! "$BASE_REF" =~ ^(main|master|prod)$ ]]; then
+            echo "::error::Target ref '${BASE_REF}' is not a valid protected branch."
+            exit 1
+          fi
+
+          if [[ -z "$HEAD_REF" ]]; then
+            echo "::error::Head ref cannot be empty."
+            exit 1
+          fi
+
+          # Detect forks even if the fork repo was deleted (HEAD_REPO empty) or fork flag differs
+          FORK_PR="false"
+          if [[ "$IS_FORK" == "true" || -z "$HEAD_REPO" || "$HEAD_REPO" != "$REPO" ]]; then
+            FORK_PR="true"
+          fi
+
+          if [[ "$FORK_PR" == "false" && "$HEAD_REF" == "$BASE_REF" ]]; then
+            echo "::error::Head ref '${HEAD_REF}' cannot be identical to base ref '${BASE_REF}'."
+            exit 1
+          fi
+
+          if [[ "$FORK_PR" == "true" ]]; then
+            if [[ "$HEAD_REF" =~ ^(main|master|prod)$ ]]; then
+              echo "::error::Fork PRs cannot originate from a protected branch ref name ('${HEAD_REF}')."
+              exit 1
+            fi
+
+            TOUCHED_PROTECTED=$(python3 - <<'PY'
+          import json, os, urllib.request
+
+          repo = os.environ["REPO"]
+          pr = os.environ["PR_NUMBER"]
+          token = os.environ["GH_TOKEN"]
+          page = 1
+          flagged = []
+
+          while True:
+              url = f"https://api.github.com/repos/{repo}/pulls/{pr}/files?per_page=100&page={page}"
+              req = urllib.request.Request(
+                  url,
+                  headers={
+                      "Accept": "application/vnd.github+json",
+                      "Authorization": f"Bearer {token}",
+                  },
+              )
+              with urllib.request.urlopen(req, timeout=15) as resp:
+                  files = json.load(resp)
+              if not files:
+                  break
+              for item in files:
+                  path = item.get("filename", "")
+                  if path.startswith(".github/"):
+                      flagged.append(path)
+              if len(files) < 100:
+                  break
+              page += 1
+
+          print("\n".join(flagged))
+          PY
+          )
+            if [[ -n "$TOUCHED_PROTECTED" ]]; then
+              echo "::error::Fork Pull Requests cannot modify .github/ workflows or actions:"
+              echo "$TOUCHED_PROTECTED"
+              exit 1
+            fi
+          fi
+
+          echo "PR ref policy OK (${HEAD_REPO:-deleted-fork}:${HEAD_REF} -> ${BASE_REPO}:${BASE_REF})."

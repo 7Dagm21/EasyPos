@@ -2,30 +2,63 @@ name: EasyPOS CI Verification
 
 on:
   pull_request:
-    branches: [ main, develop ]
+    branches: [ main, master, prod, develop ]
   push:
-    branches: [ main, develop ]
+    branches: [ main, master, prod, develop ]
+
+permissions:
+  contents: read
 
 jobs:
-  verify-structure-and-tests:
+  verify-structure:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
-      - name: Verify required SCM directories exist
+      - name: Verify required repository structure exists
         run: |
           test -d docs
-          test -d src
-          test -d tests
+          test -d backend
+          test -d frontend
+          test -d nginx
           test -d releases
+          test -f docker-compose.yml
+          test -f docker-compose.dev.yml
+          test -f nginx/nginx.conf
+          test -f backend/Dockerfile
+          test -f backend/.dockerignore
+          test -f frontend/Dockerfile
+          test -f frontend/.dockerignore
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: Run backend smoke check and unit tests
+      - name: Validate Docker Compose configurations
         run: |
-          python src/backend/manage.py check
-          python -m unittest discover -s tests/backend -v
+          docker compose config --quiet
+          docker compose -f docker-compose.dev.yml config --quiet
+
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up backend
+        uses: ./.github/actions/setup-backend
+
+      - name: Run Django system check and test suite
+        run: |
+          python backend/manage.py check
+          python backend/manage.py test tests --verbosity=2
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up frontend
+        uses: ./.github/actions/setup-frontend
+
+      - name: Build and type-check frontend
+        working-directory: frontend
+        run: npm run build

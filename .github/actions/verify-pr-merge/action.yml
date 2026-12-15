@@ -1,0 +1,76 @@
+name: Verify Merged PR Push
+description: Verify that a push to a protected branch ref originated from a merged Pull Request targeting that ref.
+
+inputs:
+  token:
+    description: GitHub token with read access to repository commits and pull requests
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Verify ref and merged Pull Request origin
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        REPO: ${{ github.repository }}
+        SHA: ${{ github.sha }}
+        FULL_REF: ${{ github.ref }}
+        REF_NAME: ${{ github.ref_name }}
+        FORCED: ${{ github.event.forced }}
+        DELETED: ${{ github.event.deleted }}
+      run: |
+        set -euo pipefail
+
+        if [[ ! "$FULL_REF" =~ ^refs/heads/(main|master|prod)$ ]]; then
+          echo "::error::Ref '${FULL_REF}' is not an allowed protected branch ref."
+          exit 1
+        fi
+
+        if [[ "$FORCED" == "true" ]]; then
+          echo "::error::Force pushes to protected branch '${REF_NAME}' are forbidden."
+          exit 1
+        fi
+
+        if [[ "$DELETED" == "true" ]]; then
+          echo "::error::Deleting protected branch '${REF_NAME}' is forbidden."
+          exit 1
+        fi
+
+        python3 - <<'PY'
+        import json, os, sys, urllib.request
+
+        repo = os.environ["REPO"]
+        sha = os.environ["SHA"]
+        ref_name = os.environ["REF_NAME"]
+        token = os.environ["GH_TOKEN"]
+
+        url = f"https://api.github.com/repos/{repo}/commits/{sha}/pulls"
+        req = urllib.request.Request(
+            url,
+            headers={
+                "Accept": "application/vnd.github+json",
+                "Authorization": f"Bearer {token}",
+            },
+        )
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            pulls = json.load(resp)
+
+        valid_prs = [
+            pr for pr in pulls
+            if pr.get("merged_at") is not None
+            and pr.get("base", {}).get("ref") == ref_name
+            and pr.get("base", {}).get("repo", {}).get("full_name") == repo
+        ]
+
+        if not valid_prs:
+            print(
+                f"::error::Direct push to '{ref_name}' ({sha}) is forbidden. "
+                "No merged Pull Request targeting this exact branch ref was found.",
+                file=sys.stderr,
+            )
+            sys.exit(1)
+
+        pr_numbers = ", ".join(f"#{pr['number']}" for pr in valid_prs)
+        print(f"Verified push to '{ref_name}' via merged PR(s): {pr_numbers}")
+        PY
