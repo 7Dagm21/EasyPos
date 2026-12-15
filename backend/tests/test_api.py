@@ -2,6 +2,7 @@
 
 import os
 import sys
+import tempfile
 from pathlib import Path
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
@@ -70,3 +71,23 @@ class EasyPOSAPITests(APITestCase):
         res = self.client.get("/api/reconciliation/summary/")
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.json()["sku_count"], 3)
+
+    def test_get_env_or_secret_reads_docker_secret_file(self) -> None:
+        from config.settings import get_env_or_secret
+
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", delete=False) as tmp:
+            tmp.write("super-secret-value\n")
+            secret_path = tmp.name
+
+        try:
+            os.environ["TEST_SECRET_FILE"] = secret_path
+            os.environ["TEST_SECRET"] = "fallback-value"
+            self.assertEqual(get_env_or_secret("TEST_SECRET"), "super-secret-value")
+
+            os.environ.pop("TEST_SECRET_FILE", None)
+            self.assertEqual(get_env_or_secret("TEST_SECRET"), "fallback-value")
+            self.assertEqual(get_env_or_secret("MISSING_SECRET", "default-val"), "default-val")
+        finally:
+            os.environ.pop("TEST_SECRET_FILE", None)
+            os.environ.pop("TEST_SECRET", None)
+            Path(secret_path).unlink(missing_ok=True)

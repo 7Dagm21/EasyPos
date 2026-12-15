@@ -6,9 +6,20 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-load_dotenv(BASE_DIR.parent / ".env")
+load_dotenv(BASE_DIR / ".env")
 
-SECRET_KEY = os.getenv(
+
+def get_env_or_secret(name: str, default: str = "") -> str:
+    """Read a config value from `<name>_FILE` (Docker secret) or `<name>` env var."""
+    file_path = os.getenv(f"{name}_FILE")
+    if file_path:
+        secret_path = Path(file_path)
+        if secret_path.is_file():
+            return secret_path.read_text(encoding="utf-8").strip()
+    return os.getenv(name, default)
+
+
+SECRET_KEY = get_env_or_secret(
     "DJANGO_SECRET_KEY",
     "django-insecure-easypos-local-dev-key-change-in-production",
 )
@@ -80,7 +91,7 @@ if DATABASE_ENGINE == "django.db.backends.postgresql":
             "ENGINE": "django.db.backends.postgresql",
             "NAME": os.environ["POSTGRES_DB"],
             "USER": os.environ["POSTGRES_USER"],
-            "PASSWORD": os.environ["POSTGRES_PASSWORD"],
+            "PASSWORD": get_env_or_secret("POSTGRES_PASSWORD"),
             "HOST": os.getenv("POSTGRES_HOST", "localhost"),
             "PORT": os.getenv("POSTGRES_PORT", "5432"),
         }

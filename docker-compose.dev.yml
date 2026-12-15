@@ -23,7 +23,7 @@ services:
       target: dev
     restart: unless-stopped
     env_file:
-      - path: .env
+      - path: ./backend/.env
         required: false
     environment:
       DJANGO_DEBUG: "True"

@@ -38,6 +38,7 @@ EasyPos/
 │   ├── fixtures/                          # Initial JSON seed data
 │   ├── tests/                             # Backend unit & API tests
 │   ├── .dockerignore
+│   ├── .env.example                       # Sanitized backend environment template
 │   ├── Dockerfile
 │   ├── manage.py
 │   └── requirements.txt
@@ -52,6 +53,7 @@ EasyPos/
 │   │   └── main.tsx
 │   ├── tests/                             # Frontend tests
 │   ├── .dockerignore
+│   ├── .env.example                       # Sanitized frontend environment template
 │   ├── Dockerfile
 │   ├── index.html
 │   ├── package.json
@@ -61,7 +63,6 @@ EasyPos/
 │   └── nginx.conf                         # Nginx reverse-proxy configuration
 ├── releases/
 │   └── EPOS-BL-001/                       # Baseline 1 manifest location
-├── .env.example                           # Sanitized environment variable template
 ├── .gitignore                             # Ignored build/cache/secret patterns
 ├── CHANGELOG.md                           # Controlled release & change history
 ├── docker-compose.dev.yml                 # Local development stack (Postgres, Django, Vite)
@@ -77,7 +78,7 @@ EasyPos/
 ## Local Setup & Verification
 
 ### Option 1: Docker Development Stack (No Local DB Setup Needed)
-1. Copy `.env.example` to `.env` (optional for local dev; defaults are provided).
+1. Optionally copy `backend/.env.example` to `backend/.env` and `frontend/.env.example` to `frontend/.env` (defaults are provided).
 2. Start PostgreSQL, Django, and Vite with hot reload:
    ```bash
    docker compose -f docker-compose.dev.yml up --build
@@ -85,13 +86,16 @@ EasyPos/
    - Frontend: `http://localhost:5173`
    - Backend API: `http://localhost:8000/api/health/`
    - PostgreSQL: `localhost:5432`
-3. For production-like verification behind Nginx (`http://localhost`):
+3. For production-like verification behind Nginx (`http://localhost`) using Docker secrets (created outside git in `./secrets/`):
    ```bash
+   mkdir -p secrets
+   printf '%s\n' 'replace-with-strong-postgres-password' > secrets/postgres_password.txt
+   printf '%s\n' 'replace-with-strong-django-secret-key' > secrets/django_secret_key.txt
    docker compose up --build
    ```
 
 ### Option 2: Direct Local Setup (SQLite / Host Python & Node)
-1. Copy `.env.example` to `.env` and set local development values (never commit `.env`).
+1. Copy `backend/.env.example` to `backend/.env` and `frontend/.env.example` to `frontend/.env` if needed (never commit `.env`).
 2. Install backend dependencies and run Django checks/tests:
    ```bash
    pip install -r backend/requirements.txt

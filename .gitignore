@@ -23,6 +23,7 @@ frontend/src/routeTree.gen.ts
 .env
 .env.*
 !.env.example
+secrets/
 
 # IDE & Editor Settings
 .vscode/

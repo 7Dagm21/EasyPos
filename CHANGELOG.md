@@ -9,13 +9,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 - Initial repository directory scaffolding (`/docs`, `/backend`, `/frontend`, `/deploy`, `/releases`) and `.github/workflows/ci.yml` directory checks.
 - Dependency manifests for backend (`backend/requirements.txt`) and frontend (`frontend/package.json`).
-- Repository configuration templates: `.gitignore`, `.env.example`, and `.github/ISSUE_TEMPLATE/change_request.md`.
+- Repository configuration templates: `.gitignore`, `backend/.env.example`, `frontend/.env.example`, and `.github/ISSUE_TEMPLATE/change_request.md`.
 - Project overview and setup documentation in `README.md`.
 
 ### Changed
 - Flattened repository layout by moving `backend/`, `frontend/`, and `nginx/` (`nginx/nginx.conf`) to the repository root, moving `docker-compose.yml` to the root, and removing `src/`, `tests/`, `deploy/`, and `docker/`.
 - Placed `Dockerfile` and `.dockerignore` directly inside `backend/` and `frontend/`, using optimized multi-stage builds (`dev` and `production` targets) with Gunicorn + WhiteNoise on the backend and Nginx static serving on the frontend.
-- Added `docker-compose.dev.yml` for containerized local development with PostgreSQL, Django hot reload, and Vite HMR.
+- Added `docker-compose.dev.yml` for containerized local development with PostgreSQL, Django hot reload, and Vite HMR, and configured Docker secrets (`_FILE` pattern with `secrets/` ignored by Git) in `docker-compose.yml`.
 - Added reusable composite actions (`.github/actions/setup-backend`, `.github/actions/setup-frontend`), `.github/workflows/branch-policy.yml`, and `.github/workflows/deploy.yml`, and updated `.github/workflows/ci.yml`.
 - Removed `backend/database/` (moved seed data to `backend/fixtures/initial_data.json`), configured Django `config/` settings/URLs/DRF/CORS/Swagger, and wired API endpoints.
 - Replaced frontend scaffold with React + TypeScript + Vite + TanStack Router (`@tanstack/react-router`) wired to the Django API.

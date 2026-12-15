@@ -5,7 +5,9 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-easypos_db}
       POSTGRES_USER: ${POSTGRES_USER:-easypos_user}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-easypos_password}
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets:
+      - postgres_password
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -20,16 +22,19 @@ services:
       dockerfile: Dockerfile
       target: production
     restart: unless-stopped
-    env_file:
-      - path: .env
-        required: false
     environment:
+      DJANGO_DEBUG: ${DJANGO_DEBUG:-False}
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,backend}
+      DJANGO_SECRET_KEY_FILE: /run/secrets/django_secret_key
       DATABASE_ENGINE: django.db.backends.postgresql
       POSTGRES_DB: ${POSTGRES_DB:-easypos_db}
       POSTGRES_USER: ${POSTGRES_USER:-easypos_user}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-easypos_password}
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
       POSTGRES_HOST: db
       POSTGRES_PORT: 5432
+    secrets:
+      - postgres_password
+      - django_secret_key
     depends_on:
       db:
         condition: service_healthy
@@ -63,6 +68,12 @@ services:
         condition: service_healthy
       frontend:
         condition: service_started
+
+secrets:
+  postgres_password:
+    file: ./secrets/postgres_password.txt
+  django_secret_key:
+    file: ./secrets/django_secret_key.txt
 
 volumes:
   postgres_data:
