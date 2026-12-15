@@ -10,6 +10,7 @@ env/
 *.sqlite3
 db.sqlite3
 staticfiles/
+media/
 
 # Node, React & Vite
 node_modules/

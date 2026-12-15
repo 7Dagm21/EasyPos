@@ -1,25 +1,46 @@
-"""Reconciliation API views."""
+"""Reconciliation API views backed by live database metrics."""
 
+from decimal import Decimal
+
+from django.db.models import F, Sum
+from django.utils import timezone
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from apps.seed_loader import load_seed_data
+from apps.inventory.models import Product
+from apps.inventory.serializers import ProductSerializer
+from apps.sales.models import Sale
 
 
 @api_view(["GET"])
-@permission_classes([AllowAny])
+@permission_classes([IsAuthenticated])
 def reconciliation_summary_view(request):
-    """Return a basic inventory valuation summary for daily reconciliation."""
-    seed = load_seed_data()
-    products = seed.get("products", [])
-    total_units = sum(int(p.get("stock", 0)) for p in products)
-    total_value = round(sum(int(p.get("stock", 0)) * float(p.get("unit_price", 0)) for p in products), 2)
+    """Return real-time daily sales and inventory valuation summary."""
+    active_products = Product.objects.filter(is_active=True)
+    sku_count = active_products.count()
+    total_units = active_products.aggregate(total=Sum("stock"))["total"] or 0
+
+    inventory_value = sum(
+        (product.unit_price * product.stock for product in active_products),
+        Decimal("0.00"),
+    )
+    low_stock = active_products.filter(stock__lte=F("low_stock_threshold"))
+
+    today = timezone.localdate()
+    today_sales = Sale.objects.filter(created_at__date=today)
+    today_sales_count = today_sales.count()
+    today_revenue = today_sales.aggregate(total=Sum("total"))["total"] or Decimal("0.00")
+
     return Response(
         {
-            "sku_count": len(products),
+            "date": today.isoformat(),
+            "sku_count": sku_count,
             "total_units": total_units,
-            "inventory_value": total_value,
+            "inventory_value": float(inventory_value.quantize(Decimal("0.01"))),
+            "today_sales_count": today_sales_count,
+            "today_revenue": float(today_revenue.quantize(Decimal("0.01"))),
+            "low_stock_products": ProductSerializer(low_stock, many=True).data,
             "currency": "ETB",
         }
     )
