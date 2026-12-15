@@ -17,6 +17,7 @@ import django  # noqa: E402
 django.setup()
 
 from django.contrib.auth import get_user_model  # noqa: E402
+from django.core.management import call_command  # noqa: E402
 from django.test import override_settings  # noqa: E402
 from rest_framework.test import APITestCase  # noqa: E402
 
@@ -51,8 +52,8 @@ class EasyPOSAPITests(APITestCase):
 
     def _authenticate(self) -> None:
         res = self.client.post(
-            "/api/accounts/login/",
-            {"username": "cashier1", "pin": "1234"},
+            "/api/auth/jwt/create/",
+            {"username": "cashier1", "password": "1234"},
             format="json",
         )
         self.assertEqual(res.status_code, 200)
@@ -64,21 +65,31 @@ class EasyPOSAPITests(APITestCase):
         self.assertEqual(response.json(), {"status": "ok", "service": "easypos-backend"})
         self.assertEqual(response["Access-Control-Allow-Origin"], "http://localhost:5173")
 
-    def test_jwt_login_and_me_endpoint(self) -> None:
+    def test_djoser_jwt_login_and_me_endpoint(self) -> None:
         bad_res = self.client.post(
-            "/api/accounts/login/",
-            {"username": "cashier1", "pin": "0000"},
+            "/api/auth/jwt/create/",
+            {"username": "cashier1", "password": "0000"},
             format="json",
         )
         self.assertEqual(bad_res.status_code, 401)
 
         self._authenticate()
-        me_res = self.client.get("/api/accounts/me/")
+        me_res = self.client.get("/api/auth/users/me/")
         self.assertEqual(me_res.status_code, 200)
-        self.assertEqual(me_res.data["user"]["username"], "cashier1")
-        self.assertEqual(me_res.data["user"]["role"], "cashier")
+        self.assertEqual(me_res.data["username"], "cashier1")
+        self.assertEqual(me_res.data["full_name"], "Demo Cashier")
+        self.assertEqual(me_res.data["role"], "cashier")
 
     def test_protected_endpoints_require_auth(self) -> None:
+        self.assertEqual(self.client.get("/api/auth/users/me/").status_code, 401)
+        self.assertEqual(
+            self.client.post(
+                "/api/auth/users/",
+                {"username": "rogue", "password": "StrongPassword123!"},
+                format="json",
+            ).status_code,
+            401,
+        )
         self.assertEqual(self.client.get("/api/inventory/products/").status_code, 401)
         self.assertEqual(self.client.get("/api/reconciliation/summary/").status_code, 401)
 
@@ -117,6 +128,66 @@ class EasyPOSAPITests(APITestCase):
         self.assertEqual(summary_res.status_code, 200)
         self.assertEqual(summary_res.data["today_sales_count"], 1)
         self.assertEqual(summary_res.data["today_revenue"], 640.0)
+
+        sales_res = self.client.get("/api/sales/")
+        self.assertEqual(sales_res.status_code, 200)
+        self.assertEqual(len(sales_res.data["sales"]), 1)
+        self.assertEqual(sales_res.data["sales"][0]["receipt_number"], ok_res.data["receipt_number"])
+
+    def test_token_refresh_and_inventory_crud_search(self) -> None:
+        login_res = self.client.post(
+            "/api/auth/jwt/create/",
+            {"username": "cashier1", "password": "1234"},
+            format="json",
+        )
+        self.assertEqual(login_res.status_code, 200)
+
+        refresh_res = self.client.post(
+            "/api/auth/jwt/refresh/",
+            {"refresh": login_res.data["refresh"]},
+            format="json",
+        )
+        self.assertEqual(refresh_res.status_code, 200)
+        self.assertIn("access", refresh_res.data)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {refresh_res.data['access']}")
+
+        create_res = self.client.post(
+            "/api/inventory/products/",
+            {
+                "sku": "sku-205",
+                "name": "Green Tea (100g)",
+                "category": "Beverages",
+                "unit_price": "150.00",
+                "stock": 4,
+                "low_stock_threshold": 5,
+            },
+            format="json",
+        )
+        self.assertEqual(create_res.status_code, 201)
+        self.assertEqual(create_res.data["sku"], "SKU-205")
+
+        search_res = self.client.get("/api/inventory/products/?search=Tea")
+        self.assertEqual(search_res.status_code, 200)
+        self.assertEqual(len(search_res.data["products"]), 1)
+        self.assertEqual(search_res.data["products"][0]["sku"], "SKU-205")
+
+        patch_res = self.client.patch(
+            "/api/inventory/products/SKU-205/",
+            {"stock": 15, "unit_price": "165.00"},
+            format="json",
+        )
+        self.assertEqual(patch_res.status_code, 200)
+        self.assertEqual(patch_res.data["stock"], 15)
+        self.assertEqual(patch_res.data["unit_price"], 165.0)
+
+    def test_seed_data_command_is_idempotent(self) -> None:
+        call_command("seed_data")
+        initial_count = Product.objects.count()
+        self.assertGreaterEqual(initial_count, 8)
+        self.assertTrue(User.objects.filter(username="manager1").exists())
+
+        call_command("seed_data")
+        self.assertEqual(Product.objects.count(), initial_count)
 
     def test_get_env_or_secret_reads_docker_secret_file(self) -> None:
         from config.settings import get_env_or_secret

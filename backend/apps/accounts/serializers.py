@@ -1,27 +1,29 @@
-"""Serializers for EasyPOS authentication and user profiles."""
+"""Serializers for EasyPOS authentication and Djoser user profiles."""
 
 from django.contrib.auth import get_user_model
+from djoser.serializers import UserSerializer as DjoserUserSerializer
 from rest_framework import serializers
 
 User = get_user_model()
 
 
-class UserSummarySerializer(serializers.Serializer):
-    """Serialized POS user summary returned on login and /me/."""
+class CustomUserSerializer(DjoserUserSerializer):
+    """Djoser user serializer enriched with UserProfile full_name and role."""
 
-    id = serializers.IntegerField(read_only=True)
-    username = serializers.CharField(read_only=True)
-    full_name = serializers.CharField(read_only=True)
-    role = serializers.CharField(read_only=True)
+    full_name = serializers.SerializerMethodField()
+    role = serializers.SerializerMethodField()
 
+    class Meta(DjoserUserSerializer.Meta):
+        fields = tuple(DjoserUserSerializer.Meta.fields) + ("full_name", "role")
 
-def serialize_user(user: User) -> dict:
-    """Build a consistent user summary dict from a Django User instance."""
-    profile = getattr(user, "profile", None)
-    default_role = "manager" if user.is_superuser else "cashier"
-    return {
-        "id": user.id,
-        "username": user.username,
-        "full_name": (profile.full_name if profile and profile.full_name else user.get_full_name() or user.username),
-        "role": profile.role if profile else default_role,
-    }
+    def get_full_name(self, obj: User) -> str:
+        profile = getattr(obj, "profile", None)
+        if profile and profile.full_name:
+            return profile.full_name
+        return obj.get_full_name() or obj.username
+
+    def get_role(self, obj: User) -> str:
+        profile = getattr(obj, "profile", None)
+        if profile:
+            return profile.role
+        return "manager" if obj.is_superuser else "cashier"

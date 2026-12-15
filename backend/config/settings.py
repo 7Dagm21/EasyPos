@@ -43,6 +43,7 @@ INSTALLED_APPS = [
     # Third-party apps
     "rest_framework",
     "rest_framework_simplejwt",
+    "djoser",
     "corsheaders",
     "drf_spectacular",
     # EasyPOS apps
@@ -188,8 +189,23 @@ REST_FRAMEWORK = {
 }
 
 SIMPLE_JWT = {
+    "AUTH_HEADER_TYPES": ("Bearer",),
     "ACCESS_TOKEN_LIFETIME": timedelta(hours=8),
     "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
+}
+
+DJOSER = {
+    "TOKEN_MODEL": None,
+    "HIDE_USERS": True,
+    "SERIALIZERS": {
+        "user": "apps.accounts.serializers.CustomUserSerializer",
+        "current_user": "apps.accounts.serializers.CustomUserSerializer",
+    },
+    "PERMISSIONS": {
+        "user_create": ["rest_framework.permissions.IsAdminUser"],
+        "user_delete": ["rest_framework.permissions.IsAdminUser"],
+        "user_list": ["rest_framework.permissions.IsAdminUser"],
+    },
 }
 
 SPECTACULAR_SETTINGS = {
