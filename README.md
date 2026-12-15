@@ -91,7 +91,7 @@ EasyPos/
    ```
    - Frontend: `http://localhost:5173`
    - Backend API: `http://localhost:8000/api/health/`
-   - PostgreSQL: `localhost:5432`
+   - PostgreSQL: `localhost:5433` (override host port via `POSTGRES_HOST_PORT`)
 3. For production-like verification behind Nginx (`http://localhost`) using Docker secrets (created outside git in `./secrets/`):
    ```bash
    mkdir -p secrets

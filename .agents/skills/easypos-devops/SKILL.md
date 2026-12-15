@@ -16,11 +16,11 @@ docker-compose.yml (Production)              docker-compose.dev.yml (Local Dev)
 ```
 
 ### Multi-Stage Dockerfiles & Optimization Rules
-- **`backend/Dockerfile`** (`base` → `builder` → `dev` | `production`):
-  - `builder` installs `gcc` + `libpq-dev` and builds `/opt/venv` from `requirements.txt`.
+- **`backend/Dockerfile`** (`base` → `builder` → `dev-builder` | `production`):
+  - `builder` installs `gcc` + `libpq-dev` + `pipenv`, copies `Pipfile` + `Pipfile.lock` first, and runs `pipenv sync` into `/opt/venv` using BuildKit cache mounts (`/root/.cache/pip`, `/root/.cache/pipenv`); `dev-builder` adds `--dev` packages for `dev`.
   - `production` (default final stage) installs only runtime `libpq5`, copies `/opt/venv` from `builder`, runs `collectstatic --noinput`, drops privileges to non-root `appuser`, checks health via Python stdlib `urllib.request` (no `curl` bloat), and runs `migrate` + `gunicorn config.wsgi:application`.
 - **`frontend/Dockerfile`** (`deps` → `dev` | `builder` → `production`):
-  - `deps` copies `package.json` + `package-lock.json` first and runs `npm ci --no-audit --no-fund` for optimal layer caching.
+  - `deps` copies `package.json` + `package-lock.json` first and runs `npm ci --no-audit --no-fund` with BuildKit cache mount `/root/.npm` for optimal layer + download caching.
   - `production` serves `/app/dist` on `nginx:1.27-alpine` with gzip enabled, 1-year immutable caching for `/assets/`, SPA fallback `try_files $uri $uri/ /index.html;`, and `wget` healthcheck.
 - **`.dockerignore` discipline:** Keep `.git/`, `.venv/`, `node_modules/`, `dist/`, `tests/`, `.env*`, `staticfiles/`, `media/`, `Dockerfile`, and `.dockerignore` out of build contexts.
 

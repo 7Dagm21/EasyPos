@@ -14,7 +14,7 @@ backend/
 │   ├── wsgi.py          # Production Gunicorn WSGI entrypoint
 │   └── asgi.py          # ASGI entrypoint
 ├── apps/
-│   ├── accounts/        # UserProfile (cashier/manager roles), JWT login/refresh/me
+│   ├── accounts/        # UserProfile (cashier/manager roles), CustomUserSerializer for Djoser, seed_data
 │   ├── inventory/       # Product catalog, stock thresholds, SKU lookup & updates
 │   ├── sales/           # Sale & SaleItem models, atomic checkout, receipt queries
 │   └── reconciliation/  # Daily revenue/valuation metrics, low-stock alerts, shift reconciliation
@@ -22,7 +22,7 @@ backend/
 ├── manage.py
 ├── Pipfile / Pipfile.lock
 ├── pyproject.toml       # pytest-django configuration (DJANGO_SETTINGS_MODULE = config.settings)
-└── requirements.txt     # Exported pinned dependencies for Docker & CI
+└── requirements.txt     # Exported pinned dependencies for CI
 ```
 
 ### Architectural Boundaries
@@ -48,13 +48,14 @@ backend/
 ---
 
 ## 3. Authentication, Permissions & Security
-1. **SimpleJWT + DRF Defaults (`config/settings.py`):**
+1. **Djoser + SimpleJWT + DRF Defaults (`config/settings.py`):**
    - `DEFAULT_AUTHENTICATION_CLASSES` uses `JWTAuthentication` first, followed by `SessionAuthentication` (for `/admin/` and browsable docs).
    - `DEFAULT_PERMISSION_CLASSES` defaults to `IsAuthenticated`—every business endpoint is protected by default.
-   - Explicitly decorate public endpoints (`/api/health/`, `/api/accounts/login/`, `/api/accounts/refresh/`, `/api/schema/`, `/api/docs/`) with `@permission_classes([AllowAny])`.
-2. **Token Issuance & Account State:**
-   - Authenticate via `django.contrib.auth.authenticate()` and verify `user.is_active` before issuing `RefreshToken.for_user(user)`.
-   - Return consistent payload shape on login: `{"access": ..., "refresh": ..., "user": {"id", "username", "full_name", "role"}}`.
+   - Explicitly decorate custom public endpoints (`/api/health/`, `/api/schema/`, `/api/docs/`) with `@permission_classes([AllowAny])`. Djoser exposes `/api/auth/jwt/create/`, `/api/auth/jwt/refresh/`, `/api/auth/jwt/verify/`, and `/api/auth/users/me/`.
+2. **Djoser Serializer & POS Permissions (`DJOSER`):**
+   - Set `"TOKEN_MODEL": None` when using stateless SimpleJWT tokens.
+   - Configure `"SERIALIZERS": {"user": "apps.accounts.serializers.CustomUserSerializer", "current_user": "apps.accounts.serializers.CustomUserSerializer"}` so `/api/auth/users/me/` returns `full_name` and `role`.
+   - Restrict `user_create`, `user_delete`, and `user_list` in `DJOSER["PERMISSIONS"]` to `IsAdminUser` so unauthenticated self-registration is disabled.
    - When adding role-restricted endpoints (Phase 2+), implement explicit DRF `BasePermission` classes (`IsManager`, `IsCashierOrManager`) checking `request.user.profile.role` (and `is_superuser`).
 3. **Environment, Secrets & Reverse Proxy:**
    - Load configuration from `backend/.env` locally via `load_dotenv(BASE_DIR / ".env")` and support Docker Secrets via `get_env_or_secret("<NAME>")` (`<NAME>_FILE` → `/run/secrets/...`).

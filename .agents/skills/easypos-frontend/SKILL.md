@@ -48,7 +48,7 @@ frontend/
 - **Relative `/api` Base URL:** Default `VITE_API_BASE_URL` to `"/api"`. During local dev, Vite's `server.proxy` forwards `/api` to `process.env.VITE_PROXY_TARGET || "http://127.0.0.1:8000"`; in production, Nginx proxies `/api/` to `backend:8000`.
 - **JWT Bearer & 401 Refresh Flow:**
   - Attach `Authorization: Bearer <accessToken>` on authenticated `apiFetch` calls.
-  - On `401 Unauthorized`, deduplicate concurrent refresh calls with a single in-flight promise to `POST /api/accounts/refresh/`, retry the failed request once, and clear auth state / redirect to `/login` if refresh fails.
+  - On `401 Unauthorized`, deduplicate concurrent refresh calls with a single in-flight promise to `POST /api/auth/jwt/refresh/`, retry the failed request once, and clear auth state / redirect to `/login` if refresh fails.
 
 ---
 

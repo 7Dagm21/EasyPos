@@ -39,11 +39,11 @@ Browser ──► Nginx (:80) / Vite Dev (:5173)
 - Remaining Phase 1 work (migrations, `seed_data`, API tests, and complete frontend implementation) will proceed once this plan is approved.
 
 ### 3.1 Backend (`backend/`)
-1. **Accounts (`apps/accounts`):**
+1. **Accounts & Auth (`apps/accounts` + `djoser` + SimpleJWT):**
    - `UserProfile` model (`user` OneToOne → `AUTH_USER_MODEL`, `full_name`, `role` in `cashier | manager`).
-   - `POST /api/accounts/login/`: authenticate via Django `authenticate()`, validate active status, return SimpleJWT `access` & `refresh` tokens + serialized user summary.
-   - `POST /api/accounts/refresh/`: `TokenRefreshView`.
-   - `GET /api/accounts/me/`: authenticated user summary.
+   - `POST /api/auth/jwt/create/`: Djoser SimpleJWT login returning `access` & `refresh` tokens.
+   - `POST /api/auth/jwt/refresh/`: Djoser SimpleJWT refresh endpoint.
+   - `GET /api/auth/users/me/`: Djoser user endpoint using `CustomUserSerializer` with `full_name` and `role`.
 2. **Inventory (`apps/inventory`):**
    - `Product` model (`sku`, `name`, `category`, `unit_price`, `stock`, `low_stock_threshold`, `is_active`, timestamps).
    - `GET /api/inventory/products/` (supports `?search=` on SKU, name, category) & `POST /api/inventory/products/`.
@@ -62,7 +62,7 @@ Browser ──► Nginx (:80) / Vite Dev (:5173)
 ### 3.2 Frontend (`frontend/`)
 1. **Auth & API Client:**
    - `src/auth/AuthContext.tsx`: persists `{ access, refresh, user }` in `localStorage`, provides `login()`, `logout()`, and `isAuthenticated`.
-   - `src/api/client.ts`: Native `fetch` wrapper (`apiFetch<T>()`) targeting `VITE_API_BASE_URL || "/api"` with typed `ApiError`, Bearer token injection, deduplicated `/accounts/refresh/` on `401`, and TanStack Query `queryOptions` / mutation helpers.
+   - `src/api/client.ts`: Native `fetch` wrapper (`apiFetch<T>()`) targeting `VITE_API_BASE_URL || "/api"` with typed `ApiError`, Bearer token injection, deduplicated `/auth/jwt/refresh/` on `401`, and TanStack Query `queryOptions` / mutation helpers.
 2. **TanStack Router Pages (`src/routes/`):**
    - `__root.tsx`: POS navigation shell (`Dashboard`, `Checkout`, `Inventory`, `Reconciliation`), backend health pill, active cashier badge, logout button, and auth redirect guard.
    - `login.tsx` (`/login`): Username + PIN/password login form with error handling and demo account hints.
