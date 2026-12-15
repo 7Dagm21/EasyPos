@@ -1,51 +1,51 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
-import { fetchHealth, fetchProducts, type HealthResponse, type Product } from "../api/client";
+import { useQuery } from "@tanstack/react-query";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { healthQueryOptions } from "@/api/client";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 export const Route = createFileRoute("/")({
+  loader: ({ context: { queryClient } }) => queryClient.ensureQueryData(healthQueryOptions()).catch(() => null),
   component: DashboardPage,
 });
 
 function DashboardPage() {
-  const [health, setHealth] = useState<HealthResponse | null>(null);
-  const [products, setProducts] = useState<Product[]>([]);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    Promise.all([fetchHealth(), fetchProducts()])
-      .then(([healthData, productList]) => {
-        setHealth(healthData);
-        setProducts(productList);
-      })
-      .catch((err: unknown) => {
-        setError(err instanceof Error ? err.message : "Failed to reach backend API");
-      });
-  }, []);
+  const { data: health, isPending, error } = useQuery(healthQueryOptions());
 
   return (
-    <main>
-      <h1>EasyPOS Dashboard</h1>
-      <p>
-        Backend Status:{" "}
-        {error ? (
-          <strong style={{ color: "crimson" }}>Error: {error}</strong>
-        ) : health ? (
-          <strong style={{ color: "green" }}>
-            {health.status} ({health.service})
-          </strong>
-        ) : (
-          "Checking..."
-        )}
-      </p>
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">EasyPOS Dashboard</h1>
+          <p className="text-sm text-muted-foreground">
+            TanStack Router, TanStack Query + Fetch API, Tailwind CSS v4, and shadcn/ui.
+          </p>
+        </div>
+        <Button asChild>
+          <Link to="/checkout">Open Checkout</Link>
+        </Button>
+      </div>
 
-      <h2>Inventory Catalog</h2>
-      <ul>
-        {products.map((product) => (
-          <li key={product.sku}>
-            {product.sku} — {product.name} ({product.unit_price} ETB, Stock: {product.stock})
-          </li>
-        ))}
-      </ul>
-    </main>
+      <Card>
+        <CardHeader>
+          <CardTitle>Backend Health</CardTitle>
+          <CardDescription>Live connectivity check to `/api/health/`</CardDescription>
+        </CardHeader>
+        <CardContent className="flex items-center gap-3">
+          {error ? (
+            <Badge variant="destructive">
+              Error: {error instanceof Error ? error.message : "Failed to reach backend API"}
+            </Badge>
+          ) : isPending ? (
+            <Badge variant="secondary">Checking...</Badge>
+          ) : (
+            <Badge>
+              {health.status.toUpperCase()} — {health.service}
+            </Badge>
+          )}
+        </CardContent>
+      </Card>
+    </div>
   );
 }

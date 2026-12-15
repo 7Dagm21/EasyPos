@@ -1,6 +1,10 @@
+import { useMutation } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { apiClient } from "../api/client";
+import { submitCheckout } from "@/api/client";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 
 export const Route = createFileRoute("/checkout")({
   component: CheckoutPage,
@@ -9,34 +13,51 @@ export const Route = createFileRoute("/checkout")({
 function CheckoutPage() {
   const [sku, setSku] = useState("SKU-101");
   const [quantity, setQuantity] = useState(1);
-  const [result, setResult] = useState<string | null>(null);
 
-  async function handleCheckout(event: React.FormEvent) {
+  const checkoutMutation = useMutation({
+    mutationFn: () => submitCheckout([{ sku, quantity }]),
+  });
+
+  function handleCheckout(event: React.FormEvent) {
     event.preventDefault();
-    try {
-      const { data } = await apiClient.post("/sales/checkout/", {
-        items: [{ sku, quantity }],
-      });
-      setResult(`Total: ${data.total} ${data.currency}`);
-    } catch (err: unknown) {
-      setResult(err instanceof Error ? err.message : "Checkout failed");
-    }
+    checkoutMutation.mutate();
   }
 
   return (
-    <main>
-      <h1>POS Checkout</h1>
-      <form onSubmit={handleCheckout} style={{ display: "flex", gap: "0.75rem", alignItems: "center" }}>
-        <input value={sku} onChange={(e) => setSku(e.target.value)} placeholder="SKU" />
-        <input
-          type="number"
-          min={1}
-          value={quantity}
-          onChange={(e) => setQuantity(Number(e.target.value))}
-        />
-        <button type="submit">Process Sale</button>
-      </form>
-      {result && <p>{result}</p>}
-    </main>
+    <Card>
+      <CardHeader>
+        <CardTitle>POS Checkout</CardTitle>
+        <CardDescription>Submit cart items to the backend checkout endpoint.</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <form onSubmit={handleCheckout} className="flex flex-wrap items-center gap-3">
+          <Input
+            className="w-44"
+            value={sku}
+            onChange={(e) => setSku(e.target.value)}
+            placeholder="SKU"
+          />
+          <Input
+            className="w-24"
+            type="number"
+            min={1}
+            value={quantity}
+            onChange={(e) => setQuantity(Number(e.target.value))}
+          />
+          <Button type="submit" disabled={checkoutMutation.isPending}>
+            {checkoutMutation.isPending ? "Processing..." : "Process Sale"}
+          </Button>
+        </form>
+        {checkoutMutation.error && (
+          <p className="text-sm text-destructive">{checkoutMutation.error.message}</p>
+        )}
+        {checkoutMutation.data && (
+          <p className="text-sm text-muted-foreground">
+            Receipt {checkoutMutation.data.receipt_number}: {checkoutMutation.data.total}{" "}
+            {checkoutMutation.data.currency}
+          </p>
+        )}
+      </CardContent>
+    </Card>
   );
 }
