@@ -18,4 +18,4 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Added `docker-compose.dev.yml` for containerized local development with PostgreSQL, Django hot reload, and Vite HMR, and configured Docker secrets (`_FILE` pattern with `secrets/` ignored by Git) in `docker-compose.yml`.
 - Added reusable composite actions (`.github/actions/setup-backend`, `.github/actions/setup-frontend`), `.github/workflows/branch-policy.yml`, and `.github/workflows/deploy.yml`, and updated `.github/workflows/ci.yml`.
 - Removed `backend/database/` (moved seed data to `backend/fixtures/initial_data.json`), configured Django `config/` settings/URLs/DRF/CORS/Swagger, and wired API endpoints.
-- Replaced frontend scaffold with React + TypeScript + Vite + TanStack Router (`@tanstack/react-router`) wired to the Django API.
+- Replaced frontend scaffold with React + TypeScript + Vite + TanStack Router + TanStack Query (native `fetch`) + Tailwind CSS v4 + `shadcn/ui` wired to the Django API.

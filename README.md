@@ -35,12 +35,14 @@ EasyPos/
 ├── backend/
 │   ├── apps/                              # Django apps (accounts, inventory, sales, reconciliation)
 │   ├── config/                            # Django project settings, URLs, WSGI/ASGI
-│   ├── fixtures/                          # Initial JSON seed data
 │   ├── tests/                             # Backend unit & API tests
 │   ├── .dockerignore
 │   ├── .env.example                       # Sanitized backend environment template
 │   ├── Dockerfile
+│   ├── Pipfile                            # Pipenv dependency manifest
+│   ├── Pipfile.lock                       # Locked Python dependency graph
 │   ├── manage.py
+│   ├── pyproject.toml                     # Pytest / Django project settings
 │   └── requirements.txt
 ├── docs/
 │   ├── configuration-management/          # SCMP, CI Register, Audit reports
@@ -48,13 +50,17 @@ EasyPos/
 │   └── requirements/                      # Software Requirements Specification (SRS)
 ├── frontend/
 │   ├── src/
-│   │   ├── api/                           # Axios API client
+│   │   ├── api/                           # Native fetch client & TanStack Query options
+│   │   ├── components/ui/                 # shadcn/ui components
+│   │   ├── lib/                           # UI utility helpers
 │   │   ├── routes/                        # TanStack Router file-based routes
+│   │   ├── index.css                      # Tailwind CSS v4 entrypoint
 │   │   └── main.tsx
 │   ├── tests/                             # Frontend tests
 │   ├── .dockerignore
 │   ├── .env.example                       # Sanitized frontend environment template
 │   ├── Dockerfile
+│   ├── components.json                    # shadcn/ui configuration
 │   ├── index.html
 │   ├── package.json
 │   ├── tsconfig.json
