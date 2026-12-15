@@ -24,39 +24,82 @@ EasyPOS is a web-based retail Point-of-Sale (POS) and inventory management appli
 EasyPos/
 ├── .github/
 │   ├── ISSUE_TEMPLATE/change_request.md   # Formal Change Request (CR) template
-│   └── workflows/ci.yml                   # GitHub Actions CI verification
+│   ├── actions/
+│   │   ├── setup-backend/action.yml       # Reusable Python/Django setup action
+│   │   ├── setup-frontend/action.yml      # Reusable Node/Vite setup action
+│   │   └── verify-pr-merge/action.yml     # Reusable ref & merged-PR verification action
+│   └── workflows/
+│       ├── branch-policy.yml              # Enforce PR-only changes on main, master, and prod
+│       ├── ci.yml                         # GitHub Actions CI verification
+│       └── deploy.yml                     # Production image build & deployment pipeline
+├── backend/
+│   ├── apps/                              # Django apps (accounts, inventory, sales, reconciliation)
+│   ├── config/                            # Django project settings, URLs, WSGI/ASGI
+│   ├── fixtures/                          # Initial JSON seed data
+│   ├── tests/                             # Backend unit & API tests
+│   ├── .dockerignore
+│   ├── Dockerfile
+│   ├── manage.py
+│   └── requirements.txt
 ├── docs/
 │   ├── configuration-management/          # SCMP, CI Register, Audit reports
 │   ├── design/                            # Software Architecture Document (SAD)
 │   └── requirements/                      # Software Requirements Specification (SRS)
+├── frontend/
+│   ├── src/
+│   │   ├── api/                           # Axios API client
+│   │   ├── routes/                        # TanStack Router file-based routes
+│   │   └── main.tsx
+│   ├── tests/                             # Frontend tests
+│   ├── .dockerignore
+│   ├── Dockerfile
+│   ├── index.html
+│   ├── package.json
+│   ├── tsconfig.json
+│   └── vite.config.ts
+├── nginx/
+│   └── nginx.conf                         # Nginx reverse-proxy configuration
 ├── releases/
 │   └── EPOS-BL-001/                       # Baseline 1 manifest location
-├── src/
-│   ├── backend/                           # Python/Django backend & database modules
-│   ├── deploy/                            # Docker Compose & Nginx configurations
-│   └── frontend/                          # React/TypeScript/Vite frontend client
-├── tests/
-│   ├── backend/                           # Backend unit & integration tests
-│   └── frontend/                          # Frontend tests
 ├── .env.example                           # Sanitized environment variable template
 ├── .gitignore                             # Ignored build/cache/secret patterns
-└── CHANGELOG.md                           # Controlled release & change history
+├── CHANGELOG.md                           # Controlled release & change history
+├── docker-compose.dev.yml                 # Local development stack (Postgres, Django, Vite)
+└── docker-compose.yml                     # Production stack (Postgres, Gunicorn, Nginx)
 ```
 
 ## SCM Workflow & Conventions (`EPOS-SCMP-001`)
 
-- **Branching:** `main` is the stable integration branch. Changes are developed on isolated `feature/*`, `fix/*`, or `hotfix/*` branches and integrated via Pull Requests.
+- **Branching:** `main`, `master`, and `prod` are protected branches—direct pushes are disabled and all changes must be developed on isolated `feature/*`, `fix/*`, `hotfix/*`, etc. branches and integrated via Pull Requests.
 - **Commit Messages:** Follow Conventional Commits (e.g., `feat(backend): ...`, `chore(config): ...`, `docs(repo): ...`) and reference relevant CI IDs (`EPOS-[CATEGORY]-[NNN]`) when applicable.
 - **Change Control:** Formal changes to baselined CIs are submitted using `.github/ISSUE_TEMPLATE/change_request.md`.
 
 ## Local Setup & Verification
 
-1. Copy `.env.example` to `.env` and set local development values (never commit `.env`).
-2. Install backend dependencies if running full Django services:
+### Option 1: Docker Development Stack (No Local DB Setup Needed)
+1. Copy `.env.example` to `.env` (optional for local dev; defaults are provided).
+2. Start PostgreSQL, Django, and Vite with hot reload:
    ```bash
-   pip install -r src/backend/requirements.txt
+   docker compose -f docker-compose.dev.yml up --build
    ```
-3. Run backend unit tests with Python standard library `unittest` (or `pytest`):
+   - Frontend: `http://localhost:5173`
+   - Backend API: `http://localhost:8000/api/health/`
+   - PostgreSQL: `localhost:5432`
+3. For production-like verification behind Nginx (`http://localhost`):
    ```bash
-   python3 -m unittest discover -s tests/backend -v
+   docker compose up --build
+   ```
+
+### Option 2: Direct Local Setup (SQLite / Host Python & Node)
+1. Copy `.env.example` to `.env` and set local development values (never commit `.env`).
+2. Install backend dependencies and run Django checks/tests:
+   ```bash
+   pip install -r backend/requirements.txt
+   python3 backend/manage.py check
+   python3 backend/manage.py test tests --verbosity=2
+   ```
+3. Install frontend dependencies and start the Vite dev server (proxies `/api` to `http://127.0.0.1:8000`):
+   ```bash
+   npm --prefix frontend install
+   npm --prefix frontend run dev
    ```
