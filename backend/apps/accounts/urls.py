@@ -1,3 +1,9 @@
-"""Accounts URLs are served by Djoser under `/api/auth/`."""
+"""Accounts URLs."""
 
-urlpatterns = []
+from django.urls import path
+
+from apps.accounts.views import register_view
+
+urlpatterns = [
+    path("register/", register_view, name="auth-register"),
+]

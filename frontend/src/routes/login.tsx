@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { KeyRound } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
@@ -109,6 +109,13 @@ function LoginPage() {
               <code className="font-mono">9999</code>
             </p>
           </div>
+
+          <p className="text-center text-sm text-muted-foreground">
+            Don&apos;t have an account?{" "}
+            <Link to="/register" className="font-medium text-primary underline-offset-4 hover:underline">
+              Register
+            </Link>
+          </p>
         </CardContent>
       </Card>
     </div>

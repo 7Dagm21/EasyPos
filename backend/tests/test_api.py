@@ -208,3 +208,97 @@ class EasyPOSAPITests(APITestCase):
             os.environ.pop("TEST_SECRET_FILE", None)
             os.environ.pop("TEST_SECRET", None)
             Path(secret_path).unlink(missing_ok=True)
+
+    def test_user_registration_success_and_security(self) -> None:
+        payload = {
+            "full_name": "Sara Tesfaye",
+            "username": "sara_t",
+            "email": "Sara.Tesfaye@Example.com",
+            "password": "StrongPassword!2026",
+            "password_confirm": "StrongPassword!2026",
+        }
+        res = self.client.post("/api/auth/register/", payload, format="json")
+        self.assertEqual(res.status_code, 201)
+        self.assertNotIn("access", res.data)
+        self.assertNotIn("refresh", res.data)
+        self.assertEqual(res.data["user"]["username"], "sara_t")
+        self.assertEqual(res.data["user"]["email"], "sara.tesfaye@example.com")
+        self.assertEqual(res.data["user"]["full_name"], "Sara Tesfaye")
+        self.assertFalse(res.data["user"]["is_email_verified"])
+
+        user = User.objects.get(username="sara_t")
+        self.assertNotEqual(user.password, "StrongPassword!2026")
+        self.assertTrue(user.check_password("StrongPassword!2026"))
+        self.assertFalse(user.profile.is_email_verified)
+
+    def test_user_registration_validation_errors(self) -> None:
+        # Missing required fields
+        missing_res = self.client.post("/api/auth/register/", {"username": "only_user"}, format="json")
+        self.assertEqual(missing_res.status_code, 400)
+
+        # Invalid email
+        bad_email = self.client.post(
+            "/api/auth/register/",
+            {
+                "full_name": "Test User",
+                "username": "testuser1",
+                "email": "not-an-email",
+                "password": "StrongPassword!2026",
+                "password_confirm": "StrongPassword!2026",
+            },
+            format="json",
+        )
+        self.assertEqual(bad_email.status_code, 400)
+
+        # Weak password
+        weak_pw = self.client.post(
+            "/api/auth/register/",
+            {
+                "full_name": "Test User",
+                "username": "testuser2",
+                "email": "test2@example.com",
+                "password": "123",
+                "password_confirm": "123",
+            },
+            format="json",
+        )
+        self.assertEqual(weak_pw.status_code, 400)
+
+        # Password mismatch
+        mismatch = self.client.post(
+            "/api/auth/register/",
+            {
+                "full_name": "Test User",
+                "username": "testuser3",
+                "email": "test3@example.com",
+                "password": "StrongPassword!2026",
+                "password_confirm": "DifferentPassword!2026",
+            },
+            format="json",
+        )
+        self.assertEqual(mismatch.status_code, 400)
+
+        # Duplicate email (case-insensitive)
+        self.client.post(
+            "/api/auth/register/",
+            {
+                "full_name": "First User",
+                "username": "first_u",
+                "email": "dup@example.com",
+                "password": "StrongPassword!2026",
+                "password_confirm": "StrongPassword!2026",
+            },
+            format="json",
+        )
+        dup_res = self.client.post(
+            "/api/auth/register/",
+            {
+                "full_name": "Second User",
+                "username": "second_u",
+                "email": "DUP@example.com",
+                "password": "StrongPassword!2026",
+                "password_confirm": "StrongPassword!2026",
+            },
+            format="json",
+        )
+        self.assertEqual(dup_res.status_code, 400)

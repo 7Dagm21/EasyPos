@@ -21,6 +21,7 @@ class UserProfile(models.Model):
     )
     full_name = models.CharField(max_length=150, blank=True)
     role = models.CharField(max_length=20, choices=ROLE_CHOICES, default=ROLE_CASHIER)
+    is_email_verified = models.BooleanField(default=False)
 
     def __str__(self) -> str:
         return f"{self.user.username} ({self.role})"

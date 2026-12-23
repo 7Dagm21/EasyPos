@@ -247,6 +247,27 @@ export const healthQueryOptions = () =>
     staleTime: 30_000,
   });
 
+export interface RegisterInput {
+  full_name: string;
+  username: string;
+  email: string;
+  password: string;
+  password_confirm: string;
+}
+
+export interface RegisterResponse {
+  message: string;
+  user: AuthUser & { is_email_verified?: boolean };
+}
+
+export async function registerRequest(payload: RegisterInput): Promise<RegisterResponse> {
+  return apiFetch<RegisterResponse>("/auth/register/", {
+    method: "POST",
+    body: JSON.stringify(payload),
+    skipAuth: true,
+  });
+}
+
 export async function loginRequest(credentials: LoginInput): Promise<AuthSession> {
   const tokens = await apiFetch<JwtPairResponse>("/auth/jwt/create/", {
     method: "POST",
