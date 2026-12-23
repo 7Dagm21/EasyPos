@@ -29,7 +29,7 @@ function RootLayout() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <header className="border-b bg-card">
+      <header className="sticky top-0 z-40 border-b bg-card/95 backdrop-blur-sm">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-3">
           <div className="flex items-center gap-6">
             <Link to="/" className="flex items-center gap-2 text-lg font-semibold tracking-tight">
@@ -46,31 +46,31 @@ function RootLayout() {
             </Link>
 
             {isAuthenticated && (
-              <nav className="flex flex-wrap items-center gap-4 text-sm">
+              <nav className="flex flex-wrap items-center gap-1.5 text-sm">
                 <Link
                   to="/"
-                  className="flex items-center gap-1.5 text-muted-foreground transition-colors hover:text-foreground [&.active]:font-semibold [&.active]:text-foreground"
+                  className="flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground [&.active]:bg-muted [&.active]:font-semibold [&.active]:text-foreground"
                 >
                   <LayoutDashboard className="h-4 w-4" />
                   Dashboard
                 </Link>
                 <Link
                   to="/checkout"
-                  className="flex items-center gap-1.5 text-muted-foreground transition-colors hover:text-foreground [&.active]:font-semibold [&.active]:text-foreground"
+                  className="flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground [&.active]:bg-muted [&.active]:font-semibold [&.active]:text-foreground"
                 >
                   <ShoppingCart className="h-4 w-4" />
                   Checkout
                 </Link>
                 <Link
                   to="/inventory"
-                  className="flex items-center gap-1.5 text-muted-foreground transition-colors hover:text-foreground [&.active]:font-semibold [&.active]:text-foreground"
+                  className="flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground [&.active]:bg-muted [&.active]:font-semibold [&.active]:text-foreground"
                 >
                   <Package className="h-4 w-4" />
                   Inventory
                 </Link>
                 <Link
                   to="/reconciliation"
-                  className="flex items-center gap-1.5 text-muted-foreground transition-colors hover:text-foreground [&.active]:font-semibold [&.active]:text-foreground"
+                  className="flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground [&.active]:bg-muted [&.active]:font-semibold [&.active]:text-foreground"
                 >
                   <ReceiptText className="h-4 w-4" />
                   Reconciliation

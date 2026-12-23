@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AlertTriangle, Package, ShoppingCart, TrendingUp } from "lucide-react";
 import { healthQueryOptions, reconciliationSummaryQueryOptions } from "@/api/client";
+import { StockStatusBadge } from "@/components/inventory/StockStatusBadge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -18,8 +19,10 @@ import { formatMoney } from "@/lib/utils";
 export const Route = createFileRoute("/_authenticated/")({
   loader: async ({ context: { queryClient } }) => {
     await Promise.all([
-      queryClient.ensureQueryData(healthQueryOptions()).catch(() => null),
-      queryClient.ensureQueryData(reconciliationSummaryQueryOptions()).catch(() => null),
+      queryClient.query({ ...healthQueryOptions(), staleTime: "static" }).catch(() => null),
+      queryClient
+        .query({ ...reconciliationSummaryQueryOptions(), staleTime: "static" })
+        .catch(() => null),
     ]);
   },
   component: DashboardPage,
@@ -167,11 +170,13 @@ function DashboardPage() {
                   <TableRow key={product.id}>
                     <TableCell className="font-mono text-xs">{product.sku}</TableCell>
                     <TableCell className="font-medium">{product.name}</TableCell>
-                    <TableCell>{product.category}</TableCell>
+                    <TableCell>{product.category.name}</TableCell>
                     <TableCell className="text-right">
-                      <Badge variant={product.stock === 0 ? "destructive" : "secondary"}>
-                        {product.stock} left
-                      </Badge>
+                      <StockStatusBadge
+                        status={product.stock_status}
+                        stock={product.stock}
+                        showQuantity
+                      />
                     </TableCell>
                     <TableCell className="text-right text-muted-foreground">
                       {product.low_stock_threshold}

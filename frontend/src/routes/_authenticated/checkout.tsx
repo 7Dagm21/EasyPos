@@ -9,7 +9,7 @@ import {
   type Product,
   type Sale,
 } from "@/api/client";
-import { Badge } from "@/components/ui/badge";
+import { StockStatusBadge } from "@/components/inventory/StockStatusBadge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -28,7 +28,9 @@ const PAYMENT_METHODS: { value: PaymentMethod; label: string }[] = [
 
 export const Route = createFileRoute("/_authenticated/checkout")({
   loader: ({ context: { queryClient } }) =>
-    queryClient.ensureQueryData(productsQueryOptions()).catch(() => []),
+    queryClient
+      .query({ ...productsQueryOptions(), staleTime: "static" })
+      .catch(() => []),
   component: CheckoutPage,
 });
 
@@ -167,19 +169,13 @@ function CheckoutPage() {
                         <div>
                           <p className="font-mono text-xs text-muted-foreground">{product.sku}</p>
                           <CardTitle className="mt-0.5 text-base">{product.name}</CardTitle>
-                          <CardDescription>{product.category}</CardDescription>
+                          <CardDescription>{product.category.name}</CardDescription>
                         </div>
-                        <Badge
-                          variant={
-                            product.stock === 0
-                              ? "destructive"
-                              : product.stock <= product.low_stock_threshold
-                                ? "secondary"
-                                : "outline"
-                          }
-                        >
-                          {product.stock} in stock
-                        </Badge>
+                        <StockStatusBadge
+                          status={product.stock_status}
+                          stock={product.stock}
+                          showQuantity
+                        />
                       </div>
                     </CardHeader>
                     <CardContent className="flex items-center justify-between pt-0">
