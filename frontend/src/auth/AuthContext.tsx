@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { loginRequest } from "@/api/client";
+import { loginRequest, logoutRequest } from "@/api/client";
 import {
   clearStoredSession,
   getStoredSession,
@@ -15,7 +15,7 @@ export interface AuthContextValue {
   user: AuthUser | null;
   isAuthenticated: boolean;
   login: (username: string, pin: string) => Promise<AuthSession>;
-  logout: () => void;
+  logout: () => Promise<void>;
   updateSessionUser: (partial: Partial<AuthUser>) => void;
 }
 
@@ -43,8 +43,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return nextSession;
   }
 
-  function logout(): void {
-    clearStoredSession();
+  async function logout(): Promise<void> {
+    const current = getStoredSession();
+    try {
+      if (current?.refresh) {
+        await logoutRequest(current.refresh);
+      }
+    } catch {
+      // Always clear local session even if backend logout fails or token is already expired
+    } finally {
+      clearStoredSession();
+    }
   }
 
   function updateSessionUser(partial: Partial<AuthUser>): void {

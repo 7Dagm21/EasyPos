@@ -14,6 +14,8 @@ from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework_simplejwt.exceptions import TokenError
+from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
 
 from apps.accounts.models import UserProfile, Workspace, WorkspaceMembership
@@ -372,6 +374,42 @@ def reset_password_view(request):
         {"message": "Password has been reset successfully. You may now sign in."},
         status=status.HTTP_200_OK,
     )
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def logout_view(request):
+    """Blacklist the authenticated user's refresh token on logout."""
+    refresh_token = request.data.get("refresh")
+    if not refresh_token or not isinstance(refresh_token, str):
+        return Response(
+            {"detail": "Refresh token is required."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    try:
+        token = RefreshToken(refresh_token)
+    except TokenError:
+        return Response(
+            {"detail": "Invalid or expired refresh token."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    if str(token.get("user_id")) != str(request.user.id):
+        return Response(
+            {"detail": "You cannot invalidate another user's token."},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+
+    try:
+        token.blacklist()
+    except TokenError:
+        return Response(
+            {"detail": "Token is already blacklisted."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    return Response({"message": "Logged out successfully."}, status=status.HTTP_200_OK)
 
 
 @api_view(["GET", "PATCH"])

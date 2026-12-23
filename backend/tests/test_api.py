@@ -867,3 +867,66 @@ class EasyPOSAPITests(APITestCase):
             format="json",
         )
         self.assertEqual(login_res.status_code, 200)
+
+    def test_secure_logout_and_refresh_token_blacklisting(self) -> None:
+        # Unauthenticated logout rejected
+        self.assertEqual(
+            self.client.post("/api/auth/logout/", {"refresh": "abc"}, format="json").status_code,
+            401,
+        )
+
+        # Log in as cashier1 and as a second user
+        login1 = self.client.post(
+            "/api/auth/jwt/create/",
+            {"username": "cashier1", "password": "1234"},
+            format="json",
+        )
+        self.assertEqual(login1.status_code, 200)
+        access1, refresh1 = login1.data["access"], login1.data["refresh"]
+
+        user2 = User.objects.create_user(username="logout_u2", password="User2Password!2026")
+        UserProfile.objects.create(
+            user=user2, full_name="User Two", role="cashier", is_email_verified=True
+        )
+        Workspace.objects.create(owner=user2, name="User Two Store")
+        login2 = self.client.post(
+            "/api/auth/jwt/create/",
+            {"username": "logout_u2", "password": "User2Password!2026"},
+            format="json",
+        )
+        self.assertEqual(login2.status_code, 200)
+        access2, refresh2 = login2.data["access"], login2.data["refresh"]
+
+        # Invalid refresh token rejected
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {access1}")
+        self.assertEqual(
+            self.client.post("/api/auth/logout/", {"refresh": "not-a-jwt"}, format="json").status_code,
+            400,
+        )
+
+        # Cannot blacklist another user's refresh token
+        self.assertEqual(
+            self.client.post("/api/auth/logout/", {"refresh": refresh2}, format="json").status_code,
+            403,
+        )
+
+        # Successful logout blacklists refresh1
+        ok_logout = self.client.post("/api/auth/logout/", {"refresh": refresh1}, format="json")
+        self.assertEqual(ok_logout.status_code, 200)
+
+        # Blacklisted refresh1 cannot be used to refresh or log out again
+        self.assertEqual(
+            self.client.post("/api/auth/jwt/refresh/", {"refresh": refresh1}, format="json").status_code,
+            401,
+        )
+        self.assertEqual(
+            self.client.post("/api/auth/logout/", {"refresh": refresh1}, format="json").status_code,
+            400,
+        )
+
+        # User 2's session remains unaffected
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {access2}")
+        self.assertEqual(
+            self.client.post("/api/auth/jwt/refresh/", {"refresh": refresh2}, format="json").status_code,
+            200,
+        )

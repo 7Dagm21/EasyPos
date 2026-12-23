@@ -28,9 +28,9 @@ function RootLayout() {
     retry: false,
   });
 
-  function handleLogout() {
-    logout();
-    void navigate({ to: "/login", search: { redirect: "/" } });
+  async function handleLogout() {
+    await logout();
+    void navigate({ to: "/login", search: { redirect: "/" }, replace: true });
   }
 
   return (

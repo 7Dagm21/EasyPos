@@ -435,6 +435,14 @@ export function resetPasswordRequest(payload: ResetPasswordInput): Promise<{ mes
   });
 }
 
+export function logoutRequest(refresh: string): Promise<{ message: string }> {
+  return apiFetch<{ message: string }>("/auth/logout/", {
+    method: "POST",
+    body: JSON.stringify({ refresh }),
+    _retry: true,
+  });
+}
+
 export async function loginRequest(credentials: LoginInput): Promise<AuthSession> {
   const tokens = await apiFetch<JwtPairResponse>("/auth/jwt/create/", {
     method: "POST",
