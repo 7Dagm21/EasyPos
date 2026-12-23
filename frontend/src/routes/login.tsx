@@ -90,7 +90,17 @@ function LoginPage() {
             </div>
 
             {loginMutation.error && (
-              <p className="text-sm font-medium text-destructive">{loginMutation.error.message}</p>
+              <div className="space-y-1 text-sm font-medium text-destructive">
+                <p>{loginMutation.error.message}</p>
+                {loginMutation.error.message.toLowerCase().includes("not verified") && (
+                  <Link
+                    to="/verify-otp"
+                    className="inline-block text-xs font-medium text-primary underline-offset-4 hover:underline"
+                  >
+                    Verify your email with OTP
+                  </Link>
+                )}
+              </div>
             )}
 
             <Button type="submit" className="w-full" disabled={loginMutation.isPending}>

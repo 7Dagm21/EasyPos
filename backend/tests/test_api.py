@@ -16,12 +16,16 @@ import django  # noqa: E402
 
 django.setup()
 
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model  # noqa: E402
+from django.core import mail  # noqa: E402
 from django.core.management import call_command  # noqa: E402
 from django.test import override_settings  # noqa: E402
+from django.utils import timezone  # noqa: E402
 from rest_framework.test import APITestCase  # noqa: E402
 
-from apps.accounts.models import UserProfile  # noqa: E402
+from apps.accounts.models import EmailOTP, UserProfile  # noqa: E402
 from apps.inventory.models import Product  # noqa: E402
 
 User = get_user_model()
@@ -33,7 +37,12 @@ class EasyPOSAPITests(APITestCase):
 
     def setUp(self) -> None:
         self.cashier = User.objects.create_user(username="cashier1", password="1234")
-        UserProfile.objects.create(user=self.cashier, full_name="Demo Cashier", role="cashier")
+        UserProfile.objects.create(
+            user=self.cashier,
+            full_name="Demo Cashier",
+            role="cashier",
+            is_email_verified=True,
+        )
 
         self.coffee = Product.objects.create(
             sku="SKU-101",
@@ -302,3 +311,127 @@ class EasyPOSAPITests(APITestCase):
             format="json",
         )
         self.assertEqual(dup_res.status_code, 400)
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_otp_email_verification_and_login_flow(self) -> None:
+        import re
+
+        mail.outbox.clear()
+        reg_res = self.client.post(
+            "/api/auth/register/",
+            {
+                "full_name": "Dawit Bekele",
+                "username": "dawit_b",
+                "email": "dawit@example.com",
+                "password": "StrongPassword!2026",
+                "password_confirm": "StrongPassword!2026",
+            },
+            format="json",
+        )
+        self.assertEqual(reg_res.status_code, 201)
+        self.assertEqual(len(mail.outbox), 1)
+        match = re.search(r"\b(\d{6})\b", mail.outbox[0].body)
+        self.assertIsNotNone(match)
+        otp_code = match.group(1)
+
+        otp_row = EmailOTP.objects.get(email="dawit@example.com", is_used=False)
+        self.assertNotEqual(otp_row.code_hash, otp_code)
+
+        # Unverified user cannot log in
+        unverified_login = self.client.post(
+            "/api/auth/jwt/create/",
+            {"username": "dawit_b", "password": "StrongPassword!2026"},
+            format="json",
+        )
+        self.assertEqual(unverified_login.status_code, 401)
+
+        # Wrong OTP increments attempts
+        wrong_res = self.client.post(
+            "/api/auth/verify-otp/",
+            {"email": "dawit@example.com", "otp": "000000" if otp_code != "000000" else "999999"},
+            format="json",
+        )
+        self.assertEqual(wrong_res.status_code, 400)
+        otp_row.refresh_from_db()
+        self.assertEqual(otp_row.attempts, 1)
+
+        # Correct OTP verifies account
+        ok_res = self.client.post(
+            "/api/auth/verify-otp/",
+            {"email": "dawit@example.com", "otp": otp_code},
+            format="json",
+        )
+        self.assertEqual(ok_res.status_code, 200)
+        self.assertTrue(ok_res.data["user"]["is_email_verified"])
+
+        # Reused OTP is rejected
+        reuse_res = self.client.post(
+            "/api/auth/verify-otp/",
+            {"email": "dawit@example.com", "otp": otp_code},
+            format="json",
+        )
+        self.assertEqual(reuse_res.status_code, 400)
+
+        # Verified user can log in
+        verified_login = self.client.post(
+            "/api/auth/jwt/create/",
+            {"username": "dawit_b", "password": "StrongPassword!2026"},
+            format="json",
+        )
+        self.assertEqual(verified_login.status_code, 200)
+        self.assertIn("access", verified_login.data)
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_otp_expiry_max_attempts_and_resend_cooldown(self) -> None:
+        mail.outbox.clear()
+        self.client.post(
+            "/api/auth/register/",
+            {
+                "full_name": "Hanna Girma",
+                "username": "hanna_g",
+                "email": "hanna@example.com",
+                "password": "StrongPassword!2026",
+                "password_confirm": "StrongPassword!2026",
+            },
+            format="json",
+        )
+
+        # Resend cooldown blocks immediate resend
+        cooldown_res = self.client.post(
+            "/api/auth/resend-otp/",
+            {"email": "hanna@example.com"},
+            format="json",
+        )
+        self.assertEqual(cooldown_res.status_code, 429)
+        self.assertIn("retry_after", cooldown_res.data)
+
+        # Expired OTP rejected
+        otp_row = EmailOTP.objects.get(email="hanna@example.com", is_used=False)
+        EmailOTP.objects.filter(pk=otp_row.pk).update(
+            expires_at=timezone.now() - timedelta(minutes=1),
+            created_at=timezone.now() - timedelta(minutes=5),
+        )
+        expired_res = self.client.post(
+            "/api/auth/verify-otp/",
+            {"email": "hanna@example.com", "otp": "123456"},
+            format="json",
+        )
+        self.assertEqual(expired_res.status_code, 400)
+
+        # Resend succeeds after cooldown
+        resend_ok = self.client.post(
+            "/api/auth/resend-otp/",
+            {"email": "hanna@example.com"},
+            format="json",
+        )
+        self.assertEqual(resend_ok.status_code, 200)
+        self.assertEqual(len(mail.outbox), 2)
+
+        # Max failed attempts (5) locks out OTP
+        for _ in range(5):
+            attempt_res = self.client.post(
+                "/api/auth/verify-otp/",
+                {"email": "hanna@example.com", "otp": "000000"},
+                format="json",
+            )
+        self.assertEqual(attempt_res.status_code, 429)

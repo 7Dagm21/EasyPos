@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { UserPlus } from "lucide-react";
 import { registerRequest } from "@/api/client";
@@ -17,6 +17,7 @@ export const Route = createFileRoute("/register")({
 });
 
 function RegisterPage() {
+  const navigate = useNavigate();
   const [fullName, setFullName] = useState("");
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
@@ -33,6 +34,12 @@ function RegisterPage() {
         password,
         password_confirm: passwordConfirm,
       }),
+    onSuccess: (data) => {
+      void navigate({
+        to: "/verify-otp",
+        search: { email: data.user.email || email.trim() },
+      });
+    },
   });
 
   function handleSubmit(event: React.FormEvent) {

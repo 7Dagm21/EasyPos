@@ -124,6 +124,7 @@ class Command(BaseCommand):
                 defaults={
                     "full_name": entry["full_name"],
                     "role": entry["role"],
+                    "is_email_verified": True,
                 },
             )
 

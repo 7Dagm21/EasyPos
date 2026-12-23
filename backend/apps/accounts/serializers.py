@@ -5,6 +5,8 @@ from django.contrib.auth.password_validation import validate_password
 from django.db import transaction
 from djoser.serializers import UserSerializer as DjoserUserSerializer
 from rest_framework import serializers
+from rest_framework.exceptions import AuthenticationFailed
+from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
 from apps.accounts.models import UserProfile
 
@@ -90,3 +92,33 @@ class RegisterSerializer(serializers.Serializer):
             is_email_verified=False,
         )
         return user
+
+
+class VerifyOTPSerializer(serializers.Serializer):
+    """Validates email and 6-digit OTP submission."""
+
+    email = serializers.EmailField(max_length=254, allow_blank=False)
+    otp = serializers.RegexField(
+        regex=r"^\d{6}$",
+        error_messages={"invalid": "OTP must be a 6-digit numeric code."},
+    )
+
+
+class ResendOTPSerializer(serializers.Serializer):
+    """Validates email for OTP resend requests."""
+
+    email = serializers.EmailField(max_length=254, allow_blank=False)
+
+
+class VerifiedTokenObtainPairSerializer(TokenObtainPairSerializer):
+    """Require verified email before issuing JWT tokens."""
+
+    def validate(self, attrs: dict) -> dict:
+        data = super().validate(attrs)
+        profile = getattr(self.user, "profile", None)
+        if profile is not None and not profile.is_email_verified:
+            raise AuthenticationFailed(
+                "Email address is not verified. Please verify your email before signing in.",
+                code="email_not_verified",
+            )
+        return data

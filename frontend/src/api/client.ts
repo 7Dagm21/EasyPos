@@ -268,6 +268,32 @@ export async function registerRequest(payload: RegisterInput): Promise<RegisterR
   });
 }
 
+export interface VerifyOtpInput {
+  email: string;
+  otp: string;
+}
+
+export interface OtpActionResponse {
+  message: string;
+  user?: AuthUser & { is_email_verified?: boolean };
+}
+
+export async function verifyOtpRequest(payload: VerifyOtpInput): Promise<OtpActionResponse> {
+  return apiFetch<OtpActionResponse>("/auth/verify-otp/", {
+    method: "POST",
+    body: JSON.stringify(payload),
+    skipAuth: true,
+  });
+}
+
+export async function resendOtpRequest(email: string): Promise<OtpActionResponse> {
+  return apiFetch<OtpActionResponse>("/auth/resend-otp/", {
+    method: "POST",
+    body: JSON.stringify({ email }),
+    skipAuth: true,
+  });
+}
+
 export async function loginRequest(credentials: LoginInput): Promise<AuthSession> {
   const tokens = await apiFetch<JwtPairResponse>("/auth/jwt/create/", {
     method: "POST",
