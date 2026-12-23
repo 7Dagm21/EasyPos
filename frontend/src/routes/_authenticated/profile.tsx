@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { UserCircle } from "lucide-react";
-import { fetchProfile, updateProfileRequest } from "@/api/client";
+import { Eye, EyeOff, KeyRound, UserCircle } from "lucide-react";
+import { changePasswordRequest, fetchProfile, updateProfileRequest } from "@/api/client";
 import { useAuth } from "@/auth/AuthContext";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -20,6 +20,13 @@ function ProfilePage() {
   const [email, setEmail] = useState("");
   const [clientError, setClientError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
+
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [newPasswordConfirm, setNewPasswordConfirm] = useState("");
+  const [showPasswords, setShowPasswords] = useState(false);
+  const [pwClientError, setPwClientError] = useState("");
+  const [pwSuccess, setPwSuccess] = useState("");
 
   const profileQuery = useQuery({
     queryKey: ["auth", "profile"],
@@ -49,6 +56,36 @@ function ProfilePage() {
       );
     },
   });
+
+  const changePasswordMutation = useMutation({
+    mutationFn: () =>
+      changePasswordRequest({
+        current_password: currentPassword,
+        new_password: newPassword,
+        new_password_confirm: newPasswordConfirm,
+      }),
+    onSuccess: (data) => {
+      setCurrentPassword("");
+      setNewPassword("");
+      setNewPasswordConfirm("");
+      setPwSuccess(data.message);
+    },
+  });
+
+  function handleChangePassword(event: React.FormEvent) {
+    event.preventDefault();
+    setPwClientError("");
+    setPwSuccess("");
+    if (!currentPassword || !newPassword || !newPasswordConfirm) {
+      setPwClientError("All password fields are required.");
+      return;
+    }
+    if (newPassword !== newPasswordConfirm) {
+      setPwClientError("New passwords do not match.");
+      return;
+    }
+    changePasswordMutation.mutate();
+  }
 
   function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -156,6 +193,81 @@ function ProfilePage() {
               </form>
             </>
           ) : null}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center justify-between gap-2">
+            <span className="flex items-center gap-2">
+              <KeyRound className="h-5 w-5" />
+              Change Password
+            </span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setShowPasswords((prev) => !prev)}
+            >
+              {showPasswords ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </Button>
+          </CardTitle>
+          <CardDescription>
+            Update your password using your current password.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleChangePassword} className="space-y-4" noValidate>
+            <div className="space-y-1.5">
+              <label htmlFor="current_password" className="text-sm font-medium">
+                Current Password
+              </label>
+              <Input
+                id="current_password"
+                type={showPasswords ? "text" : "password"}
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                required
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="new_password" className="text-sm font-medium">
+                New Password
+              </label>
+              <Input
+                id="new_password"
+                type={showPasswords ? "text" : "password"}
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                required
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="new_password_confirm" className="text-sm font-medium">
+                Confirm New Password
+              </label>
+              <Input
+                id="new_password_confirm"
+                type={showPasswords ? "text" : "password"}
+                value={newPasswordConfirm}
+                onChange={(e) => setNewPasswordConfirm(e.target.value)}
+                required
+              />
+            </div>
+
+            {(pwClientError || changePasswordMutation.error?.message) && (
+              <p className="text-sm font-medium text-destructive">
+                {pwClientError || changePasswordMutation.error?.message}
+              </p>
+            )}
+            {pwSuccess && <p className="text-sm font-medium text-emerald-600">{pwSuccess}</p>}
+
+            <Button type="submit" disabled={changePasswordMutation.isPending}>
+              {changePasswordMutation.isPending ? "Updating..." : "Update Password"}
+            </Button>
+          </form>
         </CardContent>
       </Card>
     </div>

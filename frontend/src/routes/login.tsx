@@ -120,12 +120,20 @@ function LoginPage() {
             </p>
           </div>
 
-          <p className="text-center text-sm text-muted-foreground">
-            Don&apos;t have an account?{" "}
-            <Link to="/register" className="font-medium text-primary underline-offset-4 hover:underline">
-              Register
+          <div className="flex flex-col gap-1 text-center text-sm text-muted-foreground">
+            <Link
+              to="/forgot-password"
+              className="font-medium text-primary underline-offset-4 hover:underline"
+            >
+              Forgot password?
             </Link>
-          </p>
+            <p>
+              Don&apos;t have an account?{" "}
+              <Link to="/register" className="font-medium text-primary underline-offset-4 hover:underline">
+                Register
+              </Link>
+            </p>
+          </div>
         </CardContent>
       </Card>
     </div>

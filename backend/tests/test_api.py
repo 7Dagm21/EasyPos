@@ -742,3 +742,128 @@ class EasyPOSAPITests(APITestCase):
         self.assertEqual(email_res.data["email"], "new.cashier1@example.com")
         self.assertFalse(email_res.data["is_email_verified"])
         self.assertEqual(len(mail.outbox), 1)
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_change_password_and_forgot_reset_password_flow(self) -> None:
+        import re
+
+        self.cashier.email = "cashier1@example.com"
+        self.cashier.save(update_fields=["email"])
+        self._authenticate()
+
+        # Wrong current password rejected
+        wrong_pw = self.client.post(
+            "/api/auth/change-password/",
+            {
+                "current_password": "wrong",
+                "new_password": "NewStrongPassword!2026",
+                "new_password_confirm": "NewStrongPassword!2026",
+            },
+            format="json",
+        )
+        self.assertEqual(wrong_pw.status_code, 400)
+
+        # Weak password & mismatch rejected
+        weak_pw = self.client.post(
+            "/api/auth/change-password/",
+            {
+                "current_password": "1234",
+                "new_password": "123",
+                "new_password_confirm": "123",
+            },
+            format="json",
+        )
+        self.assertEqual(weak_pw.status_code, 400)
+
+        mismatch_pw = self.client.post(
+            "/api/auth/change-password/",
+            {
+                "current_password": "1234",
+                "new_password": "NewStrongPassword!2026",
+                "new_password_confirm": "Different!2026",
+            },
+            format="json",
+        )
+        self.assertEqual(mismatch_pw.status_code, 400)
+
+        # Successful password change
+        ok_pw = self.client.post(
+            "/api/auth/change-password/",
+            {
+                "current_password": "1234",
+                "new_password": "NewStrongPassword!2026",
+                "new_password_confirm": "NewStrongPassword!2026",
+            },
+            format="json",
+        )
+        self.assertEqual(ok_pw.status_code, 200)
+        self.cashier.refresh_from_db()
+        self.assertTrue(self.cashier.check_password("NewStrongPassword!2026"))
+
+        # Forgot password: identical 200 response for unregistered & registered email
+        mail.outbox.clear()
+        unreg_res = self.client.post(
+            "/api/auth/forgot-password/",
+            {"email": "nobody@example.com"},
+            format="json",
+        )
+        reg_res = self.client.post(
+            "/api/auth/forgot-password/",
+            {"email": "cashier1@example.com"},
+            format="json",
+        )
+        self.assertEqual(unreg_res.status_code, 200)
+        self.assertEqual(reg_res.status_code, 200)
+        self.assertEqual(unreg_res.data, reg_res.data)
+        self.assertEqual(len(mail.outbox), 1)
+
+        match = re.search(r"uid=([^&\s]+)&token=([^\s]+)", mail.outbox[0].body)
+        self.assertIsNotNone(match)
+        uid, token = match.group(1), match.group(2)
+
+        # Expired / invalid token rejected
+        bad_reset = self.client.post(
+            "/api/auth/reset-password/",
+            {
+                "uid": uid,
+                "token": "invalid-token",
+                "new_password": "ResetStrongPassword!2026",
+                "new_password_confirm": "ResetStrongPassword!2026",
+            },
+            format="json",
+        )
+        self.assertEqual(bad_reset.status_code, 400)
+
+        # Successful reset
+        ok_reset = self.client.post(
+            "/api/auth/reset-password/",
+            {
+                "uid": uid,
+                "token": token,
+                "new_password": "ResetStrongPassword!2026",
+                "new_password_confirm": "ResetStrongPassword!2026",
+            },
+            format="json",
+        )
+        self.assertEqual(ok_reset.status_code, 200)
+
+        # Reused token rejected
+        reuse_reset = self.client.post(
+            "/api/auth/reset-password/",
+            {
+                "uid": uid,
+                "token": token,
+                "new_password": "AnotherPassword!2026",
+                "new_password_confirm": "AnotherPassword!2026",
+            },
+            format="json",
+        )
+        self.assertEqual(reuse_reset.status_code, 400)
+
+        # Login works with new password
+        login_res = self.client.post(
+            "/api/auth/jwt/create/",
+            {"username": "cashier1", "password": "ResetStrongPassword!2026"},
+            format="json",
+        )
+        self.assertEqual(login_res.status_code, 200)

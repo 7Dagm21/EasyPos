@@ -234,3 +234,45 @@ class ProfileSerializer(serializers.Serializer):
             "is_email_verified": bool(profile.is_email_verified) if profile else False,
             "workspace": {"id": ws.id, "name": ws.name} if ws is not None else None,
         }
+
+
+class ChangePasswordSerializer(serializers.Serializer):
+    """Validates current password and new password strength for authenticated users."""
+
+    current_password = serializers.CharField(write_only=True)
+    new_password = serializers.CharField(write_only=True)
+    new_password_confirm = serializers.CharField(write_only=True)
+
+    def validate_current_password(self, value: str) -> str:
+        user = self.context["request"].user
+        if not user.check_password(value):
+            raise serializers.ValidationError("Current password is incorrect.")
+        return value
+
+    def validate(self, attrs: dict) -> dict:
+        new_pw = attrs.get("new_password", "")
+        confirm_pw = attrs.get("new_password_confirm", "")
+        if new_pw != confirm_pw:
+            raise serializers.ValidationError({"new_password_confirm": "New passwords do not match."})
+        validate_password(new_pw, user=self.context["request"].user)
+        return attrs
+
+
+class ForgotPasswordSerializer(serializers.Serializer):
+    """Validates email for forgot-password requests."""
+
+    email = serializers.EmailField(max_length=254, allow_blank=False)
+
+
+class ResetPasswordSerializer(serializers.Serializer):
+    """Validates reset token payload and new password strength."""
+
+    uid = serializers.CharField(allow_blank=False)
+    token = serializers.CharField(allow_blank=False)
+    new_password = serializers.CharField(write_only=True)
+    new_password_confirm = serializers.CharField(write_only=True)
+
+    def validate(self, attrs: dict) -> dict:
+        if attrs.get("new_password") != attrs.get("new_password_confirm"):
+            raise serializers.ValidationError({"new_password_confirm": "Passwords do not match."})
+        return attrs

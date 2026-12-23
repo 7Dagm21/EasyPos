@@ -399,6 +399,42 @@ export function updateProfileRequest(payload: UpdateProfileInput): Promise<UserP
   });
 }
 
+export interface ChangePasswordInput {
+  current_password: string;
+  new_password: string;
+  new_password_confirm: string;
+}
+
+export function changePasswordRequest(payload: ChangePasswordInput): Promise<{ message: string }> {
+  return apiFetch<{ message: string }>("/auth/change-password/", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function forgotPasswordRequest(email: string): Promise<{ message: string }> {
+  return apiFetch<{ message: string }>("/auth/forgot-password/", {
+    method: "POST",
+    body: JSON.stringify({ email }),
+    skipAuth: true,
+  });
+}
+
+export interface ResetPasswordInput {
+  uid: string;
+  token: string;
+  new_password: string;
+  new_password_confirm: string;
+}
+
+export function resetPasswordRequest(payload: ResetPasswordInput): Promise<{ message: string }> {
+  return apiFetch<{ message: string }>("/auth/reset-password/", {
+    method: "POST",
+    body: JSON.stringify(payload),
+    skipAuth: true,
+  });
+}
+
 export async function loginRequest(credentials: LoginInput): Promise<AuthSession> {
   const tokens = await apiFetch<JwtPairResponse>("/auth/jwt/create/", {
     method: "POST",

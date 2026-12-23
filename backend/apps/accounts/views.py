@@ -1,8 +1,15 @@
 """Accounts API views for user registration, OTP email verification, and verified JWT login."""
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.contrib.auth.password_validation import validate_password
+from django.contrib.auth.tokens import default_token_generator
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.mail import send_mail
 from django.db import transaction
 from django.shortcuts import get_object_or_404
+from django.utils.encoding import force_bytes, force_str
+from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -17,10 +24,13 @@ from apps.accounts.permissions import (
     require_workspace_roles,
 )
 from apps.accounts.serializers import (
+    ChangePasswordSerializer,
     CustomUserSerializer,
+    ForgotPasswordSerializer,
     ProfileSerializer,
     RegisterSerializer,
     ResendOTPSerializer,
+    ResetPasswordSerializer,
     VerifiedTokenObtainPairSerializer,
     VerifyOTPSerializer,
     WorkspaceMemberCreateSerializer,
@@ -281,6 +291,85 @@ def profile_me_view(request):
 
     return Response(
         ProfileSerializer(request.user, context={"request": request}).data,
+        status=status.HTTP_200_OK,
+    )
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def change_password_view(request):
+    """Change password for the authenticated user after verifying current password."""
+    serializer = ChangePasswordSerializer(data=request.data, context={"request": request})
+    serializer.is_valid(raise_exception=True)
+    request.user.set_password(serializer.validated_data["new_password"])
+    request.user.save(update_fields=["password"])
+    return Response(
+        {"message": "Password changed successfully. Please sign in with your new password."},
+        status=status.HTTP_200_OK,
+    )
+
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+def forgot_password_view(request):
+    """Send a password reset link if the email is registered without revealing account existence."""
+    serializer = ForgotPasswordSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    email = serializer.validated_data["email"].strip().lower()
+    user = User.objects.filter(email__iexact=email, is_active=True).first()
+    if user is not None:
+        uid = urlsafe_base64_encode(force_bytes(user.pk))
+        token = default_token_generator.make_token(user)
+        frontend_url = getattr(settings, "FRONTEND_BASE_URL", "http://localhost:5173")
+        reset_link = f"{frontend_url}/reset-password?uid={uid}&token={token}"
+        send_mail(
+            subject="EasyPOS Password Reset",
+            message=(
+                f"Hello {user.username},\n\n"
+                f"Use the link below to reset your EasyPOS password:\n{reset_link}\n"
+            ),
+            from_email=getattr(settings, "DEFAULT_FROM_EMAIL", "noreply@easypos.local"),
+            recipient_list=[user.email],
+            fail_silently=False,
+        )
+
+    return Response(
+        {"message": "If an account with that email exists, a password reset link has been sent."},
+        status=status.HTTP_200_OK,
+    )
+
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+def reset_password_view(request):
+    """Validate reset token and update user password securely."""
+    serializer = ResetPasswordSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    uid = serializer.validated_data["uid"]
+    token = serializer.validated_data["token"]
+    new_password = serializer.validated_data["new_password"]
+
+    try:
+        user_id = force_str(urlsafe_base64_decode(uid))
+        user = User.objects.filter(pk=user_id, is_active=True).first()
+    except (TypeError, ValueError, OverflowError):
+        user = None
+
+    if user is None or not default_token_generator.check_token(user, token):
+        return Response(
+            {"detail": "Invalid or expired password reset token."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    try:
+        validate_password(new_password, user=user)
+    except DjangoValidationError as exc:
+        return Response({"new_password": list(exc.messages)}, status=status.HTTP_400_BAD_REQUEST)
+
+    user.set_password(new_password)
+    user.save(update_fields=["password"])
+    return Response(
+        {"message": "Password has been reset successfully. You may now sign in."},
         status=status.HTTP_200_OK,
     )
 
