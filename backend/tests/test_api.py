@@ -43,8 +43,10 @@ class EasyPOSAPITests(APITestCase):
             role="cashier",
             is_email_verified=True,
         )
+        self.workspace = Workspace.objects.create(owner=self.cashier, name="Cashier1 Workspace")
 
         self.coffee = Product.objects.create(
+            workspace=self.workspace,
             sku="SKU-101",
             name="Roasted Coffee (250g)",
             category="Beverages",
@@ -52,6 +54,7 @@ class EasyPOSAPITests(APITestCase):
             stock=25,
         )
         self.milk = Product.objects.create(
+            workspace=self.workspace,
             sku="SKU-103",
             name="Whole Milk (1L)",
             category="Dairy",
@@ -440,7 +443,8 @@ class EasyPOSAPITests(APITestCase):
         # Unauthenticated rejected
         self.assertEqual(self.client.get("/api/auth/workspace/").status_code, 401)
 
-        # Cashier1 creates and updates own workspace
+        # Cashier1 creates and updates own workspace (after removing default test workspace)
+        self.workspace.delete()
         self._authenticate()
         self.assertEqual(self.client.get("/api/auth/workspace/").status_code, 404)
 
@@ -523,3 +527,58 @@ class EasyPOSAPITests(APITestCase):
         user = User.objects.get(username="meron_t")
         ws = Workspace.objects.get(owner=user)
         self.assertIn("Meron Tadesse", ws.name)
+
+    def test_workspace_data_isolation_across_inventory_sales_reconciliation(self) -> None:
+        # User A (cashier1) performs a sale in their workspace
+        self._authenticate()
+        sale_res = self.client.post(
+            "/api/sales/checkout/",
+            {"items": [{"sku": "SKU-101", "quantity": 1}], "payment_method": "cash"},
+            format="json",
+        )
+        self.assertEqual(sale_res.status_code, 201)
+
+        # User B registers/has their own workspace
+        user_b = User.objects.create_user(username="owner_b", password="OwnerBPassword!2026")
+        UserProfile.objects.create(
+            user=user_b, full_name="Owner B", role="cashier", is_email_verified=True
+        )
+        ws_b = Workspace.objects.create(owner=user_b, name="Owner B Store")
+
+        login_b = self.client.post(
+            "/api/auth/jwt/create/",
+            {"username": "owner_b", "password": "OwnerBPassword!2026"},
+            format="json",
+        )
+        self.assertEqual(login_b.status_code, 200)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {login_b.data['access']}")
+
+        # User B cannot see User A's products, sales, or reconciliation
+        self.assertEqual(self.client.get("/api/inventory/products/").data["products"], [])
+        self.assertEqual(self.client.get("/api/inventory/products/?search=Coffee").data["products"], [])
+        self.assertEqual(self.client.get("/api/inventory/products/SKU-101/").status_code, 404)
+        self.assertEqual(
+            self.client.patch("/api/inventory/products/SKU-101/", {"stock": 999}, format="json").status_code,
+            404,
+        )
+        self.assertEqual(self.client.get("/api/sales/").data["sales"], [])
+        rec_b = self.client.get("/api/reconciliation/summary/").data
+        self.assertEqual(rec_b["sku_count"], 0)
+        self.assertEqual(rec_b["today_sales_count"], 0)
+
+        # User B cannot assign a product to User A's workspace; same SKU is allowed in User B's workspace
+        create_b = self.client.post(
+            "/api/inventory/products/",
+            {
+                "workspace": self.workspace.id,
+                "sku": "SKU-101",
+                "name": "Owner B Coffee",
+                "category": "Beverages",
+                "unit_price": "200.00",
+                "stock": 10,
+            },
+            format="json",
+        )
+        self.assertEqual(create_b.status_code, 201)
+        self.assertTrue(Product.objects.filter(workspace=ws_b, sku="SKU-101").exists())
+        self.assertEqual(Product.objects.get(workspace=self.workspace, sku="SKU-101").name, "Roasted Coffee (250g)")

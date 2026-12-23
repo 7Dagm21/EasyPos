@@ -3,7 +3,7 @@ import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { createRootRouteWithContext, Link, Outlet, useNavigate } from "@tanstack/react-router";
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 import { Building2, LogOut, Package, ReceiptText, ShoppingCart, LayoutDashboard } from "lucide-react";
-import { healthQueryOptions } from "@/api/client";
+import { fetchMyWorkspace, healthQueryOptions } from "@/api/client";
 import { useAuth, type AuthContextValue } from "@/auth/AuthContext";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -21,6 +21,12 @@ function RootLayout() {
   const { user, isAuthenticated, logout } = useAuth();
   const navigate = useNavigate();
   const { data: health, isError: healthError } = useQuery(healthQueryOptions());
+  const { data: workspace } = useQuery({
+    queryKey: ["auth", "workspace"],
+    queryFn: fetchMyWorkspace,
+    enabled: isAuthenticated,
+    retry: false,
+  });
 
   function handleLogout() {
     logout();
@@ -90,6 +96,11 @@ function RootLayout() {
             {isAuthenticated && user ? (
               <>
                 <div className="flex items-center gap-2 text-sm">
+                  {workspace && (
+                    <Badge variant="secondary" className="hidden sm:inline-flex">
+                      {workspace.name}
+                    </Badge>
+                  )}
                   <span className="font-medium">{user.full_name}</span>
                   <Badge variant="outline" className="capitalize">
                     {user.role}

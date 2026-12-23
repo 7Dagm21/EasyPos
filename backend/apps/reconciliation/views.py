@@ -8,6 +8,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from apps.accounts.permissions import get_user_workspace
 from apps.inventory.models import Product
 from apps.inventory.serializers import ProductSerializer
 from apps.sales.models import Sale
@@ -16,8 +17,9 @@ from apps.sales.models import Sale
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def reconciliation_summary_view(request):
-    """Return real-time daily sales and inventory valuation summary."""
-    active_products = Product.objects.filter(is_active=True)
+    """Return real-time daily sales and inventory valuation summary for the user's workspace."""
+    workspace = get_user_workspace(request.user)
+    active_products = Product.objects.filter(workspace=workspace, is_active=True)
     sku_count = active_products.count()
     total_units = active_products.aggregate(total=Sum("stock"))["total"] or 0
 
@@ -28,7 +30,7 @@ def reconciliation_summary_view(request):
     low_stock = active_products.filter(stock__lte=F("low_stock_threshold"))
 
     today = timezone.localdate()
-    today_sales = Sale.objects.filter(created_at__date=today)
+    today_sales = Sale.objects.filter(workspace=workspace, created_at__date=today)
     today_sales_count = today_sales.count()
     today_revenue = today_sales.aggregate(total=Sum("total"))["total"] or Decimal("0.00")
 

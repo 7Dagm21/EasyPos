@@ -4,9 +4,16 @@ from django.db import models
 
 
 class Product(models.Model):
-    """Represents a sellable retail item tracked in inventory."""
+    """Represents a sellable retail item tracked in a workspace's inventory."""
 
-    sku = models.CharField(max_length=32, unique=True, db_index=True)
+    workspace = models.ForeignKey(
+        "accounts.Workspace",
+        on_delete=models.CASCADE,
+        related_name="products",
+        null=True,
+        blank=True,
+    )
+    sku = models.CharField(max_length=32, db_index=True)
     name = models.CharField(max_length=255)
     category = models.CharField(max_length=100, default="General")
     unit_price = models.DecimalField(max_digits=10, decimal_places=2)
@@ -18,6 +25,12 @@ class Product(models.Model):
 
     class Meta:
         ordering = ["sku"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["workspace", "sku"],
+                name="unique_product_sku_per_workspace",
+            )
+        ]
 
     def __str__(self) -> str:
         return f"{self.sku} - {self.name}"

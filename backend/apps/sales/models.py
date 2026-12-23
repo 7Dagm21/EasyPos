@@ -18,6 +18,13 @@ class Sale(models.Model):
         (PAYMENT_MOBILE, "Mobile Money"),
     ]
 
+    workspace = models.ForeignKey(
+        "accounts.Workspace",
+        on_delete=models.CASCADE,
+        related_name="sales",
+        null=True,
+        blank=True,
+    )
     receipt_number = models.CharField(max_length=40, unique=True, db_index=True)
     cashier = models.ForeignKey(
         settings.AUTH_USER_MODEL,
