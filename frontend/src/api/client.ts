@@ -373,6 +373,32 @@ export function removeWorkspaceMemberRequest(memberId: number): Promise<void> {
   });
 }
 
+export interface UserProfileData {
+  id: number;
+  username: string;
+  email: string;
+  full_name: string;
+  role: "owner" | "manager" | "cashier";
+  is_email_verified: boolean;
+  workspace: { id: number; name: string } | null;
+}
+
+export interface UpdateProfileInput {
+  full_name?: string;
+  email?: string;
+}
+
+export function fetchProfile(): Promise<UserProfileData> {
+  return apiFetch<UserProfileData>("/auth/profile/");
+}
+
+export function updateProfileRequest(payload: UpdateProfileInput): Promise<UserProfileData> {
+  return apiFetch<UserProfileData>("/auth/profile/", {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
 export async function loginRequest(credentials: LoginInput): Promise<AuthSession> {
   const tokens = await apiFetch<JwtPairResponse>("/auth/jwt/create/", {
     method: "POST",

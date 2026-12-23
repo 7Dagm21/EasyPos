@@ -16,6 +16,7 @@ export interface AuthContextValue {
   isAuthenticated: boolean;
   login: (username: string, pin: string) => Promise<AuthSession>;
   logout: () => void;
+  updateSessionUser: (partial: Partial<AuthUser>) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -46,6 +47,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     clearStoredSession();
   }
 
+  function updateSessionUser(partial: Partial<AuthUser>): void {
+    const current = getStoredSession();
+    if (!current) return;
+    setStoredSession({
+      ...current,
+      user: { ...current.user, ...partial },
+    });
+  }
+
   return (
     <AuthContext.Provider
       value={{
@@ -54,6 +64,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isAuthenticated: Boolean(session?.access),
         login,
         logout,
+        updateSessionUser,
       }}
     >
       {children}

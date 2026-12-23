@@ -192,3 +192,45 @@ class WorkspaceMemberCreateSerializer(serializers.Serializer):
         if User.objects.filter(email__iexact=cleaned).exists():
             raise serializers.ValidationError("An account with this email already exists.")
         return cleaned
+
+
+class ProfileSerializer(serializers.Serializer):
+    """Serializer for viewing and safely updating the authenticated user's own profile."""
+
+    id = serializers.IntegerField(read_only=True)
+    username = serializers.CharField(read_only=True)
+    email = serializers.EmailField(max_length=254, required=False)
+    full_name = serializers.CharField(max_length=150, required=False, allow_blank=False, trim_whitespace=True)
+    role = serializers.CharField(read_only=True)
+    is_email_verified = serializers.BooleanField(read_only=True)
+    workspace = serializers.DictField(read_only=True, allow_null=True)
+
+    def validate_email(self, value: str) -> str:
+        cleaned = value.strip().lower()
+        user = self.context["request"].user
+        if User.objects.filter(email__iexact=cleaned).exclude(pk=user.pk).exists():
+            raise serializers.ValidationError("An account with this email address already exists.")
+        return cleaned
+
+    def to_representation(self, instance: User) -> dict:
+        profile = getattr(instance, "profile", None)
+        membership = instance.workspace_memberships.select_related("workspace").first()
+        ws = membership.workspace if membership else Workspace.objects.filter(owner=instance).first()
+        role = (
+            membership.role
+            if membership is not None
+            else (
+                WorkspaceMembership.ROLE_OWNER
+                if ws is not None
+                else (profile.role if profile else "cashier")
+            )
+        )
+        return {
+            "id": instance.id,
+            "username": instance.username,
+            "email": instance.email,
+            "full_name": profile.full_name if profile and profile.full_name else instance.username,
+            "role": role,
+            "is_email_verified": bool(profile.is_email_verified) if profile else False,
+            "workspace": {"id": ws.id, "name": ws.name} if ws is not None else None,
+        }

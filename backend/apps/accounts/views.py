@@ -18,6 +18,7 @@ from apps.accounts.permissions import (
 )
 from apps.accounts.serializers import (
     CustomUserSerializer,
+    ProfileSerializer,
     RegisterSerializer,
     ResendOTPSerializer,
     VerifiedTokenObtainPairSerializer,
@@ -250,6 +251,38 @@ def workspace_member_detail_view(request, member_id: int):
         profile.role = new_role
         profile.save(update_fields=["role"])
     return Response(WorkspaceMemberSerializer(target).data, status=status.HTTP_200_OK)
+
+
+@api_view(["GET", "PATCH"])
+@permission_classes([IsAuthenticated])
+def profile_me_view(request):
+    """Retrieve or update the authenticated user's own profile."""
+    if request.method == "GET":
+        serializer = ProfileSerializer(request.user, context={"request": request})
+        return Response(serializer.data, status=status.HTTP_200_OK)
+
+    serializer = ProfileSerializer(
+        request.user, data=request.data, partial=True, context={"request": request}
+    )
+    serializer.is_valid(raise_exception=True)
+    validated = serializer.validated_data
+
+    profile, _ = UserProfile.objects.get_or_create(user=request.user)
+    if "full_name" in validated:
+        profile.full_name = validated["full_name"]
+        profile.save(update_fields=["full_name"])
+
+    if "email" in validated and validated["email"] != request.user.email.lower():
+        request.user.email = validated["email"]
+        request.user.save(update_fields=["email"])
+        profile.is_email_verified = False
+        profile.save(update_fields=["is_email_verified"])
+        issue_email_otp(request.user, enforce_cooldown=False)
+
+    return Response(
+        ProfileSerializer(request.user, context={"request": request}).data,
+        status=status.HTTP_200_OK,
+    )
 
 
 @api_view(["GET", "PATCH"])

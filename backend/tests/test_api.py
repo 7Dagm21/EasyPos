@@ -698,3 +698,47 @@ class EasyPOSAPITests(APITestCase):
             self.client.patch("/api/auth/workspace/", {"name": "Hacked"}, format="json").status_code,
             403,
         )
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_user_profile_management_and_security(self) -> None:
+        # Unauthenticated rejected
+        self.assertEqual(self.client.get("/api/auth/profile/").status_code, 401)
+
+        self._authenticate()
+        get_res = self.client.get("/api/auth/profile/")
+        self.assertEqual(get_res.status_code, 200)
+        self.assertEqual(get_res.data["username"], "cashier1")
+        self.assertEqual(get_res.data["role"], "owner")
+        self.assertTrue(get_res.data["is_email_verified"])
+        self.assertNotIn("password", get_res.data)
+
+        # Invalid blank full_name rejected
+        bad_res = self.client.patch(
+            "/api/auth/profile/",
+            {"full_name": "   "},
+            format="json",
+        )
+        self.assertEqual(bad_res.status_code, 400)
+
+        # Update full_name; attempted role/workspace escalation is ignored
+        patch_res = self.client.patch(
+            "/api/auth/profile/",
+            {"full_name": "Updated Cashier Name", "role": "superuser", "workspace": {"id": 999}},
+            format="json",
+        )
+        self.assertEqual(patch_res.status_code, 200)
+        self.assertEqual(patch_res.data["full_name"], "Updated Cashier Name")
+        self.assertEqual(patch_res.data["role"], "owner")
+        self.assertEqual(patch_res.data["workspace"]["id"], self.workspace.id)
+
+        # Email change resets is_email_verified and sends a new OTP
+        mail.outbox.clear()
+        email_res = self.client.patch(
+            "/api/auth/profile/",
+            {"email": "new.cashier1@example.com"},
+            format="json",
+        )
+        self.assertEqual(email_res.status_code, 200)
+        self.assertEqual(email_res.data["email"], "new.cashier1@example.com")
+        self.assertFalse(email_res.data["is_email_verified"])
+        self.assertEqual(len(mail.outbox), 1)

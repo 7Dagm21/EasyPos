@@ -2,7 +2,7 @@ import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { createRootRouteWithContext, Link, Outlet, useNavigate } from "@tanstack/react-router";
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
-import { Building2, LogOut, Package, ReceiptText, ShoppingCart, LayoutDashboard } from "lucide-react";
+import { Building2, LogOut, Package, ReceiptText, ShoppingCart, LayoutDashboard, UserCircle } from "lucide-react";
 import { fetchMyWorkspace, healthQueryOptions } from "@/api/client";
 import { useAuth, type AuthContextValue } from "@/auth/AuthContext";
 import { Badge } from "@/components/ui/badge";
@@ -89,6 +89,13 @@ function RootLayout() {
                 >
                   <Building2 className="h-4 w-4" />
                   Workspace
+                </Link>
+                <Link
+                  to="/profile"
+                  className="flex items-center gap-1.5 text-muted-foreground transition-colors hover:text-foreground [&.active]:font-semibold [&.active]:text-foreground"
+                >
+                  <UserCircle className="h-4 w-4" />
+                  Profile
                 </Link>
               </nav>
             )}
