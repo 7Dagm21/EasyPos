@@ -8,7 +8,8 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from apps.accounts.permissions import get_user_workspace
+from apps.accounts.models import WorkspaceMembership
+from apps.accounts.permissions import require_workspace_roles
 from apps.inventory.models import Product
 from apps.inventory.serializers import ProductSerializer
 from apps.sales.models import Sale
@@ -18,7 +19,9 @@ from apps.sales.models import Sale
 @permission_classes([IsAuthenticated])
 def reconciliation_summary_view(request):
     """Return real-time daily sales and inventory valuation summary for the user's workspace."""
-    workspace = get_user_workspace(request.user)
+    workspace = require_workspace_roles(
+        request.user, (WorkspaceMembership.ROLE_OWNER, WorkspaceMembership.ROLE_MANAGER)
+    ).workspace
     active_products = Product.objects.filter(workspace=workspace, is_active=True)
     sku_count = active_products.count()
     total_units = active_products.aggregate(total=Sum("stock"))["total"] or 0

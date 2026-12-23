@@ -7,11 +7,13 @@ from django.db import models
 class UserProfile(models.Model):
     """Stores POS role and display metadata linked to Django's User."""
 
+    ROLE_OWNER = "owner"
     ROLE_CASHIER = "cashier"
     ROLE_MANAGER = "manager"
     ROLE_CHOICES = [
-        (ROLE_CASHIER, "Cashier"),
+        (ROLE_OWNER, "Owner"),
         (ROLE_MANAGER, "Manager"),
+        (ROLE_CASHIER, "Cashier"),
     ]
 
     user = models.OneToOneField(
@@ -67,3 +69,41 @@ class Workspace(models.Model):
 
     def __str__(self) -> str:
         return f"{self.name} ({self.owner.username})"
+
+
+class WorkspaceMembership(models.Model):
+    """Associates a user with a workspace and a workspace-scoped RBAC role."""
+
+    ROLE_OWNER = "owner"
+    ROLE_MANAGER = "manager"
+    ROLE_CASHIER = "cashier"
+    ROLE_CHOICES = [
+        (ROLE_OWNER, "Owner"),
+        (ROLE_MANAGER, "Manager"),
+        (ROLE_CASHIER, "Cashier"),
+    ]
+
+    workspace = models.ForeignKey(
+        Workspace,
+        on_delete=models.CASCADE,
+        related_name="memberships",
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="workspace_memberships",
+    )
+    role = models.CharField(max_length=20, choices=ROLE_CHOICES, default=ROLE_CASHIER)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["workspace", "user"],
+                name="unique_workspace_member",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.user.username} -> {self.workspace.name} ({self.role})"

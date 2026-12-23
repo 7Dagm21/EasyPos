@@ -9,6 +9,8 @@ from apps.accounts.views import (
     verify_otp_view,
     workspace_detail_view,
     workspace_me_view,
+    workspace_member_detail_view,
+    workspace_members_view,
 )
 
 urlpatterns = [
@@ -17,5 +19,11 @@ urlpatterns = [
     path("resend-otp/", resend_otp_view, name="auth-resend-otp"),
     path("jwt/create/", VerifiedTokenObtainPairView.as_view(), name="jwt-create"),
     path("workspace/", workspace_me_view, name="workspace-me"),
+    path("workspace/members/", workspace_members_view, name="workspace-members"),
+    path(
+        "workspace/members/<int:member_id>/",
+        workspace_member_detail_view,
+        name="workspace-member-detail",
+    ),
     path("workspaces/<int:workspace_id>/", workspace_detail_view, name="workspace-detail"),
 ]

@@ -8,7 +8,7 @@ from rest_framework import serializers
 from rest_framework.exceptions import AuthenticationFailed
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
-from apps.accounts.models import UserProfile, Workspace
+from apps.accounts.models import UserProfile, Workspace, WorkspaceMembership
 
 User = get_user_model()
 
@@ -34,6 +34,11 @@ class CustomUserSerializer(DjoserUserSerializer):
         return obj.get_full_name() or obj.username
 
     def get_role(self, obj: User) -> str:
+        membership = obj.workspace_memberships.first()
+        if membership is not None:
+            return membership.role
+        if Workspace.objects.filter(owner=obj).exists():
+            return WorkspaceMembership.ROLE_OWNER
         profile = getattr(obj, "profile", None)
         if profile:
             return profile.role
@@ -138,4 +143,52 @@ class WorkspaceSerializer(serializers.ModelSerializer):
         cleaned = value.strip()
         if not cleaned:
             raise serializers.ValidationError("Workspace name cannot be blank.")
+        return cleaned
+
+
+class WorkspaceMemberSerializer(serializers.ModelSerializer):
+    """Serializes a workspace member and their workspace-scoped role."""
+
+    username = serializers.CharField(source="user.username", read_only=True)
+    email = serializers.EmailField(source="user.email", read_only=True)
+    full_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = WorkspaceMembership
+        fields = ("id", "username", "email", "full_name", "role", "created_at")
+        read_only_fields = ("id", "username", "email", "full_name", "created_at")
+
+    def get_full_name(self, obj: WorkspaceMembership) -> str:
+        profile = getattr(obj.user, "profile", None)
+        if profile and profile.full_name:
+            return profile.full_name
+        return obj.user.username
+
+
+class WorkspaceMemberCreateSerializer(serializers.Serializer):
+    """Validates creating a new user inside a workspace with an assigned role."""
+
+    username = serializers.CharField(max_length=150, allow_blank=False, trim_whitespace=True)
+    email = serializers.EmailField(max_length=254, allow_blank=False)
+    full_name = serializers.CharField(max_length=150, allow_blank=False, trim_whitespace=True)
+    password = serializers.CharField(write_only=True, min_length=4)
+    role = serializers.ChoiceField(
+        choices=[
+            WorkspaceMembership.ROLE_OWNER,
+            WorkspaceMembership.ROLE_MANAGER,
+            WorkspaceMembership.ROLE_CASHIER,
+        ],
+        default=WorkspaceMembership.ROLE_CASHIER,
+    )
+
+    def validate_username(self, value: str) -> str:
+        cleaned = value.strip()
+        if User.objects.filter(username__iexact=cleaned).exists():
+            raise serializers.ValidationError("This username is already taken.")
+        return cleaned
+
+    def validate_email(self, value: str) -> str:
+        cleaned = value.strip().lower()
+        if User.objects.filter(email__iexact=cleaned).exists():
+            raise serializers.ValidationError("An account with this email already exists.")
         return cleaned

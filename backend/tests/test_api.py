@@ -90,7 +90,8 @@ class EasyPOSAPITests(APITestCase):
         self.assertEqual(me_res.status_code, 200)
         self.assertEqual(me_res.data["username"], "cashier1")
         self.assertEqual(me_res.data["full_name"], "Demo Cashier")
-        self.assertEqual(me_res.data["role"], "cashier")
+        # Verify role in /api/auth/users/me/ reflects WorkspaceMembership ("owner")
+        self.assertEqual(me_res.data["role"], "owner")
 
     def test_protected_endpoints_require_auth(self) -> None:
         self.assertEqual(self.client.get("/api/auth/users/me/").status_code, 401)
@@ -582,3 +583,118 @@ class EasyPOSAPITests(APITestCase):
         self.assertEqual(create_b.status_code, 201)
         self.assertTrue(Product.objects.filter(workspace=ws_b, sku="SKU-101").exists())
         self.assertEqual(Product.objects.get(workspace=self.workspace, sku="SKU-101").name, "Roasted Coffee (250g)")
+
+    def test_rbac_owner_manager_cashier_and_escalation_prevention(self) -> None:
+        # Owner (self.cashier) creates a Manager and a Cashier in self.workspace
+        self._authenticate()
+        mgr_res = self.client.post(
+            "/api/auth/workspace/members/",
+            {
+                "username": "ws_manager",
+                "email": "mgr@example.com",
+                "full_name": "Store Manager",
+                "password": "StrongPassword!2026",
+                "role": "manager",
+            },
+            format="json",
+        )
+        self.assertEqual(mgr_res.status_code, 201)
+        mgr_member_id = mgr_res.data["id"]
+
+        csh_res = self.client.post(
+            "/api/auth/workspace/members/",
+            {
+                "username": "ws_cashier",
+                "email": "csh@example.com",
+                "full_name": "Store Cashier",
+                "password": "StrongPassword!2026",
+                "role": "cashier",
+            },
+            format="json",
+        )
+        self.assertEqual(csh_res.status_code, 201)
+        csh_member_id = csh_res.data["id"]
+
+        # Owner cannot assign Owner role to another user
+        esc_res = self.client.post(
+            "/api/auth/workspace/members/",
+            {
+                "username": "ws_owner2",
+                "email": "o2@example.com",
+                "full_name": "Fake Owner",
+                "password": "StrongPassword!2026",
+                "role": "owner",
+            },
+            format="json",
+        )
+        self.assertEqual(esc_res.status_code, 403)
+
+        # Log in as Manager: can manage inventory/reconciliation & add cashiers, cannot edit workspace or promote to owner
+        mgr_login = self.client.post(
+            "/api/auth/jwt/create/",
+            {"username": "ws_manager", "password": "StrongPassword!2026"},
+            format="json",
+        )
+        self.assertEqual(mgr_login.status_code, 200)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {mgr_login.data['access']}")
+
+        self.assertEqual(self.client.get("/api/reconciliation/summary/").status_code, 200)
+        self.assertEqual(
+            self.client.patch("/api/auth/workspace/", {"name": "Renamed"}, format="json").status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.patch(
+                f"/api/auth/workspace/members/{mgr_member_id}/",
+                {"role": "owner"},
+                format="json",
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.patch(
+                f"/api/auth/workspace/members/{csh_member_id}/",
+                {"role": "manager"},
+                format="json",
+            ).status_code,
+            403,
+        )
+
+        # Log in as Cashier: can list products and checkout, cannot edit inventory, view reconciliation, or manage users/workspace
+        csh_login = self.client.post(
+            "/api/auth/jwt/create/",
+            {"username": "ws_cashier", "password": "StrongPassword!2026"},
+            format="json",
+        )
+        self.assertEqual(csh_login.status_code, 200)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {csh_login.data['access']}")
+
+        self.assertEqual(self.client.get("/api/inventory/products/").status_code, 200)
+        self.assertEqual(
+            self.client.post(
+                "/api/sales/checkout/",
+                {"items": [{"sku": "SKU-101", "quantity": 1}], "payment_method": "cash"},
+                format="json",
+            ).status_code,
+            201,
+        )
+        self.assertEqual(
+            self.client.post(
+                "/api/inventory/products/",
+                {
+                    "sku": "SKU-999",
+                    "name": "Unauthorized Item",
+                    "category": "Test",
+                    "unit_price": "10.00",
+                    "stock": 5,
+                },
+                format="json",
+            ).status_code,
+            403,
+        )
+        self.assertEqual(self.client.get("/api/reconciliation/summary/").status_code, 403)
+        self.assertEqual(self.client.get("/api/auth/workspace/members/").status_code, 403)
+        self.assertEqual(
+            self.client.patch("/api/auth/workspace/", {"name": "Hacked"}, format="json").status_code,
+            403,
+        )

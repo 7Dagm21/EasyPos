@@ -1,6 +1,7 @@
 """Accounts API views for user registration, OTP email verification, and verified JWT login."""
 
 from django.contrib.auth import get_user_model
+from django.db import transaction
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
@@ -8,15 +9,21 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework_simplejwt.views import TokenObtainPairView
 
-from apps.accounts.models import Workspace
+from apps.accounts.models import UserProfile, Workspace, WorkspaceMembership
 from apps.accounts.otp import OTPError, issue_email_otp, verify_email_otp
-from apps.accounts.permissions import IsWorkspaceOwner
+from apps.accounts.permissions import (
+    IsWorkspaceOwner,
+    get_user_workspace,
+    require_workspace_roles,
+)
 from apps.accounts.serializers import (
     CustomUserSerializer,
     RegisterSerializer,
     ResendOTPSerializer,
     VerifiedTokenObtainPairSerializer,
     VerifyOTPSerializer,
+    WorkspaceMemberCreateSerializer,
+    WorkspaceMemberSerializer,
     WorkspaceSerializer,
 )
 
@@ -105,19 +112,9 @@ def resend_otp_view(request):
 @api_view(["GET", "POST", "PATCH"])
 @permission_classes([IsAuthenticated])
 def workspace_me_view(request):
-    """Retrieve, create, or update the authenticated user's private workspace."""
-    workspace = Workspace.objects.filter(owner=request.user).first()
-
-    if request.method == "GET":
-        if workspace is None:
-            return Response(
-                {"detail": "No workspace found for this account."},
-                status=status.HTTP_404_NOT_FOUND,
-            )
-        return Response(WorkspaceSerializer(workspace).data, status=status.HTTP_200_OK)
-
+    """Retrieve, create, or update the authenticated user's active workspace."""
     if request.method == "POST":
-        if workspace is not None:
+        if WorkspaceMembership.objects.filter(user=request.user).exists() or Workspace.objects.filter(owner=request.user).exists():
             return Response(
                 {"detail": "A workspace already exists for this account."},
                 status=status.HTTP_400_BAD_REQUEST,
@@ -125,17 +122,134 @@ def workspace_me_view(request):
         serializer = WorkspaceSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         created = serializer.save(owner=request.user)
+        WorkspaceMembership.objects.create(
+            workspace=created, user=request.user, role=WorkspaceMembership.ROLE_OWNER
+        )
         return Response(WorkspaceSerializer(created).data, status=status.HTTP_201_CREATED)
 
+    membership = WorkspaceMembership.objects.select_related("workspace").filter(user=request.user).first()
+    workspace = membership.workspace if membership else Workspace.objects.filter(owner=request.user).first()
     if workspace is None:
         return Response(
             {"detail": "No workspace found for this account."},
             status=status.HTTP_404_NOT_FOUND,
         )
+
+    if request.method == "GET":
+        return Response(WorkspaceSerializer(workspace).data, status=status.HTTP_200_OK)
+
+    require_workspace_roles(request.user, (WorkspaceMembership.ROLE_OWNER,))
     serializer = WorkspaceSerializer(workspace, data=request.data, partial=True)
     serializer.is_valid(raise_exception=True)
     updated = serializer.save()
     return Response(WorkspaceSerializer(updated).data, status=status.HTTP_200_OK)
+
+
+@api_view(["GET", "POST"])
+@permission_classes([IsAuthenticated])
+def workspace_members_view(request):
+    """List or add members to the authenticated user's workspace (Owner/Manager only)."""
+    actor_membership = require_workspace_roles(
+        request.user, (WorkspaceMembership.ROLE_OWNER, WorkspaceMembership.ROLE_MANAGER)
+    )
+    workspace = actor_membership.workspace
+
+    if request.method == "GET":
+        members = WorkspaceMembership.objects.filter(workspace=workspace).select_related(
+            "user", "user__profile"
+        )
+        return Response(
+            {"members": WorkspaceMemberSerializer(members, many=True).data},
+            status=status.HTTP_200_OK,
+        )
+
+    serializer = WorkspaceMemberCreateSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    target_role = serializer.validated_data["role"]
+
+    if target_role == WorkspaceMembership.ROLE_OWNER:
+        return Response(
+            {"detail": "Cannot assign Owner role to another user."},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+    if actor_membership.role == WorkspaceMembership.ROLE_MANAGER and target_role != WorkspaceMembership.ROLE_CASHIER:
+        return Response(
+            {"detail": "Managers can only create or assign Cashier accounts."},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+
+    with transaction.atomic():
+        new_user = User.objects.create_user(
+            username=serializer.validated_data["username"],
+            email=serializer.validated_data["email"],
+            password=serializer.validated_data["password"],
+            is_active=True,
+        )
+        UserProfile.objects.create(
+            user=new_user,
+            full_name=serializer.validated_data["full_name"],
+            role=target_role,
+            is_email_verified=True,
+        )
+        created_membership = WorkspaceMembership.objects.create(
+            workspace=workspace,
+            user=new_user,
+            role=target_role,
+        )
+
+    return Response(WorkspaceMemberSerializer(created_membership).data, status=status.HTTP_201_CREATED)
+
+
+@api_view(["PATCH", "DELETE"])
+@permission_classes([IsAuthenticated])
+def workspace_member_detail_view(request, member_id: int):
+    """Update a workspace member's role or remove them (Owner/Manager only)."""
+    actor_membership = require_workspace_roles(
+        request.user, (WorkspaceMembership.ROLE_OWNER, WorkspaceMembership.ROLE_MANAGER)
+    )
+    target = get_object_or_404(
+        WorkspaceMembership, pk=member_id, workspace=actor_membership.workspace
+    )
+
+    if target.user_id == request.user.id:
+        return Response(
+            {"detail": "You cannot modify or remove your own workspace role."},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+    if target.role == WorkspaceMembership.ROLE_OWNER:
+        return Response(
+            {"detail": "Cannot modify or remove the workspace Owner."},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+    if actor_membership.role == WorkspaceMembership.ROLE_MANAGER and target.role != WorkspaceMembership.ROLE_CASHIER:
+        return Response(
+            {"detail": "Managers can only manage Cashier accounts."},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+
+    if request.method == "DELETE":
+        target.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    new_role = request.data.get("role")
+    if new_role not in (WorkspaceMembership.ROLE_MANAGER, WorkspaceMembership.ROLE_CASHIER):
+        return Response(
+            {"detail": "Role must be 'manager' or 'cashier'. Owner assignment is not permitted."},
+            status=status.HTTP_403_FORBIDDEN if new_role == WorkspaceMembership.ROLE_OWNER else status.HTTP_400_BAD_REQUEST,
+        )
+    if actor_membership.role == WorkspaceMembership.ROLE_MANAGER and new_role != WorkspaceMembership.ROLE_CASHIER:
+        return Response(
+            {"detail": "Managers cannot promote users to Manager or Owner."},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+
+    target.role = new_role
+    target.save(update_fields=["role"])
+    profile = getattr(target.user, "profile", None)
+    if profile is not None:
+        profile.role = new_role
+        profile.save(update_fields=["role"])
+    return Response(WorkspaceMemberSerializer(target).data, status=status.HTTP_200_OK)
 
 
 @api_view(["GET", "PATCH"])

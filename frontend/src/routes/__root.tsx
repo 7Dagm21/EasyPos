@@ -74,13 +74,15 @@ function RootLayout() {
                   <Package className="h-4 w-4" />
                   Inventory
                 </Link>
-                <Link
-                  to="/reconciliation"
-                  className="flex items-center gap-1.5 text-muted-foreground transition-colors hover:text-foreground [&.active]:font-semibold [&.active]:text-foreground"
-                >
-                  <ReceiptText className="h-4 w-4" />
-                  Reconciliation
-                </Link>
+                {(user?.role === "owner" || user?.role === "manager") && (
+                  <Link
+                    to="/reconciliation"
+                    className="flex items-center gap-1.5 text-muted-foreground transition-colors hover:text-foreground [&.active]:font-semibold [&.active]:text-foreground"
+                  >
+                    <ReceiptText className="h-4 w-4" />
+                    Reconciliation
+                  </Link>
+                )}
                 <Link
                   to="/workspace"
                   className="flex items-center gap-1.5 text-muted-foreground transition-colors hover:text-foreground [&.active]:font-semibold [&.active]:text-foreground"

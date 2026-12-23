@@ -8,7 +8,8 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from apps.accounts.permissions import get_user_workspace
+from apps.accounts.models import WorkspaceMembership
+from apps.accounts.permissions import get_user_workspace, require_workspace_roles
 from apps.inventory.models import Product
 from apps.inventory.serializers import ProductSerializer
 
@@ -29,6 +30,9 @@ def product_list_create_view(request):
         serializer = ProductSerializer(queryset, many=True)
         return Response({"products": serializer.data}, status=status.HTTP_200_OK)
 
+    require_workspace_roles(
+        request.user, (WorkspaceMembership.ROLE_OWNER, WorkspaceMembership.ROLE_MANAGER)
+    )
     serializer = ProductSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
     try:
@@ -52,6 +56,9 @@ def product_detail_view(request, sku: str):
     if request.method == "GET":
         return Response(ProductSerializer(product).data, status=status.HTTP_200_OK)
 
+    require_workspace_roles(
+        request.user, (WorkspaceMembership.ROLE_OWNER, WorkspaceMembership.ROLE_MANAGER)
+    )
     serializer = ProductSerializer(product, data=request.data, partial=True)
     serializer.is_valid(raise_exception=True)
     try:

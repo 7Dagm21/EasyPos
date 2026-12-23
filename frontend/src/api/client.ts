@@ -326,6 +326,53 @@ export function updateWorkspaceRequest(payload: WorkspaceInput): Promise<Workspa
   });
 }
 
+export interface WorkspaceMember {
+  id: number;
+  username: string;
+  email: string;
+  full_name: string;
+  role: "owner" | "manager" | "cashier";
+  created_at: string;
+}
+
+export interface CreateWorkspaceMemberInput {
+  username: string;
+  email: string;
+  full_name: string;
+  password: string;
+  role: "manager" | "cashier";
+}
+
+export async function fetchWorkspaceMembers(): Promise<WorkspaceMember[]> {
+  const data = await apiFetch<{ members: WorkspaceMember[] }>("/auth/workspace/members/");
+  return data.members;
+}
+
+export function createWorkspaceMemberRequest(
+  payload: CreateWorkspaceMemberInput
+): Promise<WorkspaceMember> {
+  return apiFetch<WorkspaceMember>("/auth/workspace/members/", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateWorkspaceMemberRoleRequest(
+  memberId: number,
+  role: "manager" | "cashier"
+): Promise<WorkspaceMember> {
+  return apiFetch<WorkspaceMember>(`/auth/workspace/members/${memberId}/`, {
+    method: "PATCH",
+    body: JSON.stringify({ role }),
+  });
+}
+
+export function removeWorkspaceMemberRequest(memberId: number): Promise<void> {
+  return apiFetch<void>(`/auth/workspace/members/${memberId}/`, {
+    method: "DELETE",
+  });
+}
+
 export async function loginRequest(credentials: LoginInput): Promise<AuthSession> {
   const tokens = await apiFetch<JwtPairResponse>("/auth/jwt/create/", {
     method: "POST",

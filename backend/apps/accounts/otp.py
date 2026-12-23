@@ -10,7 +10,7 @@ from django.core.mail import send_mail
 from django.db import transaction
 from django.utils import timezone
 
-from apps.accounts.models import EmailOTP, Workspace
+from apps.accounts.models import EmailOTP, Workspace, WorkspaceMembership
 
 User = get_user_model()
 
@@ -125,11 +125,19 @@ def verify_email_otp(email: str, code: str) -> User:
         profile.is_email_verified = True
         profile.save(update_fields=["is_email_verified"])
     display_name = (profile.full_name if profile and profile.full_name else user.username).strip()
-    Workspace.objects.get_or_create(
+    ws, _ = Workspace.objects.get_or_create(
         owner=user,
         defaults={
             "name": f"{display_name}'s Workspace",
             "description": "Default private EasyPOS workspace.",
         },
     )
+    WorkspaceMembership.objects.get_or_create(
+        workspace=ws,
+        user=user,
+        defaults={"role": WorkspaceMembership.ROLE_OWNER},
+    )
+    if profile is not None:
+        profile.role = WorkspaceMembership.ROLE_OWNER
+        profile.save(update_fields=["role"])
     return user
