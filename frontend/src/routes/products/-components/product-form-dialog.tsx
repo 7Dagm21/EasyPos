@@ -1,13 +1,6 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { PackagePlus, Pencil } from "lucide-react";
 import { useEffect, useState } from "react";
-import {
-  createProduct,
-  updateProduct,
-  type Category,
-  type Product,
-} from "@/api/client";
-import { computeStockStatus, StockStatusBadge } from "@/components/inventory/StockStatusBadge";
+import { StockStatusBadge } from "@/components/stock-status-badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -26,6 +19,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
+import { computeStockStatus } from "@/lib/stock-status";
+import { useCreateProduct, useUpdateProduct } from "../-queries";
+import { productCreateSchema, productUpdateSchema } from "../-schema";
+import type { Category, Product } from "../-type";
 
 interface ProductFormDialogProps {
   open: boolean;
@@ -40,8 +37,10 @@ export function ProductFormDialog({
   categories,
   product,
 }: ProductFormDialogProps) {
-  const queryClient = useQueryClient();
   const isEditing = product !== null;
+  const createMutation = useCreateProduct();
+  const updateMutation = useUpdateProduct();
+  const saveMutation = isEditing ? updateMutation : createMutation;
 
   const [sku, setSku] = useState("");
   const [barcode, setBarcode] = useState("");
@@ -51,9 +50,12 @@ export function ProductFormDialog({
   const [stock, setStock] = useState("10");
   const [threshold, setThreshold] = useState("5");
   const [isActive, setIsActive] = useState(true);
+  const [formError, setFormError] = useState<string | null>(null);
+  const errorMessage = formError ?? saveMutation.error?.message;
 
   useEffect(() => {
     if (!open) return;
+    setFormError(null);
     if (product) {
       setSku(product.sku);
       setBarcode(product.barcode || "");
@@ -75,43 +77,38 @@ export function ProductFormDialog({
     }
   }, [open, product, categories]);
 
-  const saveMutation = useMutation({
-    mutationFn: () => {
-      const parsedCategoryId = Number(categoryId);
-      if (isEditing && product) {
-        return updateProduct(product.sku, {
-          barcode: barcode.trim(),
-          name: name.trim(),
-          category_id: parsedCategoryId,
-          unit_price: Number(unitPrice),
-          low_stock_threshold: Number(threshold),
-          is_active: isActive,
-        });
-      }
-      return createProduct({
-        sku: sku.trim().toUpperCase(),
-        barcode: barcode.trim(),
-        name: name.trim(),
-        category_id: parsedCategoryId,
-        unit_price: Number(unitPrice),
-        stock: Number(stock),
-        low_stock_threshold: Number(threshold),
-        is_active: true,
-      });
-    },
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["inventory"] }),
-        queryClient.invalidateQueries({ queryKey: ["reconciliation"] }),
-      ]);
-      onOpenChange(false);
-    },
-  });
-
   function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
-    if (!categoryId) return;
-    saveMutation.mutate();
+    const values = {
+      sku,
+      barcode,
+      name,
+      category_id: categoryId,
+      unit_price: unitPrice,
+      stock,
+      low_stock_threshold: threshold,
+      is_active: isActive,
+    };
+    const onSuccess = () => onOpenChange(false);
+
+    if (product) {
+      const result = productUpdateSchema.safeParse(values);
+      if (!result.success) {
+        setFormError(result.error.issues[0].message);
+        return;
+      }
+      setFormError(null);
+      updateMutation.mutate({ sku: product.sku, input: result.data }, { onSuccess });
+      return;
+    }
+
+    const result = productCreateSchema.safeParse(values);
+    if (!result.success) {
+      setFormError(result.error.issues[0].message);
+      return;
+    }
+    setFormError(null);
+    createMutation.mutate(result.data, { onSuccess });
   }
 
   const previewStatus = computeStockStatus(
@@ -282,9 +279,9 @@ export function ProductFormDialog({
             </p>
           )}
 
-          {saveMutation.error && (
+          {errorMessage && (
             <p className="rounded-md bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive">
-              {saveMutation.error.message}
+              {errorMessage}
             </p>
           )}
 

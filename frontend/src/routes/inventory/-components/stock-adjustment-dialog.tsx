@@ -1,8 +1,6 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, PackagePlus, SlidersHorizontal, Truck } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { createStockMovement, type Product } from "@/api/client";
-import { computeStockStatus, StockStatusBadge } from "@/components/inventory/StockStatusBadge";
+import { StockStatusBadge } from "@/components/stock-status-badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -21,9 +19,13 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
+import { computeStockStatus } from "@/lib/stock-status";
 import { cn } from "@/lib/utils";
+import type { Product } from "@/routes/products/-type";
+import { useCreateStockMovement } from "../-queries";
+import { stockCountSchema, stockDeltaSchema, stockIncreaseSchema } from "../-schema";
+import type { AdjustmentType } from "../-type";
 
-type AdjustmentType = "receiving" | "restock" | "correction";
 type CorrectionMode = "exact" | "delta";
 
 interface StockAdjustmentDialogProps {
@@ -54,7 +56,7 @@ export function StockAdjustmentDialog({
   initialProduct,
   initialType = "receiving",
 }: StockAdjustmentDialogProps) {
-  const queryClient = useQueryClient();
+  const adjustMutation = useCreateStockMovement();
 
   const [selectedSku, setSelectedSku] = useState("");
   const [movementType, setMovementType] = useState<AdjustmentType>(initialType);
@@ -64,6 +66,8 @@ export function StockAdjustmentDialog({
   const [quantityDelta, setQuantityDelta] = useState("0");
   const [reference, setReference] = useState("");
   const [reason, setReason] = useState("");
+  const [formError, setFormError] = useState<string | null>(null);
+  const errorMessage = formError ?? adjustMutation.error?.message;
 
   useEffect(() => {
     if (!open) return;
@@ -76,6 +80,7 @@ export function StockAdjustmentDialog({
     setQuantityDelta("0");
     setReference("");
     setReason("");
+    setFormError(null);
   }, [open, initialProduct, initialType, products]);
 
   const activeProduct = useMemo(
@@ -97,46 +102,6 @@ export function StockAdjustmentDialog({
     return Number.isFinite(delta) ? activeProduct.stock + delta : activeProduct.stock;
   }, [activeProduct, movementType, correctionMode, quantity, newStock, quantityDelta]);
 
-  const adjustMutation = useMutation({
-    mutationFn: () => {
-      if (!activeProduct) {
-        throw new Error("Select a product first.");
-      }
-      if (movementType === "receiving" || movementType === "restock") {
-        return createStockMovement({
-          sku: activeProduct.sku,
-          movement_type: movementType,
-          quantity: Number(quantity),
-          reference: reference.trim(),
-          reason: reason.trim(),
-        });
-      }
-      if (correctionMode === "exact") {
-        return createStockMovement({
-          sku: activeProduct.sku,
-          movement_type: "correction",
-          new_stock: Number(newStock),
-          reference: reference.trim(),
-          reason: reason.trim(),
-        });
-      }
-      return createStockMovement({
-        sku: activeProduct.sku,
-        movement_type: "correction",
-        quantity_delta: Number(quantityDelta),
-        reference: reference.trim(),
-        reason: reason.trim(),
-      });
-    },
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["inventory"] }),
-        queryClient.invalidateQueries({ queryKey: ["reconciliation"] }),
-      ]);
-      onOpenChange(false);
-    },
-  });
-
   function handleProductChange(sku: string) {
     setSelectedSku(sku);
     const next = products.find((p) => p.sku === sku);
@@ -147,7 +112,19 @@ export function StockAdjustmentDialog({
 
   function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
-    adjustMutation.mutate();
+    const base = { sku: activeProduct?.sku ?? "", movement_type: movementType, reference, reason };
+    const result =
+      movementType !== "correction"
+        ? stockIncreaseSchema.safeParse({ ...base, quantity })
+        : correctionMode === "exact"
+          ? stockCountSchema.safeParse({ ...base, new_stock: newStock })
+          : stockDeltaSchema.safeParse({ ...base, quantity_delta: quantityDelta });
+    if (!result.success) {
+      setFormError(result.error.issues[0].message);
+      return;
+    }
+    setFormError(null);
+    adjustMutation.mutate(result.data, { onSuccess: () => onOpenChange(false) });
   }
 
   const isInvalidNegative = previewAfter !== null && previewAfter < 0;
@@ -342,9 +319,9 @@ export function StockAdjustmentDialog({
             </div>
           </div>
 
-          {adjustMutation.error && (
+          {errorMessage && (
             <p className="rounded-md bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive">
-              {adjustMutation.error.message}
+              {errorMessage}
             </p>
           )}
 

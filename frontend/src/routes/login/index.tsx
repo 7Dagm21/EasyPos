@@ -1,4 +1,3 @@
-import { useMutation } from "@tanstack/react-query";
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { KeyRound } from "lucide-react";
@@ -6,25 +5,22 @@ import { useAuth } from "@/auth/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { useLogin } from "./-queries";
+import { loginSchema, loginSearchSchema } from "./-schema";
 
-interface LoginSearch {
-  redirect?: string;
-}
-
-export const Route = createFileRoute("/login")({
-  validateSearch: (search: Record<string, unknown>): LoginSearch => ({
-    redirect: typeof search.redirect === "string" && search.redirect.startsWith("/") ? search.redirect : "/",
-  }),
+export const Route = createFileRoute("/login/")({
+  validateSearch: loginSearchSchema,
   beforeLoad: ({ context, search }) => {
     if (context.auth.isAuthenticated) {
-      throw redirect({ to: search.redirect || "/" });
+      // `href`, not `to`: the saved location can include a query string.
+      throw redirect({ href: search.redirect });
     }
   },
   component: LoginPage,
 });
 
 function LoginPage() {
-  const { login, isAuthenticated } = useAuth();
+  const { isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const { redirect: redirectTarget } = Route.useSearch();
 
@@ -33,17 +29,23 @@ function LoginPage() {
 
   useEffect(() => {
     if (isAuthenticated) {
-      void navigate({ to: redirectTarget || "/" });
+      void navigate({ href: redirectTarget });
     }
   }, [isAuthenticated, navigate, redirectTarget]);
 
-  const loginMutation = useMutation({
-    mutationFn: () => login(username.trim(), pin),
-  });
+  const [formError, setFormError] = useState<string | null>(null);
+  const loginMutation = useLogin();
+  const errorMessage = formError ?? loginMutation.error?.message;
 
   function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
-    loginMutation.mutate();
+    const result = loginSchema.safeParse({ username, password: pin });
+    if (!result.success) {
+      setFormError(result.error.issues[0].message);
+      return;
+    }
+    setFormError(null);
+    loginMutation.mutate(result.data);
   }
 
   return (
@@ -89,8 +91,8 @@ function LoginPage() {
               />
             </div>
 
-            {loginMutation.error && (
-              <p className="text-sm font-medium text-destructive">{loginMutation.error.message}</p>
+            {errorMessage && (
+              <p className="text-sm font-medium text-destructive">{errorMessage}</p>
             )}
 
             <Button type="submit" className="w-full" disabled={loginMutation.isPending}>

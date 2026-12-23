@@ -61,15 +61,16 @@ Browser ──► Nginx (:80) / Vite Dev (:5173)
 
 ### 3.2 Frontend (`frontend/`)
 1. **Auth & API Client:**
-   - `src/auth/AuthContext.tsx`: persists `{ access, refresh, user }` in `localStorage`, provides `login()`, `logout()`, and `isAuthenticated`.
-   - `src/api/client.ts`: Native `fetch` wrapper (`apiFetch<T>()`) targeting `VITE_API_BASE_URL || "/api"` with typed `ApiError`, Bearer token injection, deduplicated `/auth/jwt/refresh/` on `401`, and TanStack Query `queryOptions` / mutation helpers.
-2. **TanStack Router Pages (`src/routes/`):**
-   - `__root.tsx`: POS navigation shell (`Dashboard`, `Checkout`, `Inventory`, `Reconciliation`), backend health pill, active cashier badge, logout button, and auth redirect guard.
-   - `login.tsx` (`/login`): Username + PIN/password login form with error handling and demo account hints.
+   - `src/auth/`: persists `{ access, refresh, user }` in `localStorage` and provides `user`, `logout()`, and `isAuthenticated`.
+   - `src/lib/api-client.ts`: Native `fetch` wrapper (`apiFetch<T>()`) targeting `VITE_API_BASE_URL || "/api"` with typed `ApiError`, Bearer token injection, and deduplicated `/auth/jwt/refresh/` on `401`.
+2. **Feature Folders (`src/routes/<feature>/`):** each holds its route (`index.tsx`) plus the `-api.ts`, `-schema.ts`, `-type.ts`, `-queries.ts`, and `-components/` layers it needs.
+   - `__root.tsx`: navigation shell, backend health pill, and auth guard protecting every route except `/login`.
    - `index.tsx` (`/`): Dashboard displaying live health status, today's revenue, sales count, inventory valuation, and low-stock alert list.
-   - `checkout.tsx` (`/checkout`): Interactive POS terminal with product search, clickable catalog cards, cart item controls (`+`, `-`, remove, stock cap), payment method selector (`cash`, `card`, `mobile`), live `ETB` total, checkout submit, and receipt card.
-   - `inventory.tsx` (`/inventory`): Searchable inventory table, low-stock badges, quick restock action, and new product creation form.
-   - `reconciliation.tsx` (`/reconciliation`): Daily reconciliation summary cards and persisted recent sales receipts table.
+   - `login/` (`/login`): Username + PIN/password login form with error handling and demo account hints.
+   - `products/` (`/products`): Searchable catalog, product create/edit form, category management, and archive/restore.
+   - `inventory/` (`/inventory`): Stock levels, low-stock alerts, restock/receiving/correction actions, and movement history.
+   - `checkout/` (`/checkout`): Interactive POS terminal with product search, cart controls with stock cap, payment method selector, live `ETB` total, and receipt card.
+   - `reconciliation/` (`/reconciliation`): Daily reconciliation summary cards and persisted recent sales receipts table.
 3. **Styling & Verification:**
    - Tailwind CSS v4 (`@tailwindcss/vite`) + `shadcn/ui` components (`Button`, `Card`, `Input`, `Badge`, `Table`).
    - Verify `npm --prefix frontend run build` (`vite build && tsc --noEmit`).

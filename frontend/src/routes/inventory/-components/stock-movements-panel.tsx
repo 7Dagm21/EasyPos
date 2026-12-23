@@ -1,9 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
 import { ArrowDownLeft, ArrowUpRight, Search, X } from "lucide-react";
-import {
-  stockMovementsQueryOptions,
-  type MovementType,
-} from "@/api/client";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -24,12 +20,14 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
+import { stockMovementsQueryOptions } from "../-queries";
+import type { MovementType } from "../-type";
 
 interface StockMovementsPanelProps {
-  skuFilter: string;
-  onSkuFilterChange: (sku: string) => void;
-  typeFilter: MovementType | "";
-  onTypeFilterChange: (type: MovementType | "") => void;
+  skuFilter?: string;
+  onSkuFilterChange: (sku: string | undefined) => void;
+  typeFilter?: MovementType;
+  onTypeFilterChange: (type: MovementType | undefined) => void;
 }
 
 const MOVEMENT_CONFIG: Record<MovementType, { label: string; badgeClass: string }> = {
@@ -86,8 +84,8 @@ export function StockMovementsPanel({
             <div className="relative w-44">
               <Search className="pointer-events-none absolute top-2 left-2.5 size-4 text-muted-foreground" />
               <Input
-                value={skuFilter}
-                onChange={(e) => onSkuFilterChange(e.target.value)}
+                value={skuFilter ?? ""}
+                onChange={(e) => onSkuFilterChange(e.target.value || undefined)}
                 placeholder="Exact SKU..."
                 className="pr-7 pl-8 font-mono text-xs uppercase"
               />
@@ -97,7 +95,7 @@ export function StockMovementsPanel({
                   size="icon-xs"
                   variant="ghost"
                   className="absolute top-1 right-1"
-                  onClick={() => onSkuFilterChange("")}
+                  onClick={() => onSkuFilterChange(undefined)}
                   title="Clear SKU filter"
                 >
                   <X className="size-3" />
@@ -106,9 +104,9 @@ export function StockMovementsPanel({
             </div>
 
             <Select
-              value={typeFilter || "all"}
+              value={typeFilter ?? "all"}
               onValueChange={(val) =>
-                onTypeFilterChange(val === "all" ? "" : (val as MovementType))
+                onTypeFilterChange(val === "all" ? undefined : (val as MovementType))
               }
             >
               <SelectTrigger className="w-40">

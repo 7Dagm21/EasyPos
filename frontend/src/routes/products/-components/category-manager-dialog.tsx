@@ -1,12 +1,5 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check, FolderKanban, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useState } from "react";
-import {
-  createCategory,
-  deleteCategory,
-  updateCategory,
-  type Category,
-} from "@/api/client";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,6 +11,9 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
+import { useCreateCategory, useDeleteCategory, useUpdateCategory } from "../-queries";
+import { categorySchema } from "../-schema";
+import type { Category } from "../-type";
 
 interface CategoryManagerDialogProps {
   open: boolean;
@@ -30,46 +26,43 @@ export function CategoryManagerDialog({
   onOpenChange,
   categories,
 }: CategoryManagerDialogProps) {
-  const queryClient = useQueryClient();
   const [newName, setNewName] = useState("");
   const [newDescription, setNewDescription] = useState("");
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editName, setEditName] = useState("");
   const [editDescription, setEditDescription] = useState("");
+  const [formError, setFormError] = useState<string | null>(null);
 
-  async function invalidateInventory() {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ["inventory"] }),
-      queryClient.invalidateQueries({ queryKey: ["reconciliation"] }),
-    ]);
+  const createMutation = useCreateCategory();
+  const updateMutation = useUpdateCategory();
+  const deleteMutation = useDeleteCategory();
+
+  function handleCreate(event: React.FormEvent) {
+    event.preventDefault();
+    const result = categorySchema.safeParse({ name: newName, description: newDescription });
+    if (!result.success) {
+      setFormError(result.error.issues[0].message);
+      return;
+    }
+    setFormError(null);
+    createMutation.mutate(result.data, {
+      onSuccess: () => {
+        setNewName("");
+        setNewDescription("");
+      },
+    });
   }
 
-  const createMutation = useMutation({
-    mutationFn: () =>
-      createCategory({
-        name: newName.trim(),
-        description: newDescription.trim(),
-      }),
-    onSuccess: async () => {
-      setNewName("");
-      setNewDescription("");
-      await invalidateInventory();
-    },
-  });
-
-  const updateMutation = useMutation({
-    mutationFn: ({ id, name, description }: { id: number; name: string; description: string }) =>
-      updateCategory(id, { name: name.trim(), description: description.trim() }),
-    onSuccess: async () => {
-      setEditingId(null);
-      await invalidateInventory();
-    },
-  });
-
-  const deleteMutation = useMutation({
-    mutationFn: (id: number) => deleteCategory(id),
-    onSuccess: invalidateInventory,
-  });
+  function handleUpdate(event: React.FormEvent, id: number) {
+    event.preventDefault();
+    const result = categorySchema.safeParse({ name: editName, description: editDescription });
+    if (!result.success) {
+      setFormError(result.error.issues[0].message);
+      return;
+    }
+    setFormError(null);
+    updateMutation.mutate({ id, input: result.data }, { onSuccess: () => setEditingId(null) });
+  }
 
   function startEditing(cat: Category) {
     setEditingId(cat.id);
@@ -78,6 +71,7 @@ export function CategoryManagerDialog({
   }
 
   const errorMessage =
+    formError ||
     createMutation.error?.message ||
     updateMutation.error?.message ||
     deleteMutation.error?.message;
@@ -100,12 +94,7 @@ export function CategoryManagerDialog({
         <Separator />
 
         <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (newName.trim()) {
-              createMutation.mutate();
-            }
-          }}
+          onSubmit={handleCreate}
           className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]"
         >
           <Input
@@ -146,16 +135,7 @@ export function CategoryManagerDialog({
                 >
                   {isEditing ? (
                     <form
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        if (editName.trim()) {
-                          updateMutation.mutate({
-                            id: cat.id,
-                            name: editName,
-                            description: editDescription,
-                          });
-                        }
-                      }}
+                      onSubmit={(e) => handleUpdate(e, cat.id)}
                       className="flex flex-1 flex-wrap items-center gap-2"
                     >
                       <Input

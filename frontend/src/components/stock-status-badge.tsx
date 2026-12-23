@@ -1,5 +1,5 @@
-import type { StockStatus } from "@/api/client";
 import { Badge } from "@/components/ui/badge";
+import type { StockStatus } from "@/lib/stock-status";
 import { cn } from "@/lib/utils";
 
 interface StockStatusBadgeProps {
@@ -32,12 +32,6 @@ const STATUS_CONFIG: Record<
       "border-destructive/30 bg-destructive/10 text-destructive dark:border-destructive/50 dark:bg-destructive/20",
   },
 };
-
-export function computeStockStatus(stock: number, threshold: number): StockStatus {
-  if (stock <= 0) return "sold_out";
-  if (stock <= threshold) return "low_stock";
-  return "in_stock";
-}
 
 export function StockStatusBadge({
   status,
