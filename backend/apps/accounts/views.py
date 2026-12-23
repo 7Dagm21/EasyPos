@@ -1,19 +1,23 @@
 """Accounts API views for user registration, OTP email verification, and verified JWT login."""
 
 from django.contrib.auth import get_user_model
+from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework_simplejwt.views import TokenObtainPairView
 
+from apps.accounts.models import Workspace
 from apps.accounts.otp import OTPError, issue_email_otp, verify_email_otp
+from apps.accounts.permissions import IsWorkspaceOwner
 from apps.accounts.serializers import (
     CustomUserSerializer,
     RegisterSerializer,
     ResendOTPSerializer,
     VerifiedTokenObtainPairSerializer,
     VerifyOTPSerializer,
+    WorkspaceSerializer,
 )
 
 User = get_user_model()
@@ -96,3 +100,60 @@ def resend_otp_view(request):
         {"message": "A new verification code has been sent to your email."},
         status=status.HTTP_200_OK,
     )
+
+
+@api_view(["GET", "POST", "PATCH"])
+@permission_classes([IsAuthenticated])
+def workspace_me_view(request):
+    """Retrieve, create, or update the authenticated user's private workspace."""
+    workspace = Workspace.objects.filter(owner=request.user).first()
+
+    if request.method == "GET":
+        if workspace is None:
+            return Response(
+                {"detail": "No workspace found for this account."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        return Response(WorkspaceSerializer(workspace).data, status=status.HTTP_200_OK)
+
+    if request.method == "POST":
+        if workspace is not None:
+            return Response(
+                {"detail": "A workspace already exists for this account."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        serializer = WorkspaceSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        created = serializer.save(owner=request.user)
+        return Response(WorkspaceSerializer(created).data, status=status.HTTP_201_CREATED)
+
+    if workspace is None:
+        return Response(
+            {"detail": "No workspace found for this account."},
+            status=status.HTTP_404_NOT_FOUND,
+        )
+    serializer = WorkspaceSerializer(workspace, data=request.data, partial=True)
+    serializer.is_valid(raise_exception=True)
+    updated = serializer.save()
+    return Response(WorkspaceSerializer(updated).data, status=status.HTTP_200_OK)
+
+
+@api_view(["GET", "PATCH"])
+@permission_classes([IsAuthenticated])
+def workspace_detail_view(request, workspace_id: int):
+    """Retrieve or update a workspace by ID, strictly enforcing owner-only access."""
+    workspace = get_object_or_404(Workspace, pk=workspace_id)
+    permission = IsWorkspaceOwner()
+    if not permission.has_object_permission(request, None, workspace):
+        return Response(
+            {"detail": permission.message},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+
+    if request.method == "GET":
+        return Response(WorkspaceSerializer(workspace).data, status=status.HTTP_200_OK)
+
+    serializer = WorkspaceSerializer(workspace, data=request.data, partial=True)
+    serializer.is_valid(raise_exception=True)
+    updated = serializer.save()
+    return Response(WorkspaceSerializer(updated).data, status=status.HTTP_200_OK)

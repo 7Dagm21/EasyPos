@@ -47,3 +47,23 @@ class EmailOTP(models.Model):
 
     def __str__(self) -> str:
         return f"OTP({self.email}, used={self.is_used})"
+
+
+class Workspace(models.Model):
+    """Private store/workspace owned by an individual EasyPOS user."""
+
+    owner = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="workspace",
+    )
+    name = models.CharField(max_length=150)
+    description = models.TextField(blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return f"{self.name} ({self.owner.username})"

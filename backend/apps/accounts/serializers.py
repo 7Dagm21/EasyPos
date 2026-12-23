@@ -8,7 +8,7 @@ from rest_framework import serializers
 from rest_framework.exceptions import AuthenticationFailed
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
-from apps.accounts.models import UserProfile
+from apps.accounts.models import UserProfile, Workspace
 
 User = get_user_model()
 
@@ -122,3 +122,20 @@ class VerifiedTokenObtainPairSerializer(TokenObtainPairSerializer):
                 code="email_not_verified",
             )
         return data
+
+
+class WorkspaceSerializer(serializers.ModelSerializer):
+    """Serializer for private user-owned EasyPOS workspaces."""
+
+    owner_username = serializers.CharField(source="owner.username", read_only=True)
+
+    class Meta:
+        model = Workspace
+        fields = ("id", "name", "description", "owner_username", "created_at", "updated_at")
+        read_only_fields = ("id", "owner_username", "created_at", "updated_at")
+
+    def validate_name(self, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise serializers.ValidationError("Workspace name cannot be blank.")
+        return cleaned

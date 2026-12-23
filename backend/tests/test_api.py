@@ -25,7 +25,7 @@ from django.test import override_settings  # noqa: E402
 from django.utils import timezone  # noqa: E402
 from rest_framework.test import APITestCase  # noqa: E402
 
-from apps.accounts.models import EmailOTP, UserProfile  # noqa: E402
+from apps.accounts.models import EmailOTP, UserProfile, Workspace  # noqa: E402
 from apps.inventory.models import Product  # noqa: E402
 
 User = get_user_model()
@@ -435,3 +435,91 @@ class EasyPOSAPITests(APITestCase):
                 format="json",
             )
         self.assertEqual(attempt_res.status_code, 429)
+
+    def test_workspace_crud_duplicate_prevention_and_ownership(self) -> None:
+        # Unauthenticated rejected
+        self.assertEqual(self.client.get("/api/auth/workspace/").status_code, 401)
+
+        # Cashier1 creates and updates own workspace
+        self._authenticate()
+        self.assertEqual(self.client.get("/api/auth/workspace/").status_code, 404)
+
+        create_res = self.client.post(
+            "/api/auth/workspace/",
+            {"name": "Cashier1 Store", "description": "Primary counter"},
+            format="json",
+        )
+        self.assertEqual(create_res.status_code, 201)
+        ws_id = create_res.data["id"]
+        self.assertEqual(create_res.data["owner_username"], "cashier1")
+
+        # Duplicate workspace creation prevented
+        dup_res = self.client.post(
+            "/api/auth/workspace/",
+            {"name": "Second Store"},
+            format="json",
+        )
+        self.assertEqual(dup_res.status_code, 400)
+
+        # Retrieve and update own workspace
+        get_res = self.client.get("/api/auth/workspace/")
+        self.assertEqual(get_res.status_code, 200)
+        self.assertEqual(get_res.data["name"], "Cashier1 Store")
+
+        patch_res = self.client.patch(
+            "/api/auth/workspace/",
+            {"name": "Updated Store", "description": "Main branch"},
+            format="json",
+        )
+        self.assertEqual(patch_res.status_code, 200)
+        self.assertEqual(patch_res.data["name"], "Updated Store")
+
+        # Another verified user cannot view or modify cashier1's workspace
+        other = User.objects.create_user(username="other_user", password="OtherPassword!2026")
+        UserProfile.objects.create(
+            user=other, full_name="Other User", role="cashier", is_email_verified=True
+        )
+        other_login = self.client.post(
+            "/api/auth/jwt/create/",
+            {"username": "other_user", "password": "OtherPassword!2026"},
+            format="json",
+        )
+        self.assertEqual(other_login.status_code, 200)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {other_login.data['access']}")
+
+        self.assertEqual(self.client.get(f"/api/auth/workspaces/{ws_id}/").status_code, 403)
+        self.assertEqual(
+            self.client.patch(
+                f"/api/auth/workspaces/{ws_id}/",
+                {"name": "Hijacked"},
+                format="json",
+            ).status_code,
+            403,
+        )
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_auto_workspace_created_on_email_verification(self) -> None:
+        import re
+
+        mail.outbox.clear()
+        self.client.post(
+            "/api/auth/register/",
+            {
+                "full_name": "Meron Tadesse",
+                "username": "meron_t",
+                "email": "meron@example.com",
+                "password": "StrongPassword!2026",
+                "password_confirm": "StrongPassword!2026",
+            },
+            format="json",
+        )
+        otp_code = re.search(r"\b(\d{6})\b", mail.outbox[0].body).group(1)
+        verify_res = self.client.post(
+            "/api/auth/verify-otp/",
+            {"email": "meron@example.com", "otp": otp_code},
+            format="json",
+        )
+        self.assertEqual(verify_res.status_code, 200)
+        user = User.objects.get(username="meron_t")
+        ws = Workspace.objects.get(owner=user)
+        self.assertIn("Meron Tadesse", ws.name)

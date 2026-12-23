@@ -294,6 +294,38 @@ export async function resendOtpRequest(email: string): Promise<OtpActionResponse
   });
 }
 
+export interface Workspace {
+  id: number;
+  name: string;
+  description: string;
+  owner_username: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface WorkspaceInput {
+  name: string;
+  description?: string;
+}
+
+export function fetchMyWorkspace(): Promise<Workspace> {
+  return apiFetch<Workspace>("/auth/workspace/");
+}
+
+export function createWorkspaceRequest(payload: WorkspaceInput): Promise<Workspace> {
+  return apiFetch<Workspace>("/auth/workspace/", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateWorkspaceRequest(payload: WorkspaceInput): Promise<Workspace> {
+  return apiFetch<Workspace>("/auth/workspace/", {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
 export async function loginRequest(credentials: LoginInput): Promise<AuthSession> {
   const tokens = await apiFetch<JwtPairResponse>("/auth/jwt/create/", {
     method: "POST",
