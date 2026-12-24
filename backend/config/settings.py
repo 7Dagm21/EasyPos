@@ -102,7 +102,7 @@ else:
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.sqlite3",
-            "NAME": BASE_DIR / "db.sqlite3",
+            "NAME": str(BASE_DIR / "db.sqlite3"),
         }
     }
 
@@ -229,10 +229,15 @@ DEFAULT_FROM_EMAIL = os.getenv(
     f"EasyPOS <{EMAIL_HOST_USER}>" if EMAIL_HOST_USER else "EasyPOS <noreply@easypos.local>",
 )
 
+# Text messages for sign-in codes. Each is POSTed as JSON: {"to": "+251...", "message": "..."}.
+SMS_GATEWAY_URL = os.getenv("SMS_GATEWAY_URL", "")
+SMS_GATEWAY_TOKEN = get_env_or_secret("SMS_GATEWAY_TOKEN", "")
+
 OTP_EXPIRY_MINUTES = int(os.getenv("OTP_EXPIRY_MINUTES", "5"))
 OTP_RESEND_COOLDOWN_SECONDS = int(os.getenv("OTP_RESEND_COOLDOWN_SECONDS", "60"))
 OTP_MAX_ATTEMPTS = int(os.getenv("OTP_MAX_ATTEMPTS", "5"))
-# Development only: return the OTP in API responses. Ignored unless DEBUG and console email are on.
+# Development only: return codes in API responses. Ignored without DEBUG, or once codes are
+# really delivered instead of printed to the console.
 OTP_SHOW_IN_RESPONSE = os.getenv("OTP_SHOW_IN_RESPONSE", "False").lower() in ("1", "true", "yes")
 PASSWORD_RESET_TIMEOUT = int(os.getenv("PASSWORD_RESET_TIMEOUT", "1800"))
 FRONTEND_BASE_URL = os.getenv("FRONTEND_BASE_URL", "http://localhost:5173").rstrip("/")

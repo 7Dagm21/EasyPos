@@ -16,9 +16,15 @@ PASSWORD = "Till-and-Drawer-26"
 NEW_PASSWORD = "Receipt-Paper-77"
 
 
+def search(pattern: str, text: object) -> re.Match[str]:
+    match = re.search(pattern, str(text))
+    assert match is not None, f"{pattern} not found in: {text}"
+    return match
+
+
 def last_code() -> str:
     """The 6-digit code in the most recent email."""
-    return re.search(r"\b(\d{6})\b", mail.outbox[-1].body).group(1)
+    return search(r"\b(\d{6})\b", mail.outbox[-1].body).group(1)
 
 
 @override_settings(

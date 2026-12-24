@@ -19,7 +19,7 @@ class ThrottledMessageMixin:
         minutes = math.ceil(seconds / 60)
         delay = f"{seconds} seconds" if seconds < 60 else f"{minutes} minute{'s'[: minutes > 1]}"
         error = Throttled(detail=f"Too many attempts. Try again in {delay}.")
-        error.wait = seconds
+        error.wait = seconds  # type: ignore[attr-defined]  # DRF reads it for Retry-After.
         raise error
 
 

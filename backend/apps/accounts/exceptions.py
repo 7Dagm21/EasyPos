@@ -10,6 +10,12 @@ class EmailDeliveryError(APIException):
     default_code = "email_not_sent"
 
 
+class SMSDeliveryError(APIException):
+    status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+    default_detail = "We couldn't send the text message right now. Please try again later."
+    default_code = "sms_not_sent"
+
+
 class OTPError(APIException):
     """A code that can't be sent or accepted. Extra values are added to the response."""
 

@@ -5,9 +5,9 @@ from apps.accounts.models import UserProfile, Workspace, WorkspaceMembership
 
 @admin.register(UserProfile)
 class UserProfileAdmin(admin.ModelAdmin):
-    list_display = ("user", "full_name", "is_email_verified")
-    list_filter = ("is_email_verified",)
-    search_fields = ("user__username", "user__email", "full_name")
+    list_display = ("user", "full_name", "phone", "otp_enabled")
+    list_filter = ("otp_enabled",)
+    search_fields = ("user__username", "user__email", "full_name", "phone")
 
 
 class MembershipInline(admin.TabularInline):

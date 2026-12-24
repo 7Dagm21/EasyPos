@@ -3,11 +3,12 @@
 from io import StringIO
 
 from django.contrib.auth import get_user_model
+from django.core import mail
 from django.core.management import CommandError, call_command
 
 from apps.accounts.models import Workspace, WorkspaceMembership
 from apps.inventory.models import Product
-from tests.helpers import PASSWORD, AccountTestCase
+from tests.helpers import NEW_PASSWORD, PASSWORD, AccountTestCase
 
 User = get_user_model()
 
@@ -29,7 +30,6 @@ class StoreTests(AccountTestCase):
         self.assertEqual(self.send("get", "workspace/", status=200).data["name"], "Corner Shop")
         response = self.send("patch", "workspace/", {"name": "Main Branch"}, status=200)
         self.assertEqual(response.data["name"], "Main Branch")
-        self.send("post", "workspace/", {"name": "Second"}, status=400)
 
     def test_person_without_a_store_can_create_one(self) -> None:
         self.add_user("solo")
@@ -53,6 +53,79 @@ class StoreTests(AccountTestCase):
             self.assertEqual(Product.objects.filter(workspace=self.store).count(), 9)
         self.assertEqual(Product.objects.count(), 9)
         self.assertEqual(User.objects.count(), 1)  # No demo accounts.
+
+
+class SeveralStoresTests(AccountTestCase):
+    """People who belong to more than one store."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.manager = self.add_member("manager", "manager")
+
+    def open_new_store(self, name: str = "Branch") -> int:
+        return self.send("post", "workspace/", {"name": name}, status=201).data["id"]
+
+    def products(self) -> list[str]:
+        data = self.client.get("/api/inventory/products/").data
+        return [item["name"] for item in (data["results"] if "results" in data else data)]
+
+    def test_manager_creates_a_store_and_adds_members(self) -> None:
+        call_command("seed_data", username="owner", stdout=StringIO())
+        self.login("manager")
+        self.assertEqual(len(self.products()), 9)
+        new = self.open_new_store()
+        user = self.send("get", "profile/", status=200).data
+        self.assertEqual((user["role"], user["workspace"]["id"]), ("owner", new))
+        self.assertEqual(self.products(), [])  # Nothing leaks between stores.
+        for role in ("manager", "cashier"):
+            self.send("post", "workspace/members/", new_member(f"new-{role}", role), status=201)
+        members = self.send("get", "workspace/members/", status=200).data
+        self.assertEqual(len(members), 3)
+
+        user = self.send("post", f"workspaces/{self.store.id}/open/", status=200).data
+        self.assertEqual((user["role"], user["workspace"]["id"]), ("manager", self.store.id))
+        self.assertEqual(len(self.products()), 9)
+        stores = self.send("get", "workspaces/", status=200).data
+        self.assertEqual(
+            [(s["name"], s["role"], s["is_open"]) for s in stores],
+            [("Corner Shop", "manager", True), ("Branch", "owner", False)],
+        )
+        self.assertEqual(self.login("new-cashier")["user"]["workspace"]["id"], new)
+
+    def test_owner_has_several_stores_with_different_names(self) -> None:
+        self.login("owner")
+        self.open_new_store()
+        response = self.send("post", "workspace/", {"name": "BRANCH"}, status=400)
+        self.assertEqual(list(response.data), ["name"])
+
+    def test_cashier_cannot_create_or_open_other_stores(self) -> None:
+        self.add_member("cashier", "cashier")
+        other = Workspace.objects.create_with_owner(self.add_user("other"), "Other Shop")
+        self.login("cashier")
+        self.send("post", "workspace/", {"name": "Mine"}, status=403)
+        self.send("post", f"workspaces/{other.id}/open/", status=404)
+
+    def test_one_store_has_no_power_over_the_other(self) -> None:
+        self.login("manager")
+        new = self.open_new_store()
+        member = WorkspaceMembership.objects.get(user=self.manager, workspace=self.store)
+        path = f"workspace/members/{member.pk}/"
+
+        self.login("owner")
+        self.assertTrue(self.send("get", path, status=200).data["is_shared"])
+        self.send("patch", path, {"email": "owner2@example.com"}, status=403)
+        self.send("patch", path, {"role": "cashier"}, status=200)
+        self.assertFalse(self.send("post", f"{path}deactivate/", status=200).data["is_active"])
+
+        # Locked out of the first store only.
+        user = self.login("manager")["user"]
+        self.assertEqual(user["workspace"]["id"], new)
+        self.assertEqual(len(self.send("get", "workspaces/", status=200).data), 1)
+        self.send("post", f"workspaces/{self.store.id}/open/", status=404)
+
+        self.login("owner")
+        self.send("delete", path, status=204)
+        self.assertEqual(self.login("manager")["user"]["workspace"]["id"], new)
 
 
 class TeamTests(AccountTestCase):
@@ -96,8 +169,15 @@ class TeamTests(AccountTestCase):
             path = f"workspace/members/{self.member_id(user)}/"
             self.send("patch", path, {"role": "cashier"}, status=403)
             self.send("delete", path, status=403)
+            self.send("post", f"{path}deactivate/", status=403)
+            self.send("post", f"{path}activate/", status=403)
+            # Seeing them is fine; only changing them is not.
+            response = self.send("get", path, status=200)
+            self.assertEqual(response.data["username"], user.username)
         path = f"workspace/members/{self.member_id(cashier)}/"
         self.send("patch", path, {"role": "manager"}, status=400)
+        self.send("post", f"{path}deactivate/", status=200)
+        self.send("post", f"{path}activate/", status=200)
         self.send("delete", path, status=204)
         self.assertEqual(self.client.get("/api/reconciliation/summary/").status_code, 200)
 
@@ -105,7 +185,9 @@ class TeamTests(AccountTestCase):
         self.add_member("cashier", "cashier")
         self.login("cashier")
         self.send("get", "workspace/members/", status=403)
+        self.send("get", f"workspace/members/{self.member_id(self.owner)}/", status=403)
         self.send("post", "workspace/members/", new_member("c", "cashier"), status=403)
+        self.send("post", f"workspace/members/{self.member_id(self.owner)}/deactivate/", status=403)
         self.send("patch", "workspace/", {"name": "Mine"}, status=403)
         self.assertEqual(self.client.get("/api/inventory/products/").status_code, 200)
         response = self.client.post("/api/inventory/products/", {}, format="json")
@@ -131,6 +213,148 @@ class TeamTests(AccountTestCase):
         self.use_token(tokens["access"])
         self.assertEqual(self.client.get("/api/inventory/products/").status_code, 403)
 
+    def test_deactivated_member_is_locked_out_until_activated(self) -> None:
+        cashier = self.add_member("cashier", "cashier")
+        tokens = self.login("cashier")
+        self.login("owner")
+        path = f"workspace/members/{self.member_id(cashier)}/"
+        self.assertFalse(self.send("post", f"{path}deactivate/", status=200).data["is_active"])
+
+        self.use_token(tokens["access"])
+        self.assertEqual(self.client.get("/api/inventory/products/").status_code, 401)
+        self.client.credentials()
+        self.refresh(tokens["refresh"], status=401)
+        credentials = {"username": "cashier@example.com", "password": PASSWORD}
+        response = self.send("post", "jwt/create/", credentials, status=401)
+        self.assertIn("deactivated", response.data["detail"])
+        # Without the right password, a deactivated account looks like any other.
+        response = self.send(
+            "post", "jwt/create/", {**credentials, "password": "wrong"}, status=401
+        )
+        self.assertEqual(response.data["detail"], "Wrong sign-in details or password.")
+        self.send("post", "forgot-password/", {"email": cashier.email}, status=204)
+        self.assertEqual(mail.outbox, [])
+
+        self.login("owner")
+        self.assertTrue(self.send("post", f"{path}activate/", status=200).data["is_active"])
+        self.assertEqual(self.login("cashier")["user"]["role"], "cashier")
+        self.client.credentials()
+        self.refresh(tokens["refresh"], status=401)  # Old sessions stay closed.
+
+    def test_removing_a_deactivated_member_frees_their_account(self) -> None:
+        cashier = self.add_member("cashier", "cashier")
+        self.login("owner")
+        path = f"workspace/members/{self.member_id(cashier)}/"
+        self.send("post", f"{path}deactivate/", status=200)
+        self.send("delete", path, status=204)
+        self.assertIsNone(self.login("cashier")["user"]["role"])
+
+    def test_owner_updates_a_members_account(self) -> None:
+        cashier = self.add_member("cashier", "cashier")
+        self.add_user("other")
+        self.login("owner")
+        path = f"workspace/members/{self.member_id(cashier)}/"
+        details = {"full_name": "Abel T", "email": "Abel@Example.com", "phone": "0911 22 33 44"}
+        member = self.send("patch", path, details, status=200).data
+        self.assertEqual(member["full_name"], "Abel T")
+        self.assertEqual((member["email"], member["phone"]), ("abel@example.com", "+251911223344"))
+        self.assertEqual(member["role"], "cashier")
+        self.send("patch", path, details, status=200)  # Their own values aren't "taken".
+        for field, value in (("email", "other@example.com"), ("phone", "12")):
+            response = self.send("patch", path, {field: value}, status=400)
+            self.assertEqual(list(response.data), [field])
+        self.login("0911223344")
+        self.login("owner")
+        self.assertEqual(
+            self.history(cashier),
+            [("Signed in", "cashier"), ("Changed their name, email, phone number", "owner")],
+        )
+
+    def test_member_can_be_added_with_a_phone(self) -> None:
+        self.login("owner")
+        member = new_member("abel", "cashier", phone="0911223344")
+        self.send("post", "workspace/members/", member, status=201)
+        again = new_member("sara", "cashier", phone="+251911223344")
+        response = self.send("post", "workspace/members/", again, status=400)
+        self.assertEqual(list(response.data), ["phone"])
+        self.login("+251 911 223 344")
+
+    def history(self, user, page: int = 1) -> list[tuple[str, str]]:
+        path = f"workspace/members/{self.member_id(user)}/history/?page={page}"
+        results = self.send("get", path, status=200).data["results"]
+        return [(entry["message"], entry["actor"]["username"]) for entry in results]
+
+    def test_history_records_who_did_what(self) -> None:
+        self.login("owner")
+        self.send("post", "workspace/members/", new_member("abel", "cashier"), status=201)
+        abel = User.objects.get(username="abel")
+        path = f"workspace/members/{self.member_id(abel)}/"
+        self.login("abel")
+        passwords = {
+            "current_password": PASSWORD,
+            "new_password": NEW_PASSWORD,
+            "new_password_confirm": NEW_PASSWORD,
+        }
+        self.send("post", "change-password/", passwords, status=200)
+        self.login("owner")
+        for role in ("manager", "manager"):  # Saving the same role again adds nothing.
+            self.send("patch", path, {"role": role}, status=200)
+        for step in ("deactivate", "deactivate", "activate"):
+            self.send("post", f"{path}{step}/", status=200)
+        self.assertEqual(
+            self.history(abel),
+            [
+                ("Activated", "owner"),
+                ("Deactivated", "owner"),
+                ("Role changed from cashier to manager", "owner"),
+                ("Changed their password", "abel"),
+                ("Signed in", "abel"),
+                ("Added as cashier", "owner"),
+            ],
+        )
+
+    def test_history_is_split_into_pages(self) -> None:
+        cashier = self.add_member("cashier", "cashier")
+        member = WorkspaceMembership.objects.get(user=cashier)
+        for number in range(12):
+            member.record(cashier, f"Event {number}")
+        self.login("owner")
+        self.assertEqual(len(self.history(cashier)), 10)
+        self.assertEqual(
+            self.history(cashier, page=2), [("Event 1", "cashier"), ("Event 0", "cashier")]
+        )
+
+    def test_history_is_only_for_those_who_manage_the_member(self) -> None:
+        manager = self.add_member("manager", "manager")
+        second = self.add_member("second", "manager")
+        cashier = self.add_member("cashier", "cashier")
+        other_owner = self.add_user("other")
+        Workspace.objects.create_with_owner(other_owner, "Other Shop")
+        paths = {
+            user: f"workspace/members/{self.member_id(user)}/history/"
+            for user in (self.owner, manager, second, cashier, other_owner)
+        }
+        self.login("manager")
+        self.send("get", paths[manager], status=200)
+        self.send("get", paths[cashier], status=200)
+        self.send("get", paths[second], status=403)
+        self.send("get", paths[self.owner], status=403)
+        self.send("get", paths[other_owner], status=404)
+        self.login("cashier")
+        self.send("get", paths[cashier], status=403)  # Cashiers can't open the team at all.
+        self.login("owner")
+        self.send("get", paths[second], status=200)
+        self.send("get", paths[self.owner], status=200)
+
+    def test_last_sign_in_is_recorded(self) -> None:
+        cashier = self.add_member("cashier", "cashier")
+        path = f"workspace/members/{self.member_id(cashier)}/"
+        self.login("owner")
+        self.assertIsNone(self.send("get", path, status=200).data["last_login"])
+        self.login("cashier")
+        self.login("owner")
+        self.assertIsNotNone(self.send("get", path, status=200).data["last_login"])
+
     def test_members_of_other_stores_are_hidden(self) -> None:
         other_owner = self.add_user("other")
         other = Workspace.objects.create_with_owner(other_owner, "Other Shop")
@@ -141,4 +365,8 @@ class TeamTests(AccountTestCase):
         path = f"workspace/members/{self.member_id(stranger)}/"
         self.send("patch", path, {"role": "manager"}, status=404)
         self.send("delete", path, status=404)
+        self.send("get", path, status=404)
+        self.send("post", f"{path}deactivate/", status=404)
+        stranger.refresh_from_db()
+        self.assertTrue(stranger.is_active)
         self.assertEqual(Workspace.objects.count(), 2)

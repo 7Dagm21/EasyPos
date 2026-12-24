@@ -140,7 +140,7 @@ class Command(BaseCommand):
 
         products_created = 0
         for item in SEED_PRODUCTS:
-            category = categories_by_name[item["category"]]
+            category = categories_by_name[str(item["category"])]
             product, created = Product.objects.get_or_create(
                 workspace=store,
                 sku=item["sku"],

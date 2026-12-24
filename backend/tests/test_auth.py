@@ -1,6 +1,5 @@
 """Sign-up, email verification, sign-in, sessions, password reset, and request limits."""
 
-import re
 import smtplib
 from datetime import timedelta
 from unittest.mock import patch
@@ -12,9 +11,13 @@ from django.test import override_settings
 from django.utils import timezone
 
 from apps.accounts.models import EmailOTP
-from tests.helpers import NEW_PASSWORD, PASSWORD, AccountTestCase, last_code
+from tests.helpers import NEW_PASSWORD, PASSWORD, AccountTestCase, last_code, search
 
 User = get_user_model()
+
+def wrong(code: str) -> str:
+    return "000000" if code != "000000" else "111111"
+
 
 SIGN_UP = {
     "full_name": "Hana Girma",
@@ -26,47 +29,17 @@ SIGN_UP = {
 
 
 class SignUpTests(AccountTestCase):
-    def verify(self, code: str, *, status: int, email: str = "hana@example.com"):
-        return self.send("post", "verify-otp/", {"email": email, "otp": code}, status=status)
-
-    def test_new_owner_signs_up_verifies_and_signs_in(self) -> None:
+    def test_new_owner_signs_up_and_is_signed_in(self) -> None:
         response = self.send("post", "register/", SIGN_UP, status=201)
-        self.assertEqual(response.data, {"email": "hana@example.com", "email_sent": True})
-        self.assertEqual(mail.outbox[-1].to, ["hana@example.com"])
-        code = last_code()
-        self.assertNotEqual(EmailOTP.objects.get().code_hash, code)
-
-        blocked = self.send(
-            "post", "jwt/create/", {"username": "hana", "password": PASSWORD}, status=401
-        )
-        self.assertEqual(blocked.data["code"], "email_not_verified")
-        self.assertEqual(blocked.data["email"], "hana@example.com")
-        self.assertNotIn("access", blocked.data)
-
-        self.verify(code, status=204)
-        user = self.login("hana")["user"]
-        self.assertEqual(user["role"], "owner")
-        self.assertEqual(user["full_name"], "Hana Girma")
+        user = response.data["user"]
+        self.assertEqual((user["email"], user["role"]), ("hana@example.com", "owner"))
         self.assertEqual(user["workspace"]["name"], "Hana Girma's Store")
+        self.assertFalse(user["otp_enabled"])
+        self.assertEqual(mail.outbox, [])  # Codes are optional.
 
-        self.verify(code, status=400)  # Codes work once.
-
-    def test_mistyped_email_is_corrected_by_signing_up_again(self) -> None:
-        self.send("post", "register/", {**SIGN_UP, "email": "typo@example.com"}, status=201)
-        old_code = last_code()
-        stranger = {**SIGN_UP, "password": NEW_PASSWORD, "password_confirm": NEW_PASSWORD}
-        response = self.send("post", "register/", stranger, status=400)
-        self.assertEqual(list(response.data), ["username"])
-
-        self.send("post", "register/", SIGN_UP, status=201)
-        self.assertEqual(mail.outbox[-1].to, ["hana@example.com"])
-        self.verify(old_code, status=400, email="typo@example.com")
-        self.verify(last_code(), status=204)
-        self.assertEqual(User.objects.filter(username="hana").count(), 1)
-
-        # A verified account can't be changed this way, even with its password.
-        again = {**SIGN_UP, "email": "other@example.com"}
-        self.send("post", "register/", again, status=400)
+        self.use_token(response.data["access"])
+        self.send("get", "profile/", status=200)
+        self.login("hana")
 
     def test_simultaneous_sign_up_reports_the_username(self) -> None:
         with patch.object(User.objects, "create_user", side_effect=IntegrityError):
@@ -78,6 +51,7 @@ class SignUpTests(AccountTestCase):
             ("full_name", {"full_name": " "}),
             ("username", {"username": "OWNER"}),
             ("username", {"username": "hana@example.com"}),
+            ("username", {"username": "0911223344"}),
             ("email", {"email": "not-an-email"}),
             ("email", {"email": "OWNER@example.com"}),
             ("password", {"password": "12345678", "password_confirm": "12345678"}),
@@ -88,48 +62,6 @@ class SignUpTests(AccountTestCase):
                 response = self.send("post", "register/", {**SIGN_UP, **change}, status=400)
                 self.assertEqual(list(response.data), [field])
         self.assertFalse(User.objects.filter(email__iexact=SIGN_UP["email"]).exists())
-
-    def test_wrong_codes_are_counted_and_lock_the_code(self) -> None:
-        self.send("post", "register/", SIGN_UP, status=201)
-        code = last_code()
-        wrong = "000000" if code != "000000" else "111111"
-        for _ in range(4):
-            self.verify(wrong, status=400)
-        self.verify(wrong, status=429)
-        self.verify(code, status=429)
-
-    def test_expired_code_can_be_replaced_after_the_cooldown(self) -> None:
-        self.send("post", "register/", SIGN_UP, status=201)
-        old_code = last_code()
-        resend = {"email": "hana@example.com"}
-        response = self.send("post", "resend-otp/", resend, status=429)
-        self.assertLessEqual(int(response.data["retry_after"]), 60)
-
-        past = timezone.now() - timedelta(minutes=10)
-        EmailOTP.objects.update(created_at=past, expires_at=past)
-        self.verify(old_code, status=400)
-        self.send("post", "resend-otp/", resend, status=200)
-        self.verify(last_code(), status=204)
-
-    def test_verification_does_not_reveal_accounts(self) -> None:
-        unknown, known = "nobody@example.com", self.owner.email
-        answers = [self.verify("123456", status=400, email=e).data for e in (unknown, known)]
-        self.assertEqual(*answers)
-        answers = [
-            self.send("post", "resend-otp/", {"email": e}, status=200).data
-            for e in (unknown, known)
-        ]
-        self.assertEqual(*answers)
-        self.assertEqual(mail.outbox, [])
-
-    def test_account_survives_a_failed_email(self) -> None:
-        with patch("apps.accounts.models.send_mail", side_effect=smtplib.SMTPException):
-            response = self.send("post", "register/", SIGN_UP, status=201)
-            self.assertFalse(response.data["email_sent"])
-            self.send("post", "resend-otp/", {"email": SIGN_UP["email"]}, status=503)
-        # The failed codes were rolled back, so there is no cooldown to wait for.
-        self.send("post", "resend-otp/", {"email": SIGN_UP["email"]}, status=200)
-        self.verify(last_code(), status=204)
 
 
 class SessionTests(AccountTestCase):
@@ -192,7 +124,7 @@ class SessionTests(AccountTestCase):
 class PasswordResetTests(AccountTestCase):
     def request_link(self) -> dict:
         self.send("post", "forgot-password/", {"email": "Owner@example.com"}, status=204)
-        uid, token = re.search(r"uid=([^&\s]+)&token=(\S+)", mail.outbox[-1].body).groups()
+        uid, token = search(r"uid=([^&\s]+)&token=(\S+)", mail.outbox[-1].body).groups()
         return {
             "uid": uid,
             "token": token,
@@ -276,6 +208,34 @@ class EmailChangeTests(AccountTestCase):
         user = self.send("post", "email/confirm/", {"otp": code}, status=200).data
         self.assertEqual((user["email"], user["pending_email"]), (self.NEW, None))
         self.login(self.NEW)
+
+    def test_wrong_codes_are_counted_and_lock_the_code(self) -> None:
+        self.login("owner")
+        self.start()
+        code = last_code()
+        for _ in range(4):
+            self.send("post", "email/confirm/", {"otp": wrong(code)}, status=400)
+        self.send("post", "email/confirm/", {"otp": wrong(code)}, status=429)
+        self.send("post", "email/confirm/", {"otp": code}, status=429)
+
+    def test_expired_code_can_be_replaced_after_the_cooldown(self) -> None:
+        self.login("owner")
+        with override_settings(OTP_RESEND_COOLDOWN_SECONDS=60):
+            self.start()
+            old_code = last_code()
+            response = self.send("post", "email/resend/", status=429)
+            self.assertLessEqual(int(response.data["retry_after"]), 60)
+            past = timezone.now() - timedelta(minutes=10)
+            EmailOTP.objects.update(created_at=past, expires_at=past)
+            self.send("post", "email/confirm/", {"otp": old_code}, status=400)
+            self.send("post", "email/resend/", status=200)
+        self.send("post", "email/confirm/", {"otp": last_code()}, status=200)
+
+    def test_failed_email_changes_nothing(self) -> None:
+        self.login("owner")
+        with patch("apps.accounts.models.send_mail", side_effect=smtplib.SMTPException):
+            self.start(status=503)
+        self.assertIsNone(self.send("get", "profile/", status=200).data["pending_email"])
 
     def test_requires_password_and_a_free_address(self) -> None:
         self.add_user("other")

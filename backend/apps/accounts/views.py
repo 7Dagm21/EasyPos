@@ -1,36 +1,48 @@
 """ViewSets for sign-up and sign-in, the signed-in user's account, and their store."""
 
+from django.contrib.auth import get_user_model
+from drf_spectacular.utils import extend_schema
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound, ValidationError
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework_simplejwt.views import TokenObtainPairView
 
-from apps.accounts.exceptions import EmailDeliveryError
 from apps.accounts.models import EmailOTP, WorkspaceMembership
 from apps.accounts.permissions import (
     CanManageMembers,
-    IsWorkspaceOwnerOrReadOnly,
+    WorkspacePermission,
     get_user_workspace,
 )
 from apps.accounts.serializers import (
     EmailChangeSerializer,
     EmailConfirmSerializer,
     ForgotPasswordSerializer,
-    LoginSerializer,
+    LoginCodeSerializer,
+    LoginMethodsSerializer,
+    LoginResendSerializer,
     LogoutSerializer,
     MemberCreateSerializer,
-    MemberRoleSerializer,
+    MemberHistorySerializer,
     MemberSerializer,
+    MemberUpdateSerializer,
+    OwnWorkspaceSerializer,
+    OTPConfirmSerializer,
+    OTPDisableSerializer,
+    OTPStartSerializer,
     PasswordChangeSerializer,
     PasswordResetSerializer,
+    PhoneSerializer,
     ProfileUpdateSerializer,
     RegisterSerializer,
-    ResendCodeSerializer,
     UserSerializer,
-    VerifyAccountSerializer,
     WorkspaceSerializer,
+    new_tokens,
+    open_workspace,
+    own_profile,
+    sign_in,
 )
 from apps.accounts.throttles import (
     AccountThrottle,
@@ -40,6 +52,8 @@ from apps.accounts.throttles import (
     ThrottledMessageMixin,
 )
 
+User = get_user_model()
+
 
 class LoginView(ThrottledMessageMixin, TokenObtainPairView):
     """SimpleJWT's view with request limits. Its serializers are set in SIMPLE_JWT."""
@@ -47,7 +61,7 @@ class LoginView(ThrottledMessageMixin, TokenObtainPairView):
     throttle_classes = [LoginThrottle, PublicAuthThrottle]
 
 
-class ActionSerializerMixin:
+class ActionSerializerMixin(viewsets.GenericViewSet):
     """Pick the serializer by action name, falling back to `serializer_class`."""
 
     serializer_classes: dict = {}
@@ -71,37 +85,26 @@ class AuthViewSet(ThrottledMessageMixin, ActionSerializerMixin, viewsets.Generic
     throttle_classes = [PublicAuthThrottle]
     serializer_classes = {
         "register": RegisterSerializer,
-        "verify_otp": VerifyAccountSerializer,
-        "resend_otp": ResendCodeSerializer,
+        "login_otp": LoginCodeSerializer,
+        "resend_login_otp": LoginResendSerializer,
         "forgot_password": ForgotPasswordSerializer,
         "reset_password": PasswordResetSerializer,
         "logout": LogoutSerializer,
     }
 
-    # LoginThrottle too: signing up again checks the password of an unverified account.
-    @action(
-        detail=False, methods=["post"], throttle_classes=[LoginThrottle, PublicAuthThrottle]
-    )
+    @action(detail=False, methods=["post"])
     def register(self, request):
-        user = self.save(request)
-        try:
-            code = EmailOTP.objects.issue(user, user.email)
-            extra = {"email_sent": True, **code.dev_payload()}
-        except EmailDeliveryError:
-            # The account exists; the verification page can send another code.
-            extra = {"email_sent": False}
-        return Response({"email": user.email, **extra}, status=status.HTTP_201_CREATED)
+        """Creates the account and its store, and signs in."""
+        return Response(sign_in(self.save(request)), status=status.HTTP_201_CREATED)
 
-    @action(detail=False, methods=["post"], url_path="verify-otp")
-    def verify_otp(self, request):
-        self.save(request)
-        return Response(status=status.HTTP_204_NO_CONTENT)
+    @action(detail=False, methods=["post"], url_path="login-otp")
+    def login_otp(self, request):
+        """The second step of signing in, for users who turned on sign-in codes."""
+        return Response(self.save(request))
 
-    @action(detail=False, methods=["post"], url_path="resend-otp")
-    def resend_otp(self, request):
-        """Answers the same way for unknown and verified addresses."""
-        code = self.save(request)
-        return Response(code.dev_payload() if code else {})
+    @action(detail=False, methods=["post"], url_path="login-otp/resend")
+    def resend_login_otp(self, request):
+        return Response(self.save(request).dev_payload())
 
     @action(
         detail=False,
@@ -126,7 +129,7 @@ class AuthViewSet(ThrottledMessageMixin, ActionSerializerMixin, viewsets.Generic
 
 
 class AccountViewSet(ThrottledMessageMixin, ActionSerializerMixin, viewsets.GenericViewSet):
-    """The signed-in user's own name, email, and password."""
+    """The signed-in user's own details, password, and ways to sign in."""
 
     serializer_class = UserSerializer
     serializer_classes = {
@@ -134,10 +137,17 @@ class AccountViewSet(ThrottledMessageMixin, ActionSerializerMixin, viewsets.Gene
         "email": EmailChangeSerializer,
         "confirm_email": EmailConfirmSerializer,
         "change_password": PasswordChangeSerializer,
+        "phone": PhoneSerializer,
+        "login_methods": LoginMethodsSerializer,
+        "otp": OTPStartSerializer,
+        "confirm_otp": OTPConfirmSerializer,
+        "disable_otp": OTPDisableSerializer,
     }
 
     def user_response(self) -> Response:
-        return Response(UserSerializer(self.request.user).data)
+        # Read again: the serializers change the profile and email behind the request's user.
+        user = User.objects.get(pk=self.request.user.pk)
+        return Response(UserSerializer(user).data)
 
     @action(detail=False)
     def profile(self, request):
@@ -190,8 +200,37 @@ class AccountViewSet(ThrottledMessageMixin, ActionSerializerMixin, viewsets.Gene
     def change_password(self, request):
         """Ends every other session and returns new tokens so this one continues."""
         self.save(request)
-        refresh = LoginSerializer.get_token(request.user)
-        return Response({"access": str(refresh.access_token), "refresh": str(refresh)})
+        return Response(new_tokens(request.user))
+
+    @action(detail=False, methods=["post"], throttle_classes=[AccountThrottle])
+    def phone(self, request):
+        """Change or, when blank, remove the number. Turns sign-in codes off."""
+        self.save(request, own_profile(request.user))
+        return self.user_response()
+
+    @action(detail=False, methods=["patch"], url_path="login-methods")
+    def login_methods(self, request):
+        self.save(request, own_profile(request.user))
+        return self.user_response()
+
+    @action(detail=False, methods=["post"], throttle_classes=[AccountThrottle])
+    def otp(self, request):
+        """Text a code to the user's phone. Confirming it turns sign-in codes on."""
+        return Response(self.save(request).dev_payload())
+
+    @action(
+        detail=False, methods=["post"], url_path="otp/confirm", throttle_classes=[AccountThrottle]
+    )
+    def confirm_otp(self, request):
+        self.save(request)
+        return self.user_response()
+
+    @action(
+        detail=False, methods=["post"], url_path="otp/disable", throttle_classes=[AccountThrottle]
+    )
+    def disable_otp(self, request):
+        self.save(request)
+        return self.user_response()
 
 
 class WorkspaceViewSet(
@@ -200,10 +239,10 @@ class WorkspaceViewSet(
     mixins.UpdateModelMixin,
     viewsets.GenericViewSet,
 ):
-    """The user's own store. There is only one, so its URL has no id."""
+    """The store the user has open, so its URL has no id. POST creates another and opens it."""
 
     serializer_class = WorkspaceSerializer
-    permission_classes = [IsAuthenticated, IsWorkspaceOwnerOrReadOnly]
+    permission_classes = [IsAuthenticated, WorkspacePermission]
 
     def get_object(self):
         membership = WorkspaceMembership.objects.for_user(self.request.user)
@@ -211,6 +250,32 @@ class WorkspaceViewSet(
             raise NotFound("You don't belong to a store.")
         self.check_object_permissions(self.request, membership.workspace)
         return membership.workspace
+
+
+class OwnWorkspacesViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
+    """Every store the user can open."""
+
+    serializer_class = OwnWorkspaceSerializer
+    lookup_field = "workspace_id"
+
+    def get_queryset(self):
+        return WorkspaceMembership.objects.usable_by(self.request.user)
+
+    def get_serializer_context(self) -> dict:
+        membership = WorkspaceMembership.objects.for_user(self.request.user)
+        open_id = membership.workspace_id if membership else None
+        return {**super().get_serializer_context(), "open_id": open_id}
+
+    @extend_schema(request=None, responses=UserSerializer)
+    @action(detail=True, methods=["post"])
+    def open(self, request, workspace_id=None):
+        """Switch to the store, on every device the user is signed in on."""
+        open_workspace(request.user, self.get_object().workspace)
+        return Response(UserSerializer(User.objects.get(pk=request.user.pk)).data)
+
+
+class HistoryPagination(PageNumberPagination):
+    page_size = 10
 
 
 class MemberViewSet(ActionSerializerMixin, viewsets.ModelViewSet):
@@ -221,16 +286,40 @@ class MemberViewSet(ActionSerializerMixin, viewsets.ModelViewSet):
     serializer_class = MemberSerializer
     serializer_classes = {
         "create": MemberCreateSerializer,
-        "partial_update": MemberRoleSerializer,
+        "partial_update": MemberUpdateSerializer,
     }
 
     def get_queryset(self):
-        return WorkspaceMembership.objects.select_related("user__profile").filter(
-            workspace=get_user_workspace(self.request.user)
+        return (
+            WorkspaceMembership.objects.select_related("user__profile")
+            .prefetch_related("user__workspace_memberships")
+            .filter(workspace=get_user_workspace(self.request.user))
         )
 
     def perform_create(self, serializer):
         serializer.save(workspace=get_user_workspace(self.request.user))
 
     def perform_destroy(self, instance: WorkspaceMembership) -> None:
-        instance.remove()
+        instance.remove(by=self.request.user)
+
+    @extend_schema(request=None, responses=MemberSerializer)
+    @action(detail=True, methods=["post"])
+    def deactivate(self, request, pk=None):
+        """Sign the member out everywhere and block them until they are activated."""
+        member = self.get_object()
+        member.deactivate(by=request.user)
+        return Response(self.get_serializer(member).data)
+
+    @extend_schema(request=None, responses=MemberSerializer)
+    @action(detail=True, methods=["post"])
+    def activate(self, request, pk=None):
+        member = self.get_object()
+        member.activate(by=request.user)
+        return Response(self.get_serializer(member).data)
+
+    @extend_schema(responses=MemberHistorySerializer(many=True))
+    @action(detail=True, pagination_class=HistoryPagination)
+    def history(self, request, pk=None):
+        """Sign-ins, password changes, and what others changed, newest first."""
+        page = self.paginate_queryset(self.get_object().history())
+        return self.get_paginated_response(MemberHistorySerializer(page, many=True).data)

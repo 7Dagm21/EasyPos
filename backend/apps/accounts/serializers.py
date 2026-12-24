@@ -1,29 +1,42 @@
 """Serializers for accounts, sign-in, and store membership."""
 
+import re
+from typing import Any, cast
+
 from django.conf import settings
+from django.contrib.admin.models import LogEntry
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import update_last_login
 from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.tokens import default_token_generator
+from django.core import signing
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.validators import RegexValidator
 from django.db import IntegrityError, transaction
 from django.utils.encoding import force_bytes, force_str
 from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
-from rest_framework import serializers
-from rest_framework.exceptions import AuthenticationFailed
+from rest_framework import serializers, status
+from rest_framework.exceptions import AuthenticationFailed, PermissionDenied
 from rest_framework_simplejwt.authentication import JWTAuthentication
 from rest_framework_simplejwt.exceptions import TokenError
-from rest_framework_simplejwt.serializers import TokenObtainPairSerializer, TokenRefreshSerializer
+from rest_framework_simplejwt.serializers import (
+    TokenObtainPairSerializer,
+    TokenObtainSerializer,
+    TokenRefreshSerializer,
+)
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.accounts.exceptions import OTPError
 from apps.accounts.models import (
     EmailOTP,
+    PhoneOTP,
     UserProfile,
     Workspace,
     WorkspaceMembership,
+    can_send_sms,
     send_account_email,
 )
+from apps.accounts.permissions import get_user_membership
 
 User = get_user_model()
 
@@ -32,13 +45,13 @@ User = get_user_model()
 
 
 def other_users(field: serializers.Field):
-    """Users whose username and email are taken: everyone but the sign-up being corrected."""
-    unfinished = getattr(field.root, "unfinished_user", None)
-    return User.objects.exclude(pk=unfinished.pk) if unfinished else User.objects.all()
+    """Users whose details are taken: everyone but the owner of the member or profile being edited."""
+    user_id = getattr(field.root.instance, "user_id", None)
+    return User.objects.all() if user_id is None else User.objects.exclude(pk=user_id)
 
 
 class NewUsernameField(serializers.CharField):
-    """A username nobody uses yet. "@" is not allowed, so it can't look like an email."""
+    """A username nobody uses yet. It can't look like an email or a phone number."""
 
     def __init__(self, **kwargs):
         super().__init__(max_length=150, **kwargs)
@@ -50,6 +63,8 @@ class NewUsernameField(serializers.CharField):
 
     def run_validation(self, data=serializers.empty):
         value = super().run_validation(data)
+        if value.isdigit():
+            raise serializers.ValidationError("Use at least one letter.")
         if other_users(self).filter(username__iexact=value).exists():
             raise serializers.ValidationError("This username is already taken.")
         return value
@@ -66,6 +81,31 @@ class NewEmailField(serializers.EmailField):
         if other_users(self).filter(email__iexact=value).exists():
             raise serializers.ValidationError("Another account already uses this email.")
         return value
+
+
+class NewPhoneField(serializers.CharField):
+    """A phone number no other account uses, stored like +251911223344. Blank means none."""
+
+    def __init__(self, **kwargs):
+        super().__init__(allow_blank=True, max_length=30, **kwargs)
+
+    def run_validation(self, data=serializers.empty):
+        value = normalize_phone(super().run_validation(data))
+        if not value:
+            return None
+        if not re.fullmatch(r"\+[1-9]\d{7,14}", value):
+            raise serializers.ValidationError("Enter a phone number, such as 0911223344.")
+        if other_users(self).filter(profile__phone=value).exists():
+            raise serializers.ValidationError("Another account already uses this phone number.")
+        return value
+
+
+def normalize_phone(value: str) -> str:
+    """Accept 0911 22 33 44 and 251911223344 as well as +251911223344."""
+    digits = re.sub(r"[\s().-]", "", value)
+    if re.fullmatch(r"0[79]\d{8}", digits):
+        return f"+251{digits[1:]}"
+    return f"+{digits}" if re.fullmatch(r"251\d{9}", digits) else digits
 
 
 class PasswordField(serializers.CharField):
@@ -104,6 +144,12 @@ class UserSerializer(serializers.ModelSerializer):
     role = serializers.SerializerMethodField()
     is_email_verified = serializers.SerializerMethodField()
     pending_email = serializers.SerializerMethodField()
+    phone = serializers.CharField(source="profile.phone", default=None, read_only=True)
+    otp_enabled = serializers.BooleanField(
+        source="profile.otp_enabled", default=False, read_only=True
+    )
+    otp_available = serializers.SerializerMethodField()
+    login_methods = serializers.SerializerMethodField()
     workspace = serializers.SerializerMethodField()
 
     class Meta:
@@ -116,6 +162,10 @@ class UserSerializer(serializers.ModelSerializer):
             "role",
             "is_email_verified",
             "pending_email",
+            "phone",
+            "otp_enabled",
+            "otp_available",
+            "login_methods",
             "workspace",
         )
         read_only_fields = fields
@@ -139,6 +189,14 @@ class UserSerializer(serializers.ModelSerializer):
         otp = EmailOTP.objects.pending_change(user).first()
         return otp.email if otp else None
 
+    def get_otp_available(self, user) -> bool:
+        """False when this server has no way to send text messages."""
+        return can_send_sms()
+
+    def get_login_methods(self, user) -> dict[str, bool]:
+        profile = getattr(user, "profile", None) or UserProfile()
+        return LoginMethodsSerializer(profile).data
+
     def get_workspace(self, user) -> dict | None:
         if self._membership is None:
             return None
@@ -151,6 +209,33 @@ class ProfileUpdateSerializer(serializers.Serializer):
     def update(self, user, validated_data: dict):
         user.profile, _ = UserProfile.objects.update_or_create(user=user, defaults=validated_data)
         return user
+
+
+class LoginMethodsSerializer(serializers.ModelSerializer):
+    """What the user may type to sign in."""
+
+    SOURCES = ("login_with_username", "login_with_email", "login_with_phone")
+
+    username = serializers.BooleanField(source="login_with_username", required=False)
+    email = serializers.BooleanField(source="login_with_email", required=False)
+    phone = serializers.BooleanField(source="login_with_phone", required=False)
+
+    class Meta:
+        model = UserProfile
+        fields = ("username", "email", "phone")
+
+    def validate(self, attrs: dict) -> dict:
+        profile = cast(UserProfile, self.instance)
+        enabled = {name: attrs.get(name, getattr(profile, name)) for name in self.SOURCES}
+        if not (
+            enabled["login_with_username"]
+            or (enabled["login_with_email"] and profile.user.email)
+            or (enabled["login_with_phone"] and profile.phone)
+        ):
+            raise serializers.ValidationError(
+                {"detail": "Keep at least one way to sign in that you can use."}
+            )
+        return attrs
 
 
 class CurrentPasswordSerializer(serializers.Serializer):
@@ -167,7 +252,7 @@ class CurrentPasswordSerializer(serializers.Serializer):
 class EmailChangeSerializer(CurrentPasswordSerializer):
     email = NewEmailField()
 
-    def save(self) -> EmailOTP:
+    def save(self, **kwargs) -> EmailOTP:
         return EmailOTP.objects.issue(
             self.context["request"].user, self.validated_data["email"]
         )
@@ -175,14 +260,14 @@ class EmailChangeSerializer(CurrentPasswordSerializer):
 
 class CodeSerializer(serializers.Serializer):
     otp = serializers.RegexField(
-        r"^\d{6}\Z", error_messages={"invalid": "Enter the 6-digit code from the email."}
+        r"^\d{6}\Z", error_messages={"invalid": "Enter the 6-digit code."}
     )
 
 
 class EmailConfirmSerializer(CodeSerializer):
     """Replace the user's email with the pending one."""
 
-    def save(self) -> None:
+    def save(self, **kwargs) -> None:
         user = self.context["request"].user
         otp = EmailOTP.objects.pending_change(user).first()
         if otp is None:
@@ -193,6 +278,81 @@ class EmailConfirmSerializer(CodeSerializer):
             raise OTPError("Another account already uses this email.")
         user.email = otp.email
         user.save(update_fields=["email"])
+        UserProfile.objects.update_or_create(user=user, defaults={"is_email_verified": True})
+        WorkspaceMembership.objects.record_own(user, "Changed their email")
+
+
+class PhoneSerializer(CurrentPasswordSerializer):
+    phone = NewPhoneField()
+
+    def validate_phone(self, phone: str | None) -> str | None:
+        profile = own_profile(self.context["request"].user)
+        only_phone = not profile.login_with_username and not (
+            profile.login_with_email and profile.user.email
+        )
+        if phone is None and only_phone:
+            raise serializers.ValidationError(
+                "You sign in with your phone. Turn on another way to sign in first."
+            )
+        return phone
+
+    def save(self, **kwargs) -> None:
+        user = self.context["request"].user
+        profile = own_profile(user)
+        if profile.phone != self.validated_data["phone"]:
+            save_phone(profile, self.validated_data["phone"])
+            WorkspaceMembership.objects.record_own(user, "Changed their phone number")
+
+
+def own_profile(user) -> UserProfile:
+    return UserProfile.objects.get_or_create(user=user)[0]
+
+
+def save_phone(profile: UserProfile, phone: str | None) -> None:
+    try:
+        with transaction.atomic():
+            profile.set_phone(phone)
+    except IntegrityError as exc:
+        # Someone took the number after it was validated.
+        raise serializers.ValidationError(
+            {"phone": ["Another account already uses this phone number."]}
+        ) from exc
+
+
+class OTPStartSerializer(CurrentPasswordSerializer):
+    """Send the code that turns sign-in codes on, which proves the phone receives them."""
+
+    def validate(self, attrs: dict) -> dict:
+        self.phone = own_profile(self.context["request"].user).phone
+        if not self.phone:
+            raise serializers.ValidationError({"detail": "Add your phone number first."})
+        if not can_send_sms():
+            raise serializers.ValidationError(
+                {"detail": "Text messages aren't set up on this server yet."}
+            )
+        return attrs
+
+    def save(self, **kwargs) -> PhoneOTP:
+        return PhoneOTP.objects.issue(self.context["request"].user, cast(str, self.phone))
+
+
+class OTPConfirmSerializer(CodeSerializer):
+    def save(self, **kwargs) -> None:
+        user = self.context["request"].user
+        profile = own_profile(user)
+        code = PhoneOTP.objects.filter(user=user, phone=profile.phone, is_used=False).first()
+        if code is None:
+            raise OTPError(PhoneOTP.EXPIRED)
+        code.redeem(self.validated_data["otp"])
+        UserProfile.objects.filter(pk=profile.pk).update(otp_enabled=True)
+        WorkspaceMembership.objects.record_own(user, "Turned on sign-in codes")
+
+
+class OTPDisableSerializer(CurrentPasswordSerializer):
+    def save(self, **kwargs) -> None:
+        user = self.context["request"].user
+        if UserProfile.objects.filter(user=user, otp_enabled=True).update(otp_enabled=False):
+            WorkspaceMembership.objects.record_own(user, "Turned off sign-in codes")
 
 
 class PasswordChangeSerializer(CurrentPasswordSerializer):
@@ -204,10 +364,11 @@ class PasswordChangeSerializer(CurrentPasswordSerializer):
         check_new_password(attrs["new_password"], self.context["request"].user, "new_password")
         return attrs
 
-    def save(self) -> None:
+    def save(self, **kwargs) -> None:
         user = self.context["request"].user
         user.set_password(self.validated_data["new_password"])
         user.save(update_fields=["password"])
+        WorkspaceMembership.objects.record_own(user, "Changed their password")
 
 
 # --- Sign-up, sign-in, and password reset ---
@@ -222,42 +383,22 @@ def create_user_with_profile(data: dict, *, is_email_verified: bool):
         raise serializers.ValidationError(
             {"username": ["This username is already taken."]}
         ) from exc
-    UserProfile.objects.create(
+    profile = UserProfile.objects.create(
         user=user, full_name=data["full_name"], is_email_verified=is_email_verified
     )
+    if data.get("phone"):
+        save_phone(profile, data["phone"])
     return user
 
 
 class RegisterSerializer(serializers.Serializer):
-    """Creates an unverified account. Its store is created once the email is verified.
-
-    Signing up again with the same username and password corrects an unverified account, so a
-    mistyped email doesn't leave anyone stuck.
-    """
-
-    unfinished_user = None
+    """Creates an account that owns a new store."""
 
     full_name = serializers.CharField(max_length=150)
     username = NewUsernameField()
     email = NewEmailField()
     password = PasswordField()
     password_confirm = PasswordField()
-
-    def to_internal_value(self, data) -> dict:
-        self.unfinished_user = self._find_unfinished(data.get("username"), data.get("password"))
-        return super().to_internal_value(data)
-
-    @staticmethod
-    def _find_unfinished(username, password):
-        if not isinstance(username, str) or not isinstance(password, str):
-            return None
-        user = User.objects.filter(
-            username__iexact=username.strip(),
-            is_active=True,
-            profile__is_email_verified=False,
-            workspace_memberships__isnull=True,
-        ).first()
-        return user if user and user.check_password(password) else None
 
     def validate(self, attrs: dict) -> dict:
         check_passwords_match(attrs, "password")
@@ -268,65 +409,9 @@ class RegisterSerializer(serializers.Serializer):
 
     @transaction.atomic
     def create(self, validated_data: dict):
-        user = self.unfinished_user
-        if user is None:
-            return create_user_with_profile(validated_data, is_email_verified=False)
-        user.username = validated_data["username"]
-        user.email = validated_data["email"]
-        user.save(update_fields=["username", "email"])
-        user.profile.full_name = validated_data["full_name"]
-        user.profile.save(update_fields=["full_name"])
+        user = create_user_with_profile(validated_data, is_email_verified=False)
+        Workspace.objects.create_with_owner(user, f"{user.profile.full_name}'s Store")
         return user
-
-
-class VerifyAccountSerializer(CodeSerializer):
-    """Confirm a new account's email and create its store."""
-
-    # The same answer for unknown and verified emails, so it doesn't reveal who has an account.
-    NOT_PENDING = (
-        "This code is no longer valid. Request a new one, or sign in if you already verified "
-        "this email."
-    )
-
-    email = serializers.EmailField(max_length=254)
-
-    def save(self) -> None:
-        email = self.validated_data["email"]
-        otp = (
-            EmailOTP.objects.select_related("user__profile")
-            .filter(
-                email__iexact=email,
-                user__email__iexact=email,
-                user__profile__is_email_verified=False,
-                is_used=False,
-            )
-            .first()
-        )
-        if otp is None:
-            raise OTPError(self.NOT_PENDING)
-        otp.redeem(self.validated_data["otp"])
-
-        user = otp.user
-        with transaction.atomic():
-            user.profile.is_email_verified = True
-            user.profile.save(update_fields=["is_email_verified"])
-            # Members already have a store; only a brand-new account gets one.
-            if WorkspaceMembership.objects.for_user(user) is None:
-                Workspace.objects.create_with_owner(user, f"{user.profile.full_name}'s Store")
-
-
-class ResendCodeSerializer(serializers.Serializer):
-    """Send a new code if the account is waiting for one. Returns None otherwise."""
-
-    email = serializers.EmailField(max_length=254)
-
-    def save(self) -> EmailOTP | None:
-        user = User.objects.filter(
-            email__iexact=self.validated_data["email"],
-            is_active=True,
-            profile__is_email_verified=False,
-        ).first()
-        return EmailOTP.objects.issue(user, user.email) if user else None
 
 
 class ForgotPasswordSerializer(serializers.Serializer):
@@ -334,7 +419,7 @@ class ForgotPasswordSerializer(serializers.Serializer):
 
     email = serializers.EmailField(max_length=254)
 
-    def save(self) -> None:
+    def save(self, **kwargs) -> None:
         user = User.objects.filter(
             email__iexact=self.validated_data["email"], is_active=True
         ).first()
@@ -373,9 +458,10 @@ class PasswordResetSerializer(serializers.Serializer):
         check_new_password(attrs["new_password"], self.user, "new_password")
         return attrs
 
-    def save(self) -> None:
+    def save(self, **kwargs) -> None:
         self.user.set_password(self.validated_data["new_password"])
         self.user.save(update_fields=["password"])
+        WorkspaceMembership.objects.record_own(self.user, "Reset their password by email")
 
     @staticmethod
     def _find_user(uid: str):
@@ -386,34 +472,115 @@ class PasswordResetSerializer(serializers.Serializer):
             return None
 
 
-class LoginSerializer(TokenObtainPairSerializer):
-    """Sign in with a username or email. Responds with the tokens and the user."""
+def new_tokens(user) -> dict[str, str]:
+    refresh = cast(RefreshToken, RefreshToken.for_user(user))
+    return {"access": str(refresh.access_token), "refresh": str(refresh)}
 
-    default_error_messages = {"no_active_account": "Wrong username or password."}
+
+def sign_in(user) -> dict:
+    """The response that starts a session: tokens and the user."""
+    tokens = new_tokens(user)
+    update_last_login(User, user)
+    WorkspaceMembership.objects.record_own(user, "Signed in")
+    return {**tokens, "user": UserSerializer(user).data}
+
+
+class LoginSerializer(TokenObtainPairSerializer):
+    """Sign in with a username, email, or phone number, whichever the user left turned on.
+
+    Responds with the tokens and the user, or with a challenge when a code is needed too.
+    """
+
+    default_error_messages = {"no_active_account": "Wrong sign-in details or password."}
 
     def validate(self, attrs: dict) -> dict:
         attrs[self.username_field] = self._find_username(attrs[self.username_field])
-        tokens = super().validate(attrs)
+        try:
+            # Checks the password only. The pair serializer would create tokens too early.
+            TokenObtainSerializer.validate(self, attrs)
+        except AuthenticationFailed:
+            self._explain_deactivation(attrs)
+            raise
         profile = getattr(self.user, "profile", None)
-        if profile is not None and not profile.is_email_verified:
-            # Safe to reveal: the password was correct.
+        if profile is not None and profile.otp_enabled:
+            return LoginChallengeSerializer.start(self.user)
+        return sign_in(self.user)
+
+    def _explain_deactivation(self, attrs: dict) -> None:
+        """Say why a deactivated person can't sign in, but only if their password is correct."""
+        user = User.objects.filter(
+            username=attrs[self.username_field], is_active=False
+        ).first()
+        if user is not None and user.check_password(attrs["password"]):
             raise AuthenticationFailed(
-                {
-                    "detail": "Verify your email before signing in.",
-                    "code": "email_not_verified",
-                    "email": self.user.email,
-                }
+                "Your account is deactivated. Ask your store's owner or manager.",
+                code="account_deactivated",
             )
-        return {**tokens, "user": UserSerializer(self.user).data}
 
     @staticmethod
     def _find_username(identifier: str) -> str:
-        """Usernames win. Unknown values are kept, so they fail like a wrong password."""
-        for field in ("username", "username__iexact", "email__iexact"):
-            matches = User.objects.filter(**{field: identifier})[:2]
+        """Usernames win. Returns "" for no match, which fails like a wrong password."""
+        lookups = (
+            ("username", identifier, "username"),
+            ("username__iexact", identifier, "username"),
+            ("email__iexact", identifier, "email"),
+            ("profile__phone", normalize_phone(identifier), "phone"),
+        )
+        for lookup, value, method in lookups:
+            matches = User.objects.filter(**{lookup: value}).exclude(
+                **{f"profile__login_with_{method}": False}
+            )[:2]
             if len(matches) == 1:
                 return matches[0].get_username()
-        return identifier
+        return ""
+
+
+class LoginChallengeSerializer(serializers.Serializer):
+    """Proof that the password was correct, held by the browser until the code arrives."""
+
+    SALT = "easypos.login-otp"
+    MAX_AGE_SECONDS = 15 * 60
+    EXPIRED = "Your sign-in expired. Enter your password again."
+
+    challenge = serializers.CharField()
+
+    @classmethod
+    def start(cls, user) -> dict:
+        code = PhoneOTP.objects.issue_for_sign_in(user)
+        # The hash changes with the password, which cancels challenges made before.
+        proof = {"user": user.pk, "hash": user.get_session_auth_hash()}
+        return {
+            "challenge": signing.dumps(proof, salt=cls.SALT),
+            "phone_ending": user.profile.phone[-2:],
+            **code.dev_payload(),
+        }
+
+    def validate_challenge(self, value: str) -> str:
+        try:
+            proof = signing.loads(value, salt=self.SALT, max_age=self.MAX_AGE_SECONDS)
+        except signing.BadSignature:
+            proof = {}
+        user = User.objects.filter(
+            pk=proof.get("user", 0), is_active=True, profile__otp_enabled=True
+        ).first()
+        if user is None or user.get_session_auth_hash() != proof["hash"]:
+            raise OTPError(self.EXPIRED, status_code=status.HTTP_401_UNAUTHORIZED)
+        self.user = user
+        return value
+
+
+class LoginResendSerializer(LoginChallengeSerializer):
+    def save(self, **kwargs) -> PhoneOTP:
+        return PhoneOTP.objects.issue(self.user, cast(str, self.user.profile.phone))
+
+
+class LoginCodeSerializer(LoginChallengeSerializer, CodeSerializer):
+    def save(self, **kwargs) -> dict:
+        code = PhoneOTP.objects.usable(self.user)
+        if code is None:
+            raise OTPError(PhoneOTP.EXPIRED)
+        code.redeem(self.validated_data["otp"])
+        return sign_in(self.user)
 
 
 class RefreshSerializer(TokenRefreshSerializer):
@@ -429,7 +596,7 @@ class LogoutSerializer(serializers.Serializer):
 
     refresh = serializers.CharField()
 
-    def save(self) -> None:
+    def save(self, **kwargs) -> None:
         try:
             RefreshToken(self.validated_data["refresh"]).blacklist()
         except TokenError:
@@ -448,25 +615,85 @@ class WorkspaceSerializer(serializers.ModelSerializer):
         read_only_fields = ("id", "owner_username", "created_at", "updated_at")
 
     def create(self, validated_data: dict) -> Workspace:
+        """Creates a store owned by the user, and opens it."""
         owner = self.context["request"].user
-        if WorkspaceMembership.objects.for_user(owner) is not None:
-            raise serializers.ValidationError({"detail": "You already belong to a store."})
-        return Workspace.objects.create_with_owner(owner, **validated_data)
+        if owner.owned_workspaces.filter(name__iexact=validated_data["name"]).exists():
+            raise serializers.ValidationError({"name": ["You already have a store with this name."]})
+        store = Workspace.objects.create_with_owner(owner, **validated_data)
+        open_workspace(owner, store)
+        return store
+
+
+def open_workspace(user, store: Workspace) -> None:
+    UserProfile.objects.update_or_create(user=user, defaults={"active_workspace": store})
+
+
+class OwnWorkspaceSerializer(serializers.ModelSerializer):
+    """A store the user can open, and their role in it."""
+
+    id = serializers.IntegerField(source="workspace.id", read_only=True)
+    name = serializers.CharField(source="workspace.name", read_only=True)
+    is_open = serializers.SerializerMethodField()
+
+    class Meta:
+        model = WorkspaceMembership
+        fields = ("id", "name", "role", "is_open")
+        read_only_fields = fields
+
+    def get_is_open(self, membership: WorkspaceMembership) -> bool:
+        return membership.workspace_id == self.context["open_id"]
 
 
 class MemberSerializer(serializers.ModelSerializer):
     username = serializers.CharField(source="user.username", read_only=True)
     email = serializers.EmailField(source="user.email", read_only=True)
     full_name = serializers.SerializerMethodField()
+    phone = serializers.CharField(source="user.profile.phone", default=None, read_only=True)
+    otp_enabled = serializers.BooleanField(
+        source="user.profile.otp_enabled", default=False, read_only=True
+    )
+    is_shared = serializers.BooleanField(read_only=True)
+    last_login = serializers.DateTimeField(source="user.last_login", read_only=True)
 
     class Meta:
         model = WorkspaceMembership
-        fields = ("id", "username", "email", "full_name", "role", "created_at")
+        fields = (
+            "id",
+            "username",
+            "email",
+            "full_name",
+            "phone",
+            "otp_enabled",
+            "role",
+            "is_active",
+            "is_shared",
+            "last_login",
+            "created_at",
+        )
         read_only_fields = fields
 
     def get_full_name(self, member: WorkspaceMembership) -> str:
         profile = getattr(member.user, "profile", None)
         return (profile.full_name if profile else "") or member.user.username
+
+
+class MemberHistorySerializer(serializers.ModelSerializer):
+    message = serializers.CharField(source="change_message", read_only=True)
+    actor = serializers.SerializerMethodField()
+    created_at = serializers.DateTimeField(source="action_time", read_only=True)
+
+    class Meta:
+        model = LogEntry
+        fields = ("id", "message", "actor", "created_at")
+
+    def get_actor(self, entry: LogEntry) -> dict[str, str]:
+        user: Any = entry.user
+        profile = getattr(user, "profile", None)
+        username = user.username
+        return {
+            "username": username,
+            "full_name": (profile.full_name if profile else "") or username,
+        }
 
 
 class MemberRoleSerializer(serializers.ModelSerializer):
@@ -478,10 +705,10 @@ class MemberRoleSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = WorkspaceMembership
-        fields = ("role",)
+        fields: tuple[str, ...] = ("role",)
 
     def validate_role(self, role: str) -> str:
-        actor = WorkspaceMembership.objects.for_user(self.context["request"].user)
+        actor = get_user_membership(self.context["request"].user)
         if actor.role == actor.ROLE_MANAGER and role != actor.ROLE_CASHIER:
             raise serializers.ValidationError("Managers can only manage cashiers.")
         return role
@@ -490,14 +717,62 @@ class MemberRoleSerializer(serializers.ModelSerializer):
         return MemberSerializer(member).data
 
 
+class MemberUpdateSerializer(MemberRoleSerializer):
+    """Every field is optional; the view saves only what was sent."""
+
+    full_name = serializers.CharField(max_length=150)
+    email = NewEmailField()
+    phone = NewPhoneField()
+
+    class Meta(MemberRoleSerializer.Meta):
+        fields = ("role", "full_name", "email", "phone")
+
+    def validate(self, attrs: dict) -> dict:
+        member = cast(WorkspaceMembership, self.instance)
+        if member.is_shared and attrs.keys() - {"role"}:
+            raise PermissionDenied(
+                "They also belong to another store, so only they can change their details."
+            )
+        return attrs
+
+    @transaction.atomic
+    def update(self, member: WorkspaceMembership, validated_data: dict) -> WorkspaceMembership:
+        actor, user = self.context["request"].user, member.user
+        profile = own_profile(user)
+        changes = {**validated_data}
+        old_role, role = member.role, changes.pop("role", member.role)
+        if role != old_role:
+            member.role = role
+            member.save(update_fields=["role"])
+            member.record(actor, f"Role changed from {old_role} to {role}")
+
+        old = {"full_name": profile.full_name, "email": user.email, "phone": profile.phone}
+        changes = {name: value for name, value in changes.items() if value != old[name]}
+        if "full_name" in changes:
+            profile.full_name = changes["full_name"]
+            profile.save(update_fields=["full_name"])
+        if "email" in changes:
+            EmailOTP.objects.pending_change(user).update(is_used=True)
+            user.email = changes["email"]
+            user.save(update_fields=["email"])
+        if "phone" in changes:
+            save_phone(profile, changes["phone"])
+        if changes:
+            labels = {"full_name": "name", "email": "email", "phone": "phone number"}
+            member.record(actor, f"Changed their {', '.join(labels[name] for name in changes)}")
+        user.profile = profile
+        return member
+
+
 class MemberCreateSerializer(MemberRoleSerializer):
     username = NewUsernameField()
     email = NewEmailField()
     full_name = serializers.CharField(max_length=150)
+    phone = NewPhoneField(required=False)
     password = PasswordField()
 
     class Meta(MemberRoleSerializer.Meta):
-        fields = ("username", "email", "full_name", "password", "role")
+        fields = ("username", "email", "full_name", "phone", "password", "role")
 
     def validate(self, attrs: dict) -> dict:
         check_new_password(
@@ -509,6 +784,8 @@ class MemberCreateSerializer(MemberRoleSerializer):
     def create(self, validated_data: dict) -> WorkspaceMembership:
         # The owner or manager vouches for the address, so members can sign in right away.
         user = create_user_with_profile(validated_data, is_email_verified=True)
-        return WorkspaceMembership.objects.create(
+        member = WorkspaceMembership.objects.create(
             workspace=validated_data["workspace"], user=user, role=validated_data["role"]
         )
+        member.record_added(self.context["request"].user)
+        return member

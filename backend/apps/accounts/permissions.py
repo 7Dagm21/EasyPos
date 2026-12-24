@@ -38,8 +38,15 @@ class IsWorkspaceManagerOrReadOnly(BasePermission):
         return True
 
 
-class IsWorkspaceOwnerOrReadOnly(BasePermission):
-    """Let every member see the store, but only its owner change it."""
+class WorkspacePermission(BasePermission):
+    """Every member sees the store and only its owner changes it. Cashiers can't start another."""
+
+    def has_permission(self, request, view) -> bool:
+        if request.method == "POST":
+            membership = WorkspaceMembership.objects.for_user(request.user)
+            if membership is not None and membership.role == WorkspaceMembership.ROLE_CASHIER:
+                raise PermissionDenied("Only owners and managers can create stores.")
+        return True
 
     def has_object_permission(self, request, view, obj) -> bool:
         if request.method not in SAFE_METHODS:
@@ -48,7 +55,10 @@ class IsWorkspaceOwnerOrReadOnly(BasePermission):
 
 
 class CanManageMembers(BasePermission):
-    """Owners manage everyone else. Managers manage cashiers. Nobody changes the owner."""
+    """Owners and managers see everyone. Owners manage everyone else, managers only cashiers.
+
+    A member's history is for the people who manage them, and for the member.
+    """
 
     def has_permission(self, request, view) -> bool:
         require_workspace_roles(
@@ -57,10 +67,13 @@ class CanManageMembers(BasePermission):
         return True
 
     def has_object_permission(self, request, view, obj: WorkspaceMembership) -> bool:
-        if obj.user_id == request.user.id:
+        is_self = obj.user_id == request.user.id
+        if request.method in SAFE_METHODS and (is_self or view.action != "history"):
+            return True
+        if is_self:
             raise PermissionDenied("You can't change your own membership.")
         if obj.role == WorkspaceMembership.ROLE_OWNER:
-            raise PermissionDenied("The owner can't be changed or removed.")
+            raise PermissionDenied("Only the owner can manage the owner's account.")
         actor = get_user_membership(request.user)
         if actor.role == WorkspaceMembership.ROLE_MANAGER and obj.role != actor.ROLE_CASHIER:
             raise PermissionDenied("Managers can only manage cashiers.")

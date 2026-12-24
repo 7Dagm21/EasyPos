@@ -112,11 +112,10 @@ class EasyPOSAPITests(APITestCase):
         self.coffee.refresh_from_db()
         self.assertEqual(self.coffee.stock, 23)
 
-        sale_movement = StockMovement.objects.filter(
+        sale_movement = StockMovement.objects.get(
             product=self.coffee,
             movement_type=StockMovement.MovementType.SALE,
-        ).first()
-        self.assertIsNotNone(sale_movement)
+        )
         self.assertEqual(sale_movement.quantity_delta, -2)
         self.assertEqual(sale_movement.reference, ok_res.data["receipt_number"])
 

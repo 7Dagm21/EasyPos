@@ -37,8 +37,8 @@ def merge_categories(apps, schema_editor):
     alias = schema_editor.connection.alias
     Category = apps.get_model("inventory", "Category").objects.using(alias)
     Product = apps.get_model("inventory", "Product").objects.using(alias)
-    kept = {}
-    used_slugs = set()
+    kept: dict[str, int] = {}
+    used_slugs: set[str] = set()
 
     for category in list(Category.order_by("id")):
         if category.name in kept:

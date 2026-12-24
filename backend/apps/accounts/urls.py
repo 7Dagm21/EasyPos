@@ -9,11 +9,13 @@ from apps.accounts.views import (
     AuthViewSet,
     LoginView,
     MemberViewSet,
+    OwnWorkspacesViewSet,
     WorkspaceViewSet,
 )
 
 router = SimpleRouter()
 router.register("workspace/members", MemberViewSet, basename="workspace-member")
+router.register("workspaces", OwnWorkspacesViewSet, basename="own-workspace")
 router.register("", AuthViewSet, basename="auth")
 router.register("", AccountViewSet, basename="account")
 
