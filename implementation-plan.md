@@ -41,15 +41,15 @@ One developer builds everything, so work top to bottom. Each step belongs to one
 
 | # | Module | Branch (`johngech/…`) | Work | Details | Status |
 | :---: | :---: | :--- | :--- | :--- | :--- |
-| **1** | 2 | `module-2-inventory-isolation` | Fix access control; give each store its own categories and barcodes | 6.2 | Ready for review |
-| **2** | 5 | `module-5-app-shell` | Theme, shared components, sidebar, top bar, profile menu | 5.3–5.5 | |
-| **3** | 1 | `module-1-accounts` | Settings pages (profile, security, store, team); restyle sign-in pages | 5.6, 5.7 | |
-| **4** | 2 | `module-2-inventory-ui` | Restyle products and inventory; hide edit actions from cashiers | 5.7, 6.2 | |
-| **5** | 3 | `module-3-checkout` | Restyle point of sale; barcode entry; optional customer name | 5.7, 6.3 | |
-| **6** | 4 | `module-4-receipts` | Receipt search, details, and print | 6.4 | |
-| **7** | 5 | `module-5-shifts` | Open and close a cash drawer | 6.5 | |
-| **8** | 4 | `module-4-reports` | Sales report, CSV, and the finished overview page | 5.7, 6.4 | |
-| **9** | 5 | `module-5-release` | Help page, final checks, SCM documents, release `EPOS-BL-001` | 6.5, 7–9 | |
+| **1** | 2 | `inventory-security` | Fix access control; give each store its own categories and barcodes | 6.2 | Ready for review |
+| **2** | 5 | `app-layout` | Theme, shared components, sidebar, top bar, profile menu | 5.3–5.5 | |
+| **3** | 1 | `account-and-settings` | Settings pages (profile, security, store, team); restyle sign-in pages | 5.6, 5.7 | |
+| **4** | 2 | `products-and-inventory` | Restyle products and inventory; hide edit actions from cashiers | 5.7, 6.2 | |
+| **5** | 3 | `checkout` | Restyle point of sale; barcode entry; optional customer name | 5.7, 6.3 | |
+| **6** | 4 | `receipts` | Receipt search, details, and print | 6.4 | |
+| **7** | 5 | `shifts` | Open and close a cash drawer | 6.5 | |
+| **8** | 4 | `reports` | Sales report, CSV, and the finished overview page | 5.7, 6.4 | |
+| **9** | 5 | `help-and-release` | Help page, final checks, SCM documents, release `EPOS-BL-001` | 6.5, 7–9 | |
 
 If time runs short, cut in this order: CSV export, customer name, help page. Do not cut steps 1, 6, or 9.
 
