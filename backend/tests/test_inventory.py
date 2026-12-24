@@ -1,4 +1,4 @@
-"""Focused integration tests for Member 2 (Product Catalog & Inventory)."""
+"""Integration tests for the product catalog and inventory."""
 
 from decimal import Decimal
 
@@ -13,7 +13,7 @@ User = get_user_model()
 
 
 @override_settings(ALLOWED_HOSTS=["testserver", "localhost", "127.0.0.1"])
-class Member2InventoryTests(APITestCase):
+class InventoryTests(APITestCase):
     """Verify category management, catalog CRUD/search, stock movements, and alerts."""
 
     def setUp(self) -> None:
@@ -33,12 +33,12 @@ class Member2InventoryTests(APITestCase):
             is_email_verified=True,
         )
 
-        self.workspace = Workspace.objects.create(name="Member 2 Store", owner=self.manager)
+        self.workspace = Workspace.objects.create(name="Main Store", owner=self.manager)
         WorkspaceMembership.objects.create(workspace=self.workspace, user=self.manager, role="manager")
         WorkspaceMembership.objects.create(workspace=self.workspace, user=self.cashier, role="cashier")
 
-        self.beverages = Category.objects.create(name="Beverages", description="Hot and cold drinks")
-        self.bakery = Category.objects.create(name="Bakery", description="Baked goods")
+        self.beverages = Category.objects.create(workspace=self.workspace, name="Beverages", description="Hot and cold drinks")
+        self.bakery = Category.objects.create(workspace=self.workspace, name="Bakery", description="Baked goods")
 
         self.in_stock_item = Product.objects.create(
             workspace=self.workspace,
@@ -257,3 +257,134 @@ class Member2InventoryTests(APITestCase):
         self.assertEqual(history_res.status_code, 200)
         self.assertEqual(len(history_res.data), 1)
         self.assertEqual(history_res.data[0]["reference"], "PO-1001")
+
+
+@override_settings(ALLOWED_HOSTS=["testserver", "localhost", "127.0.0.1"])
+class InventoryIsolationTests(APITestCase):
+    """Verify that stores cannot reach each other's inventory and cashiers cannot change it."""
+
+    def setUp(self) -> None:
+        self.owner_a, self.store_a = self.add_store("owner_a")
+        self.owner_b, self.store_b = self.add_store("owner_b")
+        self.cashier_a = User.objects.create_user(username="cashier_a")
+        WorkspaceMembership.objects.create(
+            workspace=self.store_a, user=self.cashier_a, role="cashier"
+        )
+        # Store B's product is created first so an unscoped SKU lookup would pick the wrong row.
+        self.category_b, self.product_b = self.add_product(self.store_b, stock=0)
+        self.category_a, self.product_a = self.add_product(self.store_a, stock=10)
+
+    def add_store(self, username):
+        owner = User.objects.create_user(username=username)
+        store = Workspace.objects.create(owner=owner, name=f"{username} store")
+        WorkspaceMembership.objects.create(workspace=store, user=owner, role="owner")
+        return owner, store
+
+    def add_product(self, store, stock):
+        category = Category.objects.create(workspace=store, name="Drinks")
+        product = Product.objects.create(
+            workspace=store,
+            sku="SKU-1",
+            barcode="111",
+            name="Water",
+            category=category,
+            unit_price=Decimal("10.00"),
+            stock=stock,
+        )
+        return category, product
+
+    def receive(self, sku="SKU-1"):
+        return self.client.post(
+            "/api/inventory/stock-movements/",
+            {"sku": sku, "movement_type": "receiving", "quantity": 3},
+            format="json",
+        )
+
+    def test_shared_sku_adjusts_only_own_store(self) -> None:
+        self.client.force_authenticate(self.owner_a)
+        self.assertEqual(self.receive().status_code, 201)
+        self.product_a.refresh_from_db()
+        self.product_b.refresh_from_db()
+        self.assertEqual((self.product_a.stock, self.product_b.stock), (13, 0))
+
+    def test_other_store_sku_is_rejected(self) -> None:
+        Product.objects.filter(pk=self.product_b.pk).update(sku="ONLY-B")
+        self.client.force_authenticate(self.owner_a)
+        self.assertEqual(self.receive("ONLY-B").status_code, 400)
+        self.assertFalse(StockMovement.objects.exists())
+
+    def test_history_and_alerts_show_only_own_store(self) -> None:
+        self.client.force_authenticate(self.owner_b)
+        movement_id = self.receive().data["id"]
+
+        self.client.force_authenticate(self.owner_a)
+        self.assertEqual(self.client.get("/api/inventory/stock-movements/?sku=SKU-1").data, [])
+        detail = self.client.get(f"/api/inventory/stock-movements/{movement_id}/")
+        self.assertEqual(detail.status_code, 404)
+        alerts = self.client.get("/api/inventory/alerts/").data
+        self.assertEqual(alerts["counts"]["total_active"], 1)
+        self.assertEqual(alerts["low_stock_products"], [])
+
+    def test_cashier_can_read_but_not_write(self) -> None:
+        self.client.force_authenticate(self.cashier_a)
+        category_url = f"/api/inventory/categories/{self.category_a.id}/"
+        for url in ("categories/", "products/", "stock-movements/", "alerts/"):
+            self.assertEqual(self.client.get(f"/api/inventory/{url}").status_code, 200, url)
+
+        responses = [
+            self.receive(),
+            self.client.post("/api/inventory/categories/", {"name": "New"}, format="json"),
+            self.client.patch(category_url, {"name": "Renamed"}, format="json"),
+            self.client.put(category_url, {"name": "Renamed"}, format="json"),
+            self.client.delete(category_url),
+            self.client.post("/api/inventory/products/", {"sku": "X"}, format="json"),
+            self.client.patch("/api/inventory/products/SKU-1/", {"name": "X"}, format="json"),
+            self.client.delete("/api/inventory/products/SKU-1/"),
+        ]
+        self.assertEqual([r.status_code for r in responses], [403] * len(responses))
+        self.product_a.refresh_from_db()
+        self.assertEqual((self.product_a.stock, self.product_a.is_active), (10, True))
+
+    def test_categories_are_private_to_each_store(self) -> None:
+        self.client.force_authenticate(self.owner_a)
+        listed = self.client.get("/api/inventory/categories/").data
+        self.assertEqual([c["id"] for c in listed], [self.category_a.id])
+        self.assertEqual(listed[0]["product_count"], 1)
+
+        other = f"/api/inventory/categories/{self.category_b.id}/"
+        self.assertEqual(self.client.patch(other, {"name": "X"}, format="json").status_code, 404)
+        self.assertEqual(self.client.delete(other).status_code, 404)
+
+        moved = self.client.patch(
+            "/api/inventory/products/SKU-1/", {"category_id": self.category_b.id}, format="json"
+        )
+        self.assertEqual(moved.status_code, 400)
+
+    def test_deleting_a_store_removes_only_its_catalog(self) -> None:
+        self.store_b.delete()
+        self.assertEqual(Product.objects.get(), self.product_a)
+        self.assertEqual(Category.objects.get(), self.category_a)
+
+    def test_names_and_barcodes_may_repeat_across_stores_only(self) -> None:
+        Category.objects.create(workspace=self.store_b, name="Snacks")
+        Product.objects.filter(pk=self.product_b.pk).update(barcode="222")
+        self.client.force_authenticate(self.owner_a)
+        created = self.client.post("/api/inventory/categories/", {"name": "Snacks"}, format="json")
+        self.assertEqual((created.status_code, created.data["slug"]), (201, "snacks"))
+
+        def add(sku, barcode):
+            return self.client.post(
+                "/api/inventory/products/",
+                {
+                    "sku": sku,
+                    "barcode": barcode,
+                    "name": "Item",
+                    "category_id": self.category_a.id,
+                    "unit_price": "5.00",
+                },
+                format="json",
+            )
+
+        self.assertEqual(add("SKU-2", "222").status_code, 201)
+        self.assertEqual(add("SKU-3", "111").status_code, 400)
+        self.assertIn("sku", add("sku-1", "333").data)

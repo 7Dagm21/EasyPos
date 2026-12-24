@@ -7,10 +7,17 @@ from django.utils.text import slugify
 
 
 class Category(models.Model):
-    """Product category for organizing the retail catalog."""
+    """Product category for organizing a workspace's retail catalog."""
 
-    name = models.CharField(max_length=100, unique=True)
-    slug = models.SlugField(max_length=110, unique=True, blank=True)
+    workspace = models.ForeignKey(
+        "accounts.Workspace",
+        on_delete=models.CASCADE,
+        related_name="categories",
+        null=True,
+        blank=True,
+    )
+    name = models.CharField(max_length=100)
+    slug = models.SlugField(max_length=110, blank=True)
     description = models.CharField(max_length=255, blank=True, default="")
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -19,6 +26,16 @@ class Category(models.Model):
     class Meta:
         ordering = ["name"]
         verbose_name_plural = "categories"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["workspace", "name"],
+                name="unique_category_name_per_workspace",
+            ),
+            models.UniqueConstraint(
+                fields=["workspace", "slug"],
+                name="unique_category_slug_per_workspace",
+            ),
+        ]
 
     def __str__(self) -> str:
         return self.name
@@ -27,7 +44,8 @@ class Category(models.Model):
         base_slug = slugify(self.name) or "category"
         candidate = base_slug[:110]
         counter = 2
-        while Category.objects.filter(slug=candidate).exclude(pk=self.pk).exists():
+        siblings = Category.objects.filter(workspace=self.workspace_id).exclude(pk=self.pk)
+        while siblings.filter(slug=candidate).exists():
             suffix = f"-{counter}"
             candidate = f"{base_slug[: 110 - len(suffix)]}{suffix}"
             counter += 1
@@ -55,7 +73,7 @@ class Product(models.Model):
     name = models.CharField(max_length=255)
     category = models.ForeignKey(
         Category,
-        on_delete=models.PROTECT,
+        on_delete=models.RESTRICT,
         related_name="products",
     )
     unit_price = models.DecimalField(max_digits=10, decimal_places=2)
@@ -73,9 +91,9 @@ class Product(models.Model):
                 name="unique_product_sku_per_workspace",
             ),
             models.UniqueConstraint(
-                fields=["barcode"],
+                fields=["workspace", "barcode"],
                 condition=Q(barcode__gt=""),
-                name="unique_nonempty_product_barcode",
+                name="unique_product_barcode_per_workspace",
             ),
         ]
 

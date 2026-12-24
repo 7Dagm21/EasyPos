@@ -5,6 +5,7 @@ from decimal import Decimal
 from django.db import transaction
 from rest_framework import serializers
 
+from apps.accounts.permissions import get_user_workspace
 from apps.inventory.models import Category, Product, StockMovement
 from apps.inventory.services import apply_stock_adjustment, get_stock_status_label
 
@@ -42,7 +43,8 @@ class CategorySerializer(serializers.ModelSerializer):
         normalized = " ".join(value.split())
         if not normalized:
             raise serializers.ValidationError("Category name cannot be blank.")
-        qs = Category.objects.filter(name__iexact=normalized)
+        workspace = get_user_workspace(self.context["request"].user)
+        qs = Category.objects.filter(workspace=workspace, name__iexact=normalized)
         if self.instance is not None:
             qs = qs.exclude(pk=self.instance.pk)
         if qs.exists():
@@ -111,12 +113,22 @@ class ProductSerializer(serializers.ModelSerializer):
         normalized = value.strip().upper()
         if not normalized:
             raise serializers.ValidationError("SKU cannot be blank.")
+        workspace = get_user_workspace(self.context["request"].user)
+        if Product.objects.filter(workspace=workspace, sku=normalized).exists():
+            raise serializers.ValidationError("A product with this SKU already exists.")
         return normalized
+
+    def validate_category_id(self, value: Category) -> Category:
+        if value.workspace_id != get_user_workspace(self.context["request"].user).id:
+            # Same message as an unknown ID, so other stores' categories are not revealed.
+            raise serializers.ValidationError(f'Invalid pk "{value.pk}" - object does not exist.')
+        return value
 
     def validate_barcode(self, value: str) -> str:
         normalized = value.strip()
         if normalized:
-            qs = Product.objects.filter(barcode=normalized)
+            workspace = get_user_workspace(self.context["request"].user)
+            qs = Product.objects.filter(workspace=workspace, barcode=normalized)
             if self.instance is not None:
                 qs = qs.exclude(pk=self.instance.pk)
             if qs.exists():
@@ -166,9 +178,9 @@ class StockMovementCreateSerializer(serializers.Serializer):
     reference = serializers.CharField(max_length=64, required=False, allow_blank=True, default="")
 
     def create(self, validated_data: dict) -> StockMovement:
-        request = self.context.get("request")
-        user = request.user if request and request.user.is_authenticated else None
+        user = self.context["request"].user
         return apply_stock_adjustment(
+            workspace=get_user_workspace(user),
             sku=validated_data["sku"],
             movement_type=validated_data["movement_type"],
             user=user,

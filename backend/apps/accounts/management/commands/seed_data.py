@@ -183,6 +183,7 @@ class Command(BaseCommand):
         categories_created = 0
         for cat_entry in SEED_CATEGORIES:
             category, created = Category.objects.get_or_create(
+                workspace=default_workspace,
                 name=cat_entry["name"],
                 defaults={"description": cat_entry["description"]},
             )

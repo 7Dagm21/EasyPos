@@ -3,6 +3,7 @@
 from django.db import transaction
 from rest_framework.exceptions import ValidationError
 
+from apps.accounts.models import Workspace
 from apps.inventory.models import Product, StockMovement
 
 STOCK_STATUS_LABELS: dict[str, str] = {
@@ -19,6 +20,7 @@ def get_stock_status_label(status: str) -> str:
 
 def apply_stock_adjustment(
     *,
+    workspace: Workspace,
     sku: str,
     movement_type: str,
     user=None,
@@ -33,7 +35,7 @@ def apply_stock_adjustment(
     with transaction.atomic():
         product = (
             Product.objects.select_for_update()
-            .filter(sku=normalized_sku, is_active=True)
+            .filter(workspace=workspace, sku=normalized_sku, is_active=True)
             .first()
         )
         if product is None:
