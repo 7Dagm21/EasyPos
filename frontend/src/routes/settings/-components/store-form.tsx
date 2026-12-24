@@ -5,10 +5,10 @@ import { Card, CardContent } from "@/components/ui/card";
 import { useForm } from "@/lib/use-form";
 import { useUpdateStore } from "../-queries";
 import { storeSchema } from "../-schema";
-import type { Store } from "../-type";
+import type { Workspace } from "../-type";
 
-export function StoreForm({ store }: { store: Store }) {
-  const update = useUpdateStore();
+export function StoreForm({ store }: { store: Workspace }) {
+  const update = useUpdateStore(store.id);
   const form = useForm({
     schema: storeSchema,
     initialValues: { name: store.name, description: store.description },

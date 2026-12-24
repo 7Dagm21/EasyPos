@@ -13,7 +13,6 @@ import type {
   PhoneInput,
   Profile,
   ProfileInput,
-  Store,
   StoreInput,
   Workspace,
 } from "./-type";
@@ -88,27 +87,35 @@ export function changePassword(input: PasswordInput): Promise<Tokens> {
   });
 }
 
-export function fetchStore(): Promise<Store> {
-  return apiFetch<Store>("/auth/workspace/");
-}
-
 /** The new store is opened right away. */
-export function createStore(name: string): Promise<Store> {
-  return apiFetch<Store>("/auth/workspace/", { method: "POST", body: JSON.stringify({ name }) });
+export function createStore(name: string): Promise<Workspace> {
+  return apiFetch<Workspace>("/auth/workspaces/", { method: "POST", body: JSON.stringify({ name }) });
 }
 
 export function fetchWorkspaces(): Promise<Workspace[]> {
   return apiFetch<Workspace[]>("/auth/workspaces/");
 }
 
+export function fetchWorkspace(id: string): Promise<Workspace> {
+  return apiFetch<Workspace>(`/auth/workspaces/${encodeURIComponent(id)}/`);
+}
+
+export function fetchWorkspaceMembers(id: number): Promise<Member[]> {
+  return apiFetch<Member[]>(`/auth/workspaces/${id}/members/`);
+}
+
 export function openWorkspace(id: number): Promise<Profile> {
   return apiFetch<Profile>(`/auth/workspaces/${id}/open/`, { method: "POST" });
 }
 
-export function updateStore(input: StoreInput): Promise<Store> {
-  return apiFetch<Store>("/auth/workspace/", { method: "PATCH", body: JSON.stringify(input) });
+export function updateStore(id: number, input: StoreInput): Promise<Workspace> {
+  return apiFetch<Workspace>(`/auth/workspaces/${id}/`, {
+    method: "PATCH",
+    body: JSON.stringify(input),
+  });
 }
 
+/** The people in the open store. */
 export function fetchMembers(): Promise<Member[]> {
   return apiFetch<Member[]>("/auth/workspace/members/");
 }

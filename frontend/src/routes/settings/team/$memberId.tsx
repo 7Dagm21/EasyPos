@@ -1,6 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft } from "lucide-react";
 import { useState } from "react";
 import { useAuth } from "@/auth/AuthContext";
 import { ErrorState } from "@/components/error-state";
@@ -12,6 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { UserHandle } from "@/components/user-handle";
 import { ApiError } from "@/lib/api-client";
 import { formatDate, formatDateTime } from "@/lib/utils";
+import { BackLink } from "../-components/back-link";
 import { type MemberAction, MemberDialogs } from "../-components/member-dialogs";
 import { MemberHistory } from "../-components/member-history";
 import { RoleBadge } from "../-components/role-badge";
@@ -29,13 +29,7 @@ function MemberPage() {
 
   return (
     <div className="space-y-6">
-      <Link
-        to="/settings/team"
-        className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="size-4" aria-hidden="true" />
-        Team
-      </Link>
+      <BackLink to="/settings/team">Team</BackLink>
       {member ? (
         <MemberDetails member={member} />
       ) : error ? (

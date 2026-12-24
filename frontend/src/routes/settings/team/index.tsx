@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { UserPlus, UsersRound } from "lucide-react";
 import { useState } from "react";
+import { z } from "zod";
 import { useAuth } from "@/auth/AuthContext";
 import { EmptyState } from "@/components/empty-state";
 import { ErrorState } from "@/components/error-state";
@@ -12,14 +13,19 @@ import { Pagination } from "@/components/pagination";
 import { SearchInput } from "@/components/search-input";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { AddMemberDialog } from "../-components/add-member-dialog";
 import { type MemberAction, MemberDialogs } from "../-components/member-dialogs";
 import { MemberList } from "../-components/member-list";
 import { membersQueryOptions } from "../-queries";
 import { ROLE_LABELS } from "../-roles";
 import type { Member, MemberRole } from "../-type";
 
+const searchSchema = z.object({
+  /** Someone just added on the Add member page, to confirm it here. */
+  added: z.number().optional().catch(undefined),
+});
+
 export const Route = createFileRoute("/settings/team/")({
+  validateSearch: searchSchema,
   component: TeamPage,
 });
 
@@ -28,10 +34,11 @@ const PAGE_SIZE = 10;
 function TeamPage() {
   const { user } = useAuth();
   const isOwner = user?.role === "owner";
-  const [isAdding, setIsAdding] = useState(false);
+  const { added } = Route.useSearch();
   const [action, setAction] = useState<MemberAction | null>(null);
   const [notice, setNotice] = useState<string>();
   const { data: members, error, refetch } = useQuery(membersQueryOptions());
+  const newMember = members?.find(({ id }) => id === added);
 
   return (
     <div className="space-y-6">
@@ -43,12 +50,14 @@ function TeamPage() {
             : "Everyone in your store. You can manage cashiers."
         }
       >
-        <Button onClick={() => setIsAdding(true)}>
-          <UserPlus />
-          {isOwner ? "Add member" : "Add cashier"}
+        <Button asChild>
+          <Link to="/settings/team/new">
+            <UserPlus />
+            {isOwner ? "Add member" : "Add cashier"}
+          </Link>
         </Button>
       </PageHeader>
-      <FormStatus success={notice} />
+      <FormStatus success={notice ?? (newMember && describeAdded(newMember))} />
       {members ? (
         <TeamMembers members={members} onAction={setAction} />
       ) : error ? (
@@ -61,17 +70,6 @@ function TeamPage() {
         <Skeleton className="h-60 rounded-xl" />
       )}
 
-      {isAdding && (
-        <AddMemberDialog
-          canChooseRole={isOwner}
-          onClose={() => setIsAdding(false)}
-          onAdded={(member) =>
-            setNotice(
-              `${member.full_name} was added as a ${ROLE_LABELS[member.role].toLowerCase()}. They can sign in now.`,
-            )
-          }
-        />
-      )}
       <MemberDialogs
         action={action}
         onClose={() => setAction(null)}
@@ -79,6 +77,10 @@ function TeamPage() {
       />
     </div>
   );
+}
+
+function describeAdded({ full_name, role }: Member): string {
+  return `${full_name} was added as a ${ROLE_LABELS[role].toLowerCase()}. They can sign in now.`;
 }
 
 function describeAction({ type, member }: MemberAction): string {

@@ -12,10 +12,11 @@ import {
 import { useForm } from "@/lib/use-form";
 import { useCreateStore } from "../-queries";
 import { newStoreSchema } from "../-schema";
+import type { Workspace } from "../-type";
 
 interface NewStoreDialogProps {
   onClose: () => void;
-  onCreated: (name: string) => void;
+  onCreated: (store: Workspace) => void;
 }
 
 export function NewStoreDialog({ onClose, onCreated }: NewStoreDialogProps) {
@@ -24,9 +25,7 @@ export function NewStoreDialog({ onClose, onCreated }: NewStoreDialogProps) {
     schema: newStoreSchema,
     initialValues: { name: "" },
     onSubmit: async ({ name }) => {
-      await create.mutateAsync(name);
-      onCreated(name);
-      onClose();
+      onCreated(await create.mutateAsync(name));
     },
   });
 

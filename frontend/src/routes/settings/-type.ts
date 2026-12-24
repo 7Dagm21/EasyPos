@@ -32,21 +32,17 @@ export interface Profile {
 
 export type LoginMethods = Record<"username" | "email" | "phone", boolean>;
 
-export interface Store {
-  id: number;
-  name: string;
-  description: string;
-  owner_username: string;
-  created_at: string;
-  updated_at: string;
-}
-
-/** A store the user can open, and their role in it. */
+/** A store the user belongs to, and their role in it. */
 export interface Workspace {
   id: number;
   name: string;
+  description: string;
+  owner_name: string;
   role: UserRole;
+  member_count: number;
+  /** The store the rest of the app shows. */
   is_open: boolean;
+  created_at: string;
 }
 
 export interface Member {

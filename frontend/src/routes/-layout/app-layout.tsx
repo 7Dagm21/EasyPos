@@ -6,7 +6,7 @@ import { useAuth } from "@/auth/AuthContext";
 import { Brand } from "@/components/brand";
 import { Container } from "@/components/container";
 import { healthQueryOptions } from "@/lib/health";
-import { storeQueryOptions, useSessionSync } from "@/routes/settings/-queries";
+import { profileQueryOptions, useSessionSync } from "@/routes/settings/-queries";
 import { AppHeader } from "./app-header";
 import { DashboardSidebar, SettingsSidebar } from "./app-sidebar";
 import { CreateStore } from "./create-store";
@@ -32,12 +32,11 @@ function OfflineBanner() {
 }
 
 function AppFooter() {
-  const { user } = useAuth();
-  const { data: store } = useQuery({ ...storeQueryOptions(), enabled: Boolean(user?.role) });
+  const { data: profile } = useQuery(profileQueryOptions());
   return (
     <footer className="border-t bg-card text-sm text-muted-foreground">
       <Container className="flex flex-wrap justify-between gap-x-6 gap-y-1 py-4">
-        <span>{store?.name}</span>
+        <span>{profile?.workspace?.name}</span>
         <span>EasyPOS {new Date().getFullYear()}</span>
       </Container>
     </footer>

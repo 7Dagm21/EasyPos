@@ -16,7 +16,8 @@ import {
   fetchMemberHistory,
   fetchMembers,
   fetchProfile,
-  fetchStore,
+  fetchWorkspace,
+  fetchWorkspaceMembers,
   fetchWorkspaces,
   openWorkspace,
   removeMember,
@@ -30,16 +31,22 @@ import {
   updateProfile,
   updateStore,
 } from "./-api";
-import type { Member, Profile } from "./-type";
+import type { Member, Profile, StoreInput } from "./-type";
 
 export const profileQueryOptions = () =>
   queryOptions({ queryKey: queryKeys.profile, queryFn: fetchProfile });
 
-export const storeQueryOptions = () =>
-  queryOptions({ queryKey: queryKeys.store, queryFn: fetchStore });
-
 export const workspacesQueryOptions = () =>
   queryOptions({ queryKey: queryKeys.workspaces, queryFn: fetchWorkspaces });
+
+export const workspaceQueryOptions = (id: string) =>
+  queryOptions({ queryKey: [...queryKeys.workspaces, id], queryFn: () => fetchWorkspace(id) });
+
+export const workspaceMembersQueryOptions = (id: number) =>
+  queryOptions({
+    queryKey: [...queryKeys.workspaces, String(id), "members"],
+    queryFn: () => fetchWorkspaceMembers(id),
+  });
 
 export const membersQueryOptions = () =>
   queryOptions({ queryKey: queryKeys.members, queryFn: fetchMembers });
@@ -174,13 +181,13 @@ export function useOpenWorkspace() {
   return useMutation({ mutationFn: openWorkspace, onSuccess: useSetProfile() });
 }
 
-export function useUpdateStore() {
+export function useUpdateStore(id: number) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: updateStore,
+    mutationFn: (input: StoreInput) => updateStore(id, input),
     onSuccess: (store) => {
-      queryClient.setQueryData(storeQueryOptions().queryKey, store);
-      void queryClient.invalidateQueries({ queryKey: queryKeys.workspaces });
+      queryClient.setQueryData(workspaceQueryOptions(String(id)).queryKey, store);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.workspaces, exact: true });
       void queryClient.invalidateQueries({ queryKey: queryKeys.profile });
     },
   });
@@ -189,7 +196,10 @@ export function useUpdateStore() {
 /** Refresh the list only: a removed member's own page must not ask for them again. */
 function useRefreshMemberList() {
   const queryClient = useQueryClient();
-  return () => queryClient.invalidateQueries({ queryKey: queryKeys.members, exact: true });
+  return () => {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.workspaces });
+    return queryClient.invalidateQueries({ queryKey: queryKeys.members, exact: true });
+  };
 }
 
 export function useAddMember() {

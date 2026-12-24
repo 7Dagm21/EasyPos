@@ -24,7 +24,7 @@ export interface NavPage {
     | "/dashboard/inventory"
     | "/settings/profile"
     | "/settings/security"
-    | "/settings/store"
+    | "/settings/workspaces"
     | "/settings/team"
     | "/settings/roles";
   label: string;
@@ -72,7 +72,7 @@ export const SETTINGS_GROUPS: readonly NavGroup[] = [
   {
     label: "Your store",
     pages: [
-      { to: "/settings/store", label: "Store details", icon: Store, roles: MEMBERS },
+      { to: "/settings/workspaces", label: "Workspaces", icon: Store, roles: MEMBERS },
       { to: "/settings/team", label: "Team", icon: UsersRound, roles: MANAGERS },
       { to: "/settings/roles", label: "Roles", icon: ShieldCheck, roles: OWNER },
     ],

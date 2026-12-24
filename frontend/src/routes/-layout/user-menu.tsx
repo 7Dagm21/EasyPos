@@ -61,7 +61,7 @@ export function UserMenu() {
             </Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild>
-            <Link to="/settings/store">
+            <Link to="/settings/workspaces">
               <Store />
               Workspaces
             </Link>
