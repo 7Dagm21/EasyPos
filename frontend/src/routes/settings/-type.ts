@@ -45,6 +45,27 @@ export interface Workspace {
   created_at: string;
 }
 
+/** Days in an overview period, including today. */
+export type OverviewDays = 1 | 7 | 30;
+
+/** Totals across the stores the user owns or manages. */
+export interface StoresOverview {
+  workspace_count: number;
+  /** People, counted once even if they work in several of the stores. */
+  member_count: number;
+  active_member_count: number;
+  sales_count: number;
+  revenue: number;
+  /** Highest revenue first. */
+  stores: {
+    id: number;
+    name: string;
+    member_count: number;
+    sales_count: number;
+    revenue: number;
+  }[];
+}
+
 export interface Member {
   id: number;
   username: string;

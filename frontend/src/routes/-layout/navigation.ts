@@ -1,5 +1,6 @@
 import {
   Boxes,
+  ChartColumn,
   KeyRound,
   type LucideIcon,
   Package,
@@ -24,6 +25,7 @@ export interface NavPage {
     | "/dashboard/inventory"
     | "/settings/profile"
     | "/settings/security"
+    | "/settings/overview"
     | "/settings/workspaces"
     | "/settings/team"
     | "/settings/roles";
@@ -70,8 +72,9 @@ export const SETTINGS_GROUPS: readonly NavGroup[] = [
     ],
   },
   {
-    label: "Your store",
+    label: "Your stores",
     pages: [
+      { to: "/settings/overview", label: "Overview", icon: ChartColumn, roles: MANAGERS },
       { to: "/settings/workspaces", label: "Workspaces", icon: Store, roles: MEMBERS },
       { to: "/settings/team", label: "Team", icon: UsersRound, roles: MANAGERS },
       { to: "/settings/roles", label: "Roles", icon: ShieldCheck, roles: OWNER },

@@ -16,6 +16,7 @@ import {
   fetchMemberHistory,
   fetchMembers,
   fetchProfile,
+  fetchStoresOverview,
   fetchWorkspace,
   fetchWorkspaceMembers,
   fetchWorkspaces,
@@ -31,13 +32,22 @@ import {
   updateProfile,
   updateStore,
 } from "./-api";
-import type { Member, Profile, StoreInput } from "./-type";
+import type { Member, OverviewDays, Profile, StoreInput } from "./-type";
 
 export const profileQueryOptions = () =>
   queryOptions({ queryKey: queryKeys.profile, queryFn: fetchProfile });
 
 export const workspacesQueryOptions = () =>
   queryOptions({ queryKey: queryKeys.workspaces, queryFn: fetchWorkspaces });
+
+export const storesOverviewQueryOptions = (days: OverviewDays) =>
+  queryOptions({
+    queryKey: [...queryKeys.workspaces, "overview", days],
+    queryFn: () => fetchStoresOverview(days),
+    placeholderData: keepPreviousData,
+    // Sales happen on other devices, so ask again on every visit.
+    staleTime: 0,
+  });
 
 export const workspaceQueryOptions = (id: string) =>
   queryOptions({ queryKey: [...queryKeys.workspaces, id], queryFn: () => fetchWorkspace(id) });

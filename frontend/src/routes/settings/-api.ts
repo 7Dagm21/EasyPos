@@ -9,11 +9,13 @@ import type {
   MemberHistoryPage,
   MemberInput,
   MemberRole,
+  OverviewDays,
   PasswordInput,
   PhoneInput,
   Profile,
   ProfileInput,
   StoreInput,
+  StoresOverview,
   Workspace,
 } from "./-type";
 
@@ -94,6 +96,10 @@ export function createStore(name: string): Promise<Workspace> {
 
 export function fetchWorkspaces(): Promise<Workspace[]> {
   return apiFetch<Workspace[]>("/auth/workspaces/");
+}
+
+export function fetchStoresOverview(days: OverviewDays): Promise<StoresOverview> {
+  return apiFetch<StoresOverview>(`/auth/workspaces/overview/?days=${days}`);
 }
 
 export function fetchWorkspace(id: string): Promise<Workspace> {
