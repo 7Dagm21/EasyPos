@@ -30,7 +30,7 @@ Browser ──► Nginx (:80) / Vite Dev (:5173)
 | **2** | Product catalog & inventory | Merged (PR #3); access-control defects fixed in step 1 | Restyle the pages |
 | **3** | Point of sale & checkout | Core flow works | Barcode entry, optional customer name |
 | **4** | Receipts & reports | Only a 50-row sales list and today's totals exist | Receipt search/details, print, reports, CSV |
-| **5** | Dashboard, shifts & integration | Basic dashboard and an outdated top-bar layout exist | New app shell, role-aware UI, shifts, help page, integration tests |
+| **5** | Dashboard, shifts & integration | New layout and role-aware navigation built in step 2 | Shifts, help page, integration tests |
 
 - The screens in this repository already read live data from the API. No sample operational data remains in `frontend/src`; `seed_data` creates demo records in the database only.
 - All 39 backend tests pass on SQLite and PostgreSQL, including the inventory isolation tests added in step 1.
@@ -42,7 +42,7 @@ One developer builds everything, so work top to bottom. Each step belongs to one
 | # | Module | Branch (`johngech/…`) | Work | Details | Status |
 | :---: | :---: | :--- | :--- | :--- | :--- |
 | **1** | 2 | `inventory-security` | Fix access control; give each store its own categories and barcodes | 6.2 | Ready for review |
-| **2** | 5 | `app-layout` | Theme, shared components, sidebar, top bar, profile menu | 5.3–5.5 | |
+| **2** | 5 | `app-layout` | Theme, shared components, sidebar, top bar, profile menu | 5.3–5.5 | Ready for review |
 | **3** | 1 | `account-and-settings` | Settings pages (profile, security, store, team); restyle sign-in pages | 5.6, 5.7 | |
 | **4** | 2 | `products-and-inventory` | Restyle products and inventory; hide edit actions from cashiers | 5.7, 6.2 | |
 | **5** | 3 | `checkout` | Restyle point of sale; barcode entry; optional customer name | 5.7, 6.3 | |
@@ -155,23 +155,23 @@ The reference screenshots are in `frontend/.design/`, which is deliberately giti
 - Show a link only when its page exists.
 
 ### 5.3 Theme
-- [ ] Replace the neutral gray tokens in `frontend/src/index.css` with the new palette. Starting values: primary `#2259DB`, canvas `#F7F8FC`, card `#FFFFFF`, text `#1F2937`. Also set the matching `--sidebar-*`, `--ring`, and `--chart-*` tokens.
-- [ ] Add `success` and `warning` tokens so stock and shift labels stop using one-off colors.
-- [ ] Use tokens only in components; no hard-coded colors.
-- [ ] Light mode only.
+- [x] Replace the neutral gray tokens in `frontend/src/index.css` with the new palette. Starting values: primary `#2259DB`, canvas `#F7F8FC`, card `#FFFFFF`, text `#1F2937`. Also set the matching `--sidebar-*`, `--ring`, and `--chart-*` tokens.
+- [x] Add `success` and `warning` tokens so stock and shift labels stop using one-off colors.
+- [x] Use tokens only in components; no hard-coded colors.
+- [x] Light mode only.
 
 ### 5.4 Shared components (`frontend/src/components/`)
-- [ ] Add the shadcn/ui components needed: sidebar (with the parts it depends on), avatar, and label. Check current docs before adding them.
-- [ ] Build `PageHeader` (title, description, main action), `StatCard`, `EmptyState`, and `ErrorState`.
-- [ ] Every page has loading, empty, error, and success states. Destructive actions ask for confirmation.
+- [x] Add the shadcn/ui components needed: sidebar (with the parts it depends on) and avatar.
+- [x] Build `PageHeader` (title, description, main action), `StatCard`, `EmptyState`, and `ErrorState`.
+- [ ] Every page has loading, empty, error, and success states. Destructive actions ask for confirmation. (Finish as each page is restyled.)
 
 ### 5.5 App shell
-- [ ] Replace `app-header.tsx` with `app-sidebar.tsx`, `app-topbar.tsx`, and `user-menu.tsx`, rendered from `routes/__root.tsx` for signed-in pages only.
-- [ ] Define links and their allowed roles in one list, used by both the sidebar and the route guards.
-- [ ] Sidebar opens as a drawer on small screens, using the shadcn/ui default behavior.
-- [ ] Remove the "API OK" label; show a banner only when the server is unreachable.
-- [ ] Sign-in, registration, and password pages use a separate centered layout without the sidebar.
-- [ ] Mark the current page, and keep links and menus usable by keyboard.
+- [x] Replace `app-header.tsx` with the sidebar, top bar, and user menu in `routes/-layout/`, rendered from `routes/__root.tsx` for signed-in pages only.
+- [x] Define links and their allowed roles in one list, used by both the sidebar and the route guards.
+- [x] Sidebar opens as a drawer on small screens, using the shadcn/ui default behavior.
+- [x] Remove the "API OK" label; show a banner only when the server is unreachable.
+- [x] Sign-in, registration, and password pages use a separate centered layout without the sidebar.
+- [x] Mark the current page, and keep links and menus usable by keyboard.
 
 ### 5.6 Settings area (`routes/settings/`)
 
@@ -255,9 +255,9 @@ This splits today's `profile.tsx` (275 lines) and `workspace.tsx` (379 lines) in
 
 ### 6.5 Module 5 — Dashboard, Team Shifts, and Integration
 - [x] Dashboard with live metrics and low-stock list, and shared navigation.
-- [ ] Theme, shared components, and app shell (sections 5.3–5.5).
-- [ ] Role-aware navigation, buttons, and route guards following the table in section 4. Currently every role sees every link.
-- [ ] Cashier dashboard: the page loads the manager-only summary, so cashiers get a `403` error. Show them their shift and a checkout shortcut instead.
+- [x] Theme, shared components, and app shell (sections 5.3–5.5).
+- [x] Role-aware navigation and route guards following the table in section 4. Buttons follow as each page is restyled.
+- [x] Cashier overview: shows a checkout shortcut and low stock instead of the manager-only summary. Add their shift in step 7.
 - [ ] Shifts: `CashierShift` with `workspace`, `cashier`, `opened_at`, `closed_at`, `opening_float`, `expected_cash`, `counted_cash`, `variance`, `status` (`open`, `closed`), and `notes`. Allow one open shift per cashier in a workspace.
   - `POST /api/reconciliation/shifts/open/`, `POST /api/reconciliation/shifts/close/`, `GET /api/reconciliation/shifts/current/`, and `GET /api/reconciliation/shifts/` (owner and manager).
   - `expected_cash` = `opening_float` + the shift's paid cash sales; `variance` = `counted_cash` − `expected_cash`.

@@ -26,7 +26,8 @@ frontend/
     │   └── ...              # health.ts, stock-status.ts, utils.ts
     └── routes/
         ├── __root.tsx       # Layout and auth guard (PUBLIC_PATHS)
-        ├── index.tsx        # Dashboard; its components live in -dashboard/
+        ├── -layout/         # Sidebar, top bar, user menu; navigation.ts lists pages and roles
+        ├── index.tsx        # Overview; its components live in -dashboard/
         └── <feature>/       # login, products, inventory, checkout, reconciliation
             ├── index.tsx    # Route config and page composition
             ├── -api.ts      # apiFetch calls
@@ -74,6 +75,8 @@ frontend/
 - Always use the `@/*` import alias (e.g., `@/components/ui/button`, `@/lib/api-client`, `@/lib/utils`).
 - The project uses React 18. shadcn components are generated for React 19, so any that Radix needs a ref to (for example with `asChild`) must use `React.forwardRef`, as `button.tsx` does.
 - Add new UI primitives using the shadcn CLI (`npx shadcn@latest add <component> -c frontend`) rather than hand-rolling Radix/Tailwind duplicates.
+- Use `PageHeader`, `StatCard`, `EmptyState`, and `ErrorState` from `src/components/` for page structure and states.
+- Use the `success`, `warning`, and `destructive` tokens for status colors, never palette classes such as `bg-amber-50`. The app is light mode only.
 - Style exclusively with Tailwind CSS utility classes and semantic shadcn theme tokens (`bg-background`, `text-foreground`, `text-muted-foreground`, `bg-card`, `text-destructive`) defined in `frontend/src/index.css`—do not write ad-hoc inline style objects or separate raw CSS stylesheets unless defining `@media print` receipt rules.
 
 ---

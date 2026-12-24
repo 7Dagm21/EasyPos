@@ -23,6 +23,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Upgrading a database created before workspaces no longer crashes `seed_data` on a duplicate barcode: existing products, sales, and staff move into one shared workspace, and accounts that predate email verification stay able to sign in.
 
 ### Changed
+- New design: blue theme, collapsible sidebar with grouped links, top bar with a profile menu, and shared page components. Sign-in pages use their own centered layout.
+- Navigation and pages follow the user's role. Cashiers no longer see an error on the overview, and are redirected from pages meant for owners and managers.
+- The server status label is replaced by a banner that appears only when the server can't be reached.
 - Each store has its own categories, and barcodes are unique per store instead of across all stores. Existing categories are copied to the stores that use them.
 - Reorganized the frontend into feature folders under `frontend/src/routes/`, each with its own API, schema, type, query, and component layers, and replaced `src/api/client.ts` with `src/lib/api-client.ts`.
 - Split the inventory page into `/products` (catalog and categories) and `/inventory` (stock levels, adjustments, and history).
