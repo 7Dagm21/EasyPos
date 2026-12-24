@@ -154,6 +154,8 @@ export interface RegisterInput {
 
 export interface RegisterResponse {
   message: string;
+  /** Sent only by local development servers. */
+  dev_otp?: string;
   user: {
     id: number;
     username: string;
@@ -179,6 +181,8 @@ export interface VerifyOtpInput {
 
 export interface OtpActionResponse {
   message: string;
+  /** Sent only by local development servers. */
+  dev_otp?: string;
   user?: {
     id: number;
     username: string;

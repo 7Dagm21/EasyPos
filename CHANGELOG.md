@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- Local Docker development shows the email verification code on `/verify-otp` (`OTP_SHOW_IN_RESPONSE`, off by default).
 - Initial repository directory scaffolding (`/docs`, `/backend`, `/frontend`, `/deploy`, `/releases`) and `.github/workflows/ci.yml` directory checks.
 - Dependency manifests for backend (`backend/requirements.txt`) and frontend (`frontend/package.json`).
 - Repository configuration templates: `.gitignore`, `backend/.env.example`, `frontend/.env.example`, and `.github/ISSUE_TEMPLATE/change_request.md`.
@@ -15,6 +16,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 - Row action menus opened off-screen because `Button` did not forward refs under React 18.
 - Login rejects redirect targets that start with `//`.
+- Email verification no longer fails with a server error on PostgreSQL.
+- Upgrading a database created before workspaces no longer crashes `seed_data` on a duplicate barcode: existing products, sales, and staff move into one shared workspace, and accounts that predate email verification stay able to sign in.
 
 ### Changed
 - Reorganized the frontend into feature folders under `frontend/src/routes/`, each with its own API, schema, type, query, and component layers, and replaced `src/api/client.ts` with `src/lib/api-client.ts`.

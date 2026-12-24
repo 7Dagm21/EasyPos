@@ -1,11 +1,17 @@
 import { useMutation } from "@tanstack/react-query";
-import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect, useLocation } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { MailCheck } from "lucide-react";
 import { resendOtpRequest, verifyOtpRequest } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+
+declare module "@tanstack/react-router" {
+  interface HistoryState {
+    devOtp?: string;
+  }
+}
 
 interface VerifyOtpSearch {
   email?: string;
@@ -25,6 +31,8 @@ export const Route = createFileRoute("/verify-otp")({
 
 function VerifyOtpPage() {
   const { email: initialEmail } = Route.useSearch();
+  const initialDevOtp = useLocation({ select: (location) => location.state.devOtp });
+  const [devOtp, setDevOtp] = useState(initialDevOtp);
   const [email, setEmail] = useState(initialEmail || "");
   const [otp, setOtp] = useState("");
   const [clientError, setClientError] = useState("");
@@ -45,6 +53,7 @@ function VerifyOtpPage() {
     mutationFn: () => resendOtpRequest(email.trim()),
     onSuccess: (data) => {
       setResendMessage(data.message);
+      setDevOtp(data.dev_otp);
       setCooldown(60);
     },
   });
@@ -133,6 +142,18 @@ function VerifyOtpPage() {
                   required
                 />
               </div>
+
+              {devOtp && (
+                <div className="flex items-center justify-between gap-3 rounded-md border border-dashed bg-muted/40 p-3">
+                  <div>
+                    <p className="text-xs text-muted-foreground">Development only: your code</p>
+                    <p className="font-mono text-lg tracking-widest">{devOtp}</p>
+                  </div>
+                  <Button type="button" variant="outline" size="sm" onClick={() => setOtp(devOtp)}>
+                    Use code
+                  </Button>
+                </div>
+              )}
 
               {errorMessage && (
                 <p className="text-sm font-medium text-destructive">{errorMessage}</p>

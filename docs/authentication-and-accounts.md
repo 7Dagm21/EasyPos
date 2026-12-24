@@ -27,6 +27,7 @@ The Authentication and Accounts module (`backend/apps/accounts/` and `frontend/s
 
 ## 5. Environment Configuration & Local Testing
 - **Email:** Defaults to `django.core.mail.backends.console.EmailBackend` (OTPs and reset links print in `runserver` output). Configure `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USE_TLS`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, and `DEFAULT_FROM_EMAIL` for SMTP.
+- **OTP on screen:** `docker-compose.dev.yml` sets `OTP_SHOW_IN_RESPONSE=True`, so register and resend responses include `dev_otp` and `/verify-otp` displays it. It is off by default and ignored unless `DJANGO_DEBUG=True` and the console email backend are both active.
 - **Backend Tests:** `python manage.py test tests.test_api -v 2` (18/18 tests).
 - **Frontend Build:** `cd frontend && npm run build` (`vite build && tsc --noEmit`).
 

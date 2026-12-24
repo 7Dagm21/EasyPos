@@ -234,5 +234,7 @@ DEFAULT_FROM_EMAIL = os.getenv(
 OTP_EXPIRY_MINUTES = int(os.getenv("OTP_EXPIRY_MINUTES", "5"))
 OTP_RESEND_COOLDOWN_SECONDS = int(os.getenv("OTP_RESEND_COOLDOWN_SECONDS", "60"))
 OTP_MAX_ATTEMPTS = int(os.getenv("OTP_MAX_ATTEMPTS", "5"))
+# Development only: return the OTP in API responses. Ignored unless DEBUG and console email are on.
+OTP_SHOW_IN_RESPONSE = os.getenv("OTP_SHOW_IN_RESPONSE", "False").lower() in ("1", "true", "yes")
 PASSWORD_RESET_TIMEOUT = int(os.getenv("PASSWORD_RESET_TIMEOUT", "1800"))
 FRONTEND_BASE_URL = os.getenv("FRONTEND_BASE_URL", "http://localhost:5173").rstrip("/")

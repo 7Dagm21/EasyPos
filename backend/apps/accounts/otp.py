@@ -26,6 +26,17 @@ class OTPError(Exception):
         self.extra = extra or {}
 
 
+def dev_otp_payload(otp_record: EmailOTP) -> dict:
+    """Return the plain OTP for local development, or nothing when it must stay secret."""
+    if (
+        settings.OTP_SHOW_IN_RESPONSE
+        and settings.DEBUG
+        and settings.EMAIL_BACKEND == "django.core.mail.backends.console.EmailBackend"
+    ):
+        return {"dev_otp": otp_record.plain_code}
+    return {}
+
+
 def generate_otp_code() -> str:
     """Generate a cryptographically random 6-digit OTP string."""
     return f"{secrets.randbelow(1_000_000):06d}"
@@ -59,6 +70,7 @@ def issue_email_otp(user, enforce_cooldown: bool = True) -> EmailOTP:
         code_hash=make_password(code),
         expires_at=now + timedelta(minutes=expiry_minutes),
     )
+    otp_record.plain_code = code  # In memory only; the database stores the hash.
 
     try:
         send_mail(
@@ -88,14 +100,25 @@ def issue_email_otp(user, enforce_cooldown: bool = True) -> EmailOTP:
 
 def verify_email_otp(email: str, code: str) -> User:
     """Validate a 6-digit OTP for the given email and mark the account verified."""
+    # Raise only after the transaction commits; otherwise a wrong code would roll back its own
+    # attempt count and allow unlimited guesses.
+    with transaction.atomic():
+        result = _check_email_otp(email, code)
+    if isinstance(result, OTPError):
+        raise result
+    return result
+
+
+def _check_email_otp(email: str, code: str) -> User | OTPError:
+    """Consume an OTP attempt, returning the verified user or the error to raise after commit."""
     normalized_email = email.strip().lower()
     user = User.objects.filter(email__iexact=normalized_email).first()
     if user is None:
-        raise OTPError("No account found for this email address.", status_code=400)
+        return OTPError("No account found for this email address.", status_code=400)
 
     profile = getattr(user, "profile", None)
     if profile and profile.is_email_verified:
-        raise OTPError("Email address is already verified.", status_code=400)
+        return OTPError("Email address is already verified.", status_code=400)
 
     otp = (
         EmailOTP.objects.select_for_update()
@@ -104,11 +127,11 @@ def verify_email_otp(email: str, code: str) -> User:
         .first()
     )
     if otp is None:
-        raise OTPError("No active verification code found. Please request a new OTP.", status_code=400)
+        return OTPError("No active verification code found. Please request a new OTP.", status_code=400)
 
     max_attempts = getattr(settings, "OTP_MAX_ATTEMPTS", 5)
     if otp.attempts >= max_attempts:
-        raise OTPError(
+        return OTPError(
             "Maximum verification attempts exceeded. Please request a new OTP.",
             status_code=429,
         )
@@ -116,18 +139,18 @@ def verify_email_otp(email: str, code: str) -> User:
     if timezone.now() > otp.expires_at:
         otp.is_used = True
         otp.save(update_fields=["is_used"])
-        raise OTPError("Verification code has expired. Please request a new OTP.", status_code=400)
+        return OTPError("Verification code has expired. Please request a new OTP.", status_code=400)
 
     if not check_password(code, otp.code_hash):
         otp.attempts += 1
         otp.save(update_fields=["attempts"])
         remaining = max(0, max_attempts - otp.attempts)
         if remaining == 0:
-            raise OTPError(
+            return OTPError(
                 "Invalid verification code. Maximum attempts exceeded; please request a new OTP.",
                 status_code=429,
             )
-        raise OTPError(
+        return OTPError(
             f"Invalid verification code. {remaining} attempt(s) remaining.",
             status_code=400,
         )

@@ -155,18 +155,25 @@ class Command(BaseCommand):
                     "is_email_verified": True,
                 },
             )
-            ws, _ = Workspace.objects.get_or_create(
-                owner=user,
-                defaults={
-                    "name": f"{entry['full_name']}'s Workspace",
-                    "description": "Seeded private EasyPOS workspace.",
-                },
+            # Reuse the workspace the user already belongs to, e.g. one adopted from a legacy database.
+            membership = (
+                WorkspaceMembership.objects.select_related("workspace").filter(user=user).first()
             )
-            WorkspaceMembership.objects.get_or_create(
-                workspace=ws,
-                user=user,
-                defaults={"role": WorkspaceMembership.ROLE_OWNER},
-            )
+            if membership is not None:
+                ws = membership.workspace
+            else:
+                ws, _ = Workspace.objects.get_or_create(
+                    owner=user,
+                    defaults={
+                        "name": f"{entry['full_name']}'s Workspace",
+                        "description": "Seeded private EasyPOS workspace.",
+                    },
+                )
+                WorkspaceMembership.objects.get_or_create(
+                    workspace=ws,
+                    user=user,
+                    defaults={"role": WorkspaceMembership.ROLE_OWNER},
+                )
             if default_workspace is None:
                 default_workspace = ws
             if entry["role"] == UserProfile.ROLE_MANAGER:
