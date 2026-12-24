@@ -22,9 +22,11 @@ All paths start with `/api/auth/`.
 | `otp/`, `otp/confirm/` | POST | Text a code to the phone; confirm it to turn on sign-in codes |
 | `otp/disable/` | POST | Turn sign-in codes off (needs the current password) |
 | `change-password/` | POST | Change the password; returns new tokens |
-| `workspace/` | GET, POST, PATCH | The store the user has open; POST creates another, owned by the user, and opens it |
-| `workspaces/`, `workspaces/<id>/open/` | GET, POST | List the user's stores; open one of them |
-| `workspace/members/` | GET, POST | List and add members |
+| `workspaces/` | GET, POST | List the user's stores; create one, owned by the user, and open it |
+| `workspaces/<id>/` | GET, PATCH | One store's details; only its owner edits them |
+| `workspaces/<id>/members/` | GET | The people in one of the user's stores (owner and managers) |
+| `workspaces/<id>/open/` | POST | Switch to the store |
+| `workspace/members/` | GET, POST | List and add members of the open store |
 | `workspace/members/<id>/` | GET, PATCH, DELETE | See, edit, or remove a member (`role`, `full_name`, `email`, `phone`) |
 | `workspace/members/<id>/deactivate/`, `activate/` | POST | Block a member from signing in; let them back in |
 | `workspace/members/<id>/history/` | GET | What happened to the account, newest first, 10 a page |

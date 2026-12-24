@@ -158,7 +158,7 @@ The top bar holds the logo, which links to the home page, the Dashboard tab, and
 | | Inventory, with a low-stock count | `/dashboard/inventory` | Everyone (cashiers read only) |
 | **Account settings** | Profile | `/settings/profile` | Everyone |
 | | Security | `/settings/security` | Everyone |
-| | Store details | `/settings/store` | Everyone (only the owner edits) |
+| | Workspaces | `/settings/workspaces` | Everyone (only the owner edits a store) |
 | | Team | `/settings/team` | Owner, manager |
 | | Roles | `/settings/roles` | Owner |
 
@@ -193,8 +193,10 @@ The top bar holds the logo, which links to the home page, the Dashboard tab, and
 | :--- | :--- | :--- |
 | `/settings/profile` | Name, email, and phone number; a new email replaces the old one once its code is confirmed | Exists |
 | `/settings/security` | Choose how to sign in, turn sign-in codes on or off, change password | Exists |
-| `/settings/store` | Store name and description; list, open, and create stores | Exists |
+| `/settings/workspaces` | List, switch, and create stores | Exists |
+| `/settings/workspaces/<id>` | One store: details, name and description form for its owner, members | Exists |
 | `/settings/team` | Search, filter, and page through members, add, change roles, deactivate, remove | Exists |
+| `/settings/team/new` | Add a member | Exists |
 | `/settings/team/<id>` | One member: details, status, last sign-in, history, change role, deactivate or activate, remove | Exists |
 | `/settings/roles` | Each role and what it can do | Exists |
 
