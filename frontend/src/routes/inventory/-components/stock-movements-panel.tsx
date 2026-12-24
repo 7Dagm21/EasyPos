@@ -38,22 +38,22 @@ const MOVEMENT_CONFIG: Record<MovementType, { label: string; badgeClass: string 
   receiving: {
     label: "Receiving",
     badgeClass:
-      "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300",
+      "border-success/25 bg-success/10 text-success",
   },
   restock: {
     label: "Restock",
     badgeClass:
-      "border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300",
+      "border-primary/25 bg-primary/10 text-primary",
   },
   correction: {
     label: "Correction",
     badgeClass:
-      "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300",
+      "border-warning/25 bg-warning/10 text-warning",
   },
   sale: {
     label: "Sale",
     badgeClass:
-      "border-violet-200 bg-violet-50 text-violet-700 dark:border-violet-800 dark:bg-violet-950/60 dark:text-violet-300",
+      "border-border bg-secondary text-secondary-foreground",
   },
 };
 
@@ -168,7 +168,7 @@ export function StockMovementsPanel({
                       className={cn(
                         "text-right font-mono font-semibold tabular-nums",
                         isPositive
-                          ? "text-emerald-700 dark:text-emerald-400"
+                          ? "text-success"
                           : "text-destructive",
                       )}
                     >

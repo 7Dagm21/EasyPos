@@ -1,8 +1,7 @@
 import { useQueryErrorResetBoundary } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { useEffect } from "react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ErrorState } from "@/components/error-state";
 
 interface RouteErrorProps {
   title: string;
@@ -18,18 +17,10 @@ export function RouteError({ title, error }: RouteErrorProps) {
   }, [queryErrorResetBoundary]);
 
   return (
-    <Card className="border-destructive">
-      <CardHeader>
-        <CardTitle className="text-destructive">{title}</CardTitle>
-        <CardDescription>
-          {error instanceof Error ? error.message : "An unexpected error occurred."}
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <Button variant="outline" onClick={() => void router.invalidate()}>
-          Retry
-        </Button>
-      </CardContent>
-    </Card>
+    <ErrorState
+      title={title}
+      message={error instanceof Error ? error.message : "An unexpected error occurred."}
+      onRetry={() => void router.invalidate()}
+    />
   );
 }

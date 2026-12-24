@@ -159,7 +159,7 @@ function VerifyOtpPage() {
                 <p className="text-sm font-medium text-destructive">{errorMessage}</p>
               )}
               {resendMessage && (
-                <p className="text-sm font-medium text-emerald-600">{resendMessage}</p>
+                <p className="text-sm font-medium text-success">{resendMessage}</p>
               )}
 
               <Button type="submit" className="w-full" disabled={verifyMutation.isPending}>

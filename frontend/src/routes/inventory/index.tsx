@@ -2,6 +2,8 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { ArrowUpDown, Boxes, History, Package } from "lucide-react";
 import { useMemo, useState } from "react";
+import { EmptyState } from "@/components/empty-state";
+import { PageHeader } from "@/components/page-header";
 import { RouteError } from "@/components/route-error";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -87,21 +89,18 @@ function InventoryPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-bold tracking-tight">Inventory</h1>
-          <p className="text-sm text-muted-foreground">
-            Track stock levels, receive deliveries, correct counts, and review stock history.
-          </p>
-        </div>
+      <PageHeader
+        title="Inventory"
+        description="Track stock levels, receive deliveries, and correct counts."
+      >
         <Button
           disabled={products.length === 0}
           onClick={() => openAdjustment(products[0] ?? null, "receiving")}
         >
           <ArrowUpDown className="mr-1.5 size-4" />
-          Record Stock Change
+          Record stock change
         </Button>
-      </div>
+      </PageHeader>
 
       <StockStatusCards
         counts={alerts.counts}
@@ -159,13 +158,15 @@ function InventoryPage() {
               )}
 
               {products.length === 0 ? (
-                <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed py-12 text-center">
-                  <Package className="size-8 text-muted-foreground/60" />
-                  <p className="text-sm font-medium">No products match the current filters</p>
-                  <p className="text-xs text-muted-foreground">
-                    Try adjusting your search query or status filter.
-                  </p>
-                </div>
+                <EmptyState
+                  icon={Package}
+                  title={hasActiveFilters ? "No products match these filters" : "No products yet"}
+                  description={
+                    hasActiveFilters
+                      ? "Try a different search or status."
+                      : "Products appear here after you add them to the catalog."
+                  }
+                />
               ) : (
                 <StockTable
                   products={products}

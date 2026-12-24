@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
+import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { SalesTable } from "./-components/sales-table";
 import { SummaryCards } from "./-components/summary-cards";
@@ -25,12 +26,7 @@ function ReconciliationPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Daily Reconciliation &amp; Sales Log</h1>
-        <p className="text-sm text-muted-foreground">
-          End-of-day sales totals, stock valuation, and persisted POS receipts.
-        </p>
-      </div>
+      <PageHeader title="Daily sales" description="Today's totals, stock value, and recent sales." />
 
       {summaryError && <p className="text-sm text-destructive">{summaryError.message}</p>}
 

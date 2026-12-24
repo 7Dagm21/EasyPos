@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { Search } from "lucide-react";
 import { useState } from "react";
+import { PageHeader } from "@/components/page-header";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { productsQueryOptions } from "@/routes/products/-queries";
@@ -50,12 +51,7 @@ function CheckoutPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">POS Checkout Terminal</h1>
-        <p className="text-sm text-muted-foreground">
-          Select products to build a cart. Stock is validated and decremented atomically on checkout.
-        </p>
-      </div>
+      <PageHeader title="Point of sale" description="Add products to the cart, then take payment." />
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">

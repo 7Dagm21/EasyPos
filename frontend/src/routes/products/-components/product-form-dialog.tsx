@@ -274,7 +274,7 @@ export function ProductFormDialog({
           </div>
 
           {categories.length === 0 && (
-            <p className="text-xs text-amber-700 dark:text-amber-400">
+            <p className="text-xs text-warning">
               Create at least one category in Manage Categories before adding a product.
             </p>
           )}

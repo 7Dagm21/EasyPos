@@ -224,7 +224,7 @@ function WorkspacePage() {
                   <p className="text-sm font-medium text-destructive">{errorMessage}</p>
                 )}
                 {successMessage && (
-                  <p className="text-sm font-medium text-emerald-600">{successMessage}</p>
+                  <p className="text-sm font-medium text-success">{successMessage}</p>
                 )}
 
                 {isMissingWorkspace || isOwner ? (
@@ -365,7 +365,7 @@ function WorkspacePage() {
                 </p>
               )}
               {memberSuccess && (
-                <p className="text-sm font-medium text-emerald-600">{memberSuccess}</p>
+                <p className="text-sm font-medium text-success">{memberSuccess}</p>
               )}
               <Button type="submit" disabled={addMemberMutation.isPending}>
                 {addMemberMutation.isPending ? "Adding..." : "Add Member"}

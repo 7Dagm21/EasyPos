@@ -173,7 +173,7 @@ function ProfilePage() {
                   <p className="text-sm font-medium text-destructive">{errorMessage}</p>
                 )}
                 {successMessage && (
-                  <div className="space-y-1 text-sm font-medium text-emerald-600">
+                  <div className="space-y-1 text-sm font-medium text-success">
                     <p>{successMessage}</p>
                     {!profileQuery.data.is_email_verified && (
                       <Link
@@ -262,7 +262,7 @@ function ProfilePage() {
                 {pwClientError || changePasswordMutation.error?.message}
               </p>
             )}
-            {pwSuccess && <p className="text-sm font-medium text-emerald-600">{pwSuccess}</p>}
+            {pwSuccess && <p className="text-sm font-medium text-success">{pwSuccess}</p>}
 
             <Button type="submit" disabled={changePasswordMutation.isPending}>
               {changePasswordMutation.isPending ? "Updating..." : "Update Password"}
