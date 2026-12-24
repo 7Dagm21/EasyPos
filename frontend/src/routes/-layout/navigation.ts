@@ -62,15 +62,8 @@ export const NAV_GROUPS: readonly NavGroup[] = [
   },
 ];
 
-/** Account settings, opened from the profile menu. */
+/** Account settings, opened from the profile menu on the first page the user may see. */
 export const SETTINGS_GROUPS: readonly NavGroup[] = [
-  {
-    label: "Your account",
-    pages: [
-      { to: "/settings/profile", label: "Profile", icon: UserRound },
-      { to: "/settings/security", label: "Security", icon: KeyRound },
-    ],
-  },
   {
     label: "Your stores",
     pages: [
@@ -78,6 +71,13 @@ export const SETTINGS_GROUPS: readonly NavGroup[] = [
       { to: "/settings/workspaces", label: "Workspaces", icon: Store, roles: MEMBERS },
       { to: "/settings/team", label: "Team", icon: UsersRound, roles: MANAGERS },
       { to: "/settings/roles", label: "Roles", icon: ShieldCheck, roles: OWNER },
+    ],
+  },
+  {
+    label: "Your account",
+    pages: [
+      { to: "/settings/profile", label: "Profile", icon: UserRound },
+      { to: "/settings/security", label: "Security", icon: KeyRound },
     ],
   },
 ];

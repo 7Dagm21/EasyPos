@@ -156,14 +156,14 @@ The top bar holds the logo, which links to the home page, the Dashboard tab, and
 | | Reports | `/dashboard/reports` | Owner, manager |
 | **Stock** | Products | `/dashboard/products` | Everyone (cashiers read only) |
 | | Inventory, with a low-stock count | `/dashboard/inventory` | Everyone (cashiers read only) |
-| **Account settings** | Profile | `/settings/profile` | Everyone |
-| | Security | `/settings/security` | Everyone |
-| | Overview of all stores | `/settings/overview` | Owner, manager |
+| **Account settings** | Overview of all stores | `/settings/overview` | Owner, manager |
 | | Workspaces | `/settings/workspaces` | Everyone (only the owner edits a store) |
 | | Team | `/settings/team` | Owner, manager |
 | | Roles | `/settings/roles` | Owner |
+| | Profile | `/settings/profile` | Everyone |
+| | Security | `/settings/security` | Everyone |
 
-- **Profile menu (top right):** name and email linking to the profile, then Account Settings and Sign out.
+- **Profile menu (top right):** name and email linking to the profile, then Account Settings (opens the first page the user may see), Workspaces, and Sign out.
 - **Above the sidebar:** the signed-in user's avatar, name, and email, linking to their profile. Phones use the profile menu instead.
 - **Footer:** store name, and a link to Help (`/help`) once it exists.
 - **Old routes:** `/settings/*` replaced `/profile` and `/workspace`. Remove `/dashboard/reconciliation` when receipts and reports replace it.
