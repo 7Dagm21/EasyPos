@@ -1,11 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "@tanstack/react-router";
 import { cn } from "cn";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, LayoutDashboard } from "lucide-react";
 import { type ReactNode, useEffect, useRef } from "react";
 import { useAuth } from "@/auth/AuthContext";
 import { UserHandle } from "@/components/user-handle";
-import { inventoryAlertsQueryOptions } from "@/routes/inventory/-queries";
+import { inventoryAlertsQueryOptions } from "@/routes/dashboard/inventory/-queries";
 import { NAV_GROUPS, type NavGroup, SETTINGS_GROUPS, visibleGroups } from "./navigation";
 
 const TAB_CLASS =
@@ -79,34 +79,40 @@ function SidebarTabs({ label, groups, className, badges, children }: SidebarTabs
   );
 }
 
-export function AppSidebar() {
+export function DashboardSidebar() {
   const { data: alerts } = useQuery(inventoryAlertsQueryOptions());
   const restockCount = alerts ? alerts.counts.low_stock + alerts.counts.sold_out : 0;
 
   return (
     <SidebarTabs
-      label="Pages"
+      label="Dashboard"
       groups={NAV_GROUPS}
       className="rounded-xl bg-card p-1.5 ring-1 ring-foreground/10 md:p-2"
       badges={{
-        "/inventory": restockCount > 0 && (
+        "/dashboard/inventory": restockCount > 0 && (
           <span className="text-sm font-normal text-warning tabular-nums md:ml-auto">
             <span aria-hidden="true">{restockCount} low</span>
             <span className="sr-only">{restockCount} products need restocking</span>
           </span>
         ),
       }}
-    />
+    >
+      {/* `exact`: every other tab is under /dashboard too. */}
+      <Link to="/dashboard" activeOptions={{ exact: true }} className={TAB_CLASS}>
+        <LayoutDashboard className="size-4.5 shrink-0" aria-hidden="true" />
+        Overview
+      </Link>
+    </SidebarTabs>
   );
 }
 
-/** Replaces the main sidebar on settings pages, so it includes the way back. */
+/** Replaces the dashboard sidebar on settings pages, so it includes the way back. */
 export function SettingsSidebar() {
   return (
     <SidebarTabs label="Account settings" groups={SETTINGS_GROUPS}>
-      <Link to="/" className={cn(TAB_CLASS, "text-muted-foreground")}>
+      <Link to="/dashboard" className={cn(TAB_CLASS, "text-muted-foreground")}>
         <ArrowLeft className="size-4.5 shrink-0" aria-hidden="true" />
-        Overview
+        Dashboard
       </Link>
     </SidebarTabs>
   );

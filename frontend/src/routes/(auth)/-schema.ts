@@ -1,10 +1,14 @@
 import { z } from "zod";
-import { email, fullName, newPassword, PASSWORDS_DIFFER, username } from "@/lib/account-fields";
+import { email, fullName, newPassword, PASSWORDS_DIFFER, phone, username } from "@/lib/account-fields";
 
-export const loginSchema = z.object({
-  username: z.string().trim().min(1, "Enter your username or email."),
-  password: z.string().min(1, "Enter your password."),
-});
+const password = z.string().min(1, "Enter your password.");
+
+/** The server reads `username` as a username, an email, or a phone number. */
+export const loginSchemas = {
+  username: z.object({ username: z.string().trim().min(1, "Enter your username."), password }),
+  email: z.object({ username: email, password }),
+  phone: z.object({ username: phone.min(1, "Enter your phone number."), password }),
+};
 
 export const registerSchema = z
   .object({
@@ -34,8 +38,6 @@ const REDIRECT_PATH = /^\/(?![/\\])/;
 export const loginSearchSchema = z.object({
   redirect: z.string().regex(REDIRECT_PATH).default("/").catch("/"),
 });
-
-export const verifySearchSchema = z.object({ email: z.string().default("").catch("") });
 
 export const resetSearchSchema = z.object({
   uid: z.string().default("").catch(""),

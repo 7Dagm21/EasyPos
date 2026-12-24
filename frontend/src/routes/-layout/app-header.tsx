@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { LayoutDashboard } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { Container } from "@/components/container";
 import { UserMenu } from "./user-menu";
@@ -14,7 +15,18 @@ export function AppHeader() {
         >
           <Brand />
         </Link>
-        <UserMenu />
+        <div className="flex items-center gap-2 sm:gap-4">
+          <nav aria-label="Main">
+            <Link
+              to="/dashboard"
+              className="flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-medium outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-accent aria-[current=page]:text-accent-foreground"
+            >
+              <LayoutDashboard className="size-4" aria-hidden="true" />
+              Dashboard
+            </Link>
+          </nav>
+          <UserMenu />
+        </div>
       </Container>
     </header>
   );

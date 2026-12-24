@@ -10,6 +10,7 @@ export const queryKeys = {
   reconciliation: ["reconciliation"],
   profile: ["profile"],
   store: ["store"],
+  workspaces: ["workspaces"],
   members: ["members"],
 } as const;
 

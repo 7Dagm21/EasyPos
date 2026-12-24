@@ -1,20 +1,16 @@
-import { z } from "zod";
 import { FormField } from "@/components/form-field";
 import { FormStatus } from "@/components/form-status";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useForm } from "@/lib/use-form";
 import { useCreateStore } from "@/routes/settings/-queries";
-
-const createStoreSchema = z.object({
-  name: z.string().trim().min(1, "Enter a store name.").max(150, "Use 150 characters or fewer."),
-});
+import { newStoreSchema } from "@/routes/settings/-schema";
 
 /** Shown in place of any page that needs a store, such as after being removed from a team. */
 export function CreateStore() {
   const create = useCreateStore();
   const form = useForm({
-    schema: createStoreSchema,
+    schema: newStoreSchema,
     initialValues: { name: "" },
     onSubmit: ({ name }) => create.mutateAsync(name),
   });

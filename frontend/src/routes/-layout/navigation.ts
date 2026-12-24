@@ -4,6 +4,7 @@ import {
   type LucideIcon,
   Package,
   ReceiptText,
+  ShieldCheck,
   ShoppingCart,
   Store,
   UserRound,
@@ -11,18 +12,21 @@ import {
 } from "lucide-react";
 import type { UserRole } from "@/auth/storage";
 
+const MEMBERS: readonly UserRole[] = ["owner", "manager", "cashier"];
 const MANAGERS: readonly UserRole[] = ["owner", "manager"];
+const OWNER: readonly UserRole[] = ["owner"];
 
 export interface NavPage {
   to:
-    | "/checkout"
-    | "/reconciliation"
-    | "/products"
-    | "/inventory"
+    | "/dashboard/checkout"
+    | "/dashboard/reconciliation"
+    | "/dashboard/products"
+    | "/dashboard/inventory"
     | "/settings/profile"
     | "/settings/security"
     | "/settings/store"
-    | "/settings/team";
+    | "/settings/team"
+    | "/settings/roles";
   label: string;
   icon: LucideIcon;
   /** Roles that may open the page. Omit to allow everyone. */
@@ -36,21 +40,22 @@ export interface NavGroup {
 
 /**
  * NAV_GROUPS and SETTINGS_GROUPS are the only lists of pages and their roles, used by the sidebars
- * and the route guard. Home is not listed: the logo links to it and everyone may open it.
+ * and the route guard. The product home (/) and the overview (/dashboard) are open to everyone, so
+ * the header and the sidebar link to them directly.
  */
 export const NAV_GROUPS: readonly NavGroup[] = [
   {
     label: "Sell",
     pages: [
-      { to: "/checkout", label: "Point of sale", icon: ShoppingCart },
-      { to: "/reconciliation", label: "Daily sales", icon: ReceiptText, roles: MANAGERS },
+      { to: "/dashboard/checkout", label: "Point of sale", icon: ShoppingCart },
+      { to: "/dashboard/reconciliation", label: "Daily sales", icon: ReceiptText, roles: MANAGERS },
     ],
   },
   {
     label: "Stock",
     pages: [
-      { to: "/products", label: "Products", icon: Package },
-      { to: "/inventory", label: "Inventory", icon: Boxes },
+      { to: "/dashboard/products", label: "Products", icon: Package },
+      { to: "/dashboard/inventory", label: "Inventory", icon: Boxes },
     ],
   },
 ];
@@ -67,8 +72,9 @@ export const SETTINGS_GROUPS: readonly NavGroup[] = [
   {
     label: "Your store",
     pages: [
-      { to: "/settings/store", label: "Store details", icon: Store, roles: ["owner"] },
+      { to: "/settings/store", label: "Store details", icon: Store, roles: MEMBERS },
       { to: "/settings/team", label: "Team", icon: UsersRound, roles: MANAGERS },
+      { to: "/settings/roles", label: "Roles", icon: ShieldCheck, roles: OWNER },
     ],
   },
 ];

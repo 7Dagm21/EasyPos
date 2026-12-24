@@ -14,30 +14,33 @@ import {
 import { useForm } from "@/lib/use-form";
 import { useAddMember } from "../-queries";
 import { memberSchema } from "../-schema";
-import { RoleSelect } from "./role-select";
+import type { Member } from "../-type";
+import { RolePicker } from "./role-picker";
 
 const EMPTY: z.input<typeof memberSchema> = {
   full_name: "",
   username: "",
   email: "",
+  phone: "",
   password: "",
   role: "cashier",
 };
 
 interface AddMemberDialogProps {
   onClose: () => void;
+  onAdded: (member: Member) => void;
   /** Managers may add cashiers only. */
   canChooseRole: boolean;
 }
 
 /** Mount only while open, so each use starts with an empty form. */
-export function AddMemberDialog({ onClose, canChooseRole }: AddMemberDialogProps) {
+export function AddMemberDialog({ onClose, onAdded, canChooseRole }: AddMemberDialogProps) {
   const add = useAddMember();
   const form = useForm({
     schema: memberSchema,
     initialValues: EMPTY,
     onSubmit: async (input) => {
-      await add.mutateAsync(input);
+      onAdded(await add.mutateAsync(input));
       onClose();
     },
   });
@@ -48,13 +51,20 @@ export function AddMemberDialog({ onClose, canChooseRole }: AddMemberDialogProps
         <DialogHeader>
           <DialogTitle>{canChooseRole ? "Add member" : "Add cashier"}</DialogTitle>
           <DialogDescription>
-            They sign in with this username or email and the password, so share them.
+            They sign in with this username, email, or phone number and the password, so share them.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={form.handleSubmit} className="space-y-4" noValidate>
           <FormField {...form.field("full_name")} label="Full name" autoComplete="off" />
           <FormField {...form.field("username")} label="Username" autoComplete="off" />
           <FormField {...form.field("email")} type="email" label="Email" autoComplete="off" />
+          <FormField
+            {...form.field("phone")}
+            type="tel"
+            label="Phone number (optional)"
+            placeholder="0911223344"
+            autoComplete="off"
+          />
           <PasswordField
             {...form.field("password")}
             label="Password"
@@ -62,17 +72,10 @@ export function AddMemberDialog({ onClose, canChooseRole }: AddMemberDialogProps
             autoComplete="new-password"
           />
           {canChooseRole && (
-            <div className="space-y-1.5">
-              <p className="text-sm font-medium">Role</p>
-              <RoleSelect
-                label="Role"
-                value={form.values.role}
-                onChange={(role) => form.setValue("role", role)}
-              />
-              <p className="text-sm text-muted-foreground">
-                Managers can also edit products and stock, see daily sales, and manage cashiers.
-              </p>
-            </div>
+            <RolePicker
+              value={form.values.role}
+              onChange={(role) => form.setValue("role", role)}
+            />
           )}
           <FormStatus error={form.formError} />
           <DialogFooter>

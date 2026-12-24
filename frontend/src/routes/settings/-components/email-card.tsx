@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { EmailCodeForm, type SentCode } from "@/components/email-code-form";
+import { CodeForm, type SentCode } from "@/components/code-form";
 import { FormField } from "@/components/form-field";
 import { FormStatus } from "@/components/form-status";
 import { PasswordField } from "@/components/password-field";
@@ -103,7 +103,7 @@ function ConfirmEmail({ sentCode }: { sentCode?: SentCode }) {
   const cancel = useCancelEmailChange();
 
   return (
-    <EmailCodeForm
+    <CodeForm
       submitLabel="Confirm email"
       sentCode={sentCode}
       onSubmit={(otp) => confirm.mutateAsync(otp)}
@@ -117,6 +117,6 @@ function ConfirmEmail({ sentCode }: { sentCode?: SentCode }) {
       >
         Keep current email
       </Button>
-    </EmailCodeForm>
+    </CodeForm>
   );
 }

@@ -8,7 +8,7 @@ import { Container } from "@/components/container";
 import { healthQueryOptions } from "@/lib/health";
 import { storeQueryOptions, useSessionSync } from "@/routes/settings/-queries";
 import { AppHeader } from "./app-header";
-import { AppSidebar, SettingsSidebar } from "./app-sidebar";
+import { DashboardSidebar, SettingsSidebar } from "./app-sidebar";
 import { CreateStore } from "./create-store";
 
 function OfflineBanner() {
@@ -44,11 +44,10 @@ function AppFooter() {
   );
 }
 
-/** Header, sidebar, page, and footer for every signed-in page. Settings pages have their own sidebar. */
+/** Header, page, and footer for every signed-in page. The dashboard and settings add a sidebar. */
 export function AppLayout({ children }: { children: ReactNode }) {
-  const isSettings = useLocation({
-    select: ({ pathname }) => pathname === "/settings" || pathname.startsWith("/settings/"),
-  });
+  const area = useLocation({ select: ({ pathname }) => pathname.split("/")[1] });
+  const isSettings = area === "settings";
   const { user } = useAuth();
   useSessionSync();
 
@@ -62,7 +61,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
         size={isSettings ? "narrow" : "default"}
         className="flex flex-1 flex-col gap-6 py-6 md:flex-row lg:gap-8 lg:py-8"
       >
-        {isSettings ? <SettingsSidebar /> : !needsStore && <AppSidebar />}
+        {isSettings && <SettingsSidebar />}
+        {area === "dashboard" && !needsStore && <DashboardSidebar />}
         <main className="min-w-0 flex-1">{needsStore ? <CreateStore /> : children}</main>
       </Container>
       <AppFooter />

@@ -1,15 +1,17 @@
 import { createFileRoute, Link, redirect, useLocation, useNavigate } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { type ComponentProps, useEffect, useState } from "react";
 import { useAuth } from "@/auth/AuthContext";
+import { CodeForm } from "@/components/code-form";
+import { FilterChips } from "@/components/filter-chips";
 import { FormField } from "@/components/form-field";
 import { FormStatus } from "@/components/form-status";
 import { PasswordField } from "@/components/password-field";
 import { Button } from "@/components/ui/button";
-import { ApiError } from "@/lib/api-client";
 import { useForm } from "@/lib/use-form";
 import { AUTH_LINK_CLASS, AuthCard } from "./-components/auth-card";
-import { useLogin } from "./-queries";
-import { loginSchema, loginSearchSchema } from "./-schema";
+import { useLogin, useLoginWithCode, useResendLoginCode } from "./-queries";
+import { loginSchemas, loginSearchSchema } from "./-schema";
+import type { LoginChallenge, LoginMethod } from "./-type";
 
 export const Route = createFileRoute("/(auth)/login")({
   validateSearch: loginSearchSchema,
@@ -22,39 +24,51 @@ export const Route = createFileRoute("/(auth)/login")({
   component: LoginPage,
 });
 
-/** The address to verify, when that is why the server refused the sign-in. */
-function unverifiedEmail(error: unknown): string | undefined {
-  const data = error instanceof ApiError ? (error.data as Record<string, unknown> | null) : null;
-  return data?.code === "email_not_verified" ? String(data.email) : undefined;
-}
+const METHODS = [
+  { value: "username", label: "Username" },
+  { value: "email", label: "Email" },
+  { value: "phone", label: "Phone" },
+] as const;
+
+const FIELDS: Record<LoginMethod, ComponentProps<"input"> & { label: string }> = {
+  username: { label: "Username", autoComplete: "username", autoCapitalize: "none" },
+  email: { label: "Email", type: "email", autoComplete: "email" },
+  phone: { label: "Phone number", type: "tel", autoComplete: "tel", placeholder: "0911223344" },
+};
 
 function LoginPage() {
   const { isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const { redirect: redirectTarget } = Route.useSearch();
-  const notice = useLocation({ select: (location) => location.state.notice });
-  const login = useLogin();
-  const form = useForm({
-    schema: loginSchema,
-    initialValues: { username: "", password: "" },
-    onSubmit: async (credentials) => {
-      try {
-        await login.mutateAsync(credentials);
-      } catch (error) {
-        const email = unverifiedEmail(error);
-        if (!email) {
-          throw error;
-        }
-        await navigate({ to: "/verify-otp", search: { email } });
-      }
-    },
-  });
+  const [challenge, setChallenge] = useState<LoginChallenge>();
 
   useEffect(() => {
     if (isAuthenticated) {
       void navigate({ href: redirectTarget });
     }
   }, [isAuthenticated, navigate, redirectTarget]);
+
+  return challenge ? (
+    <CodeStep challenge={challenge} onRestart={() => setChallenge(undefined)} />
+  ) : (
+    <PasswordStep onChallenge={setChallenge} />
+  );
+}
+
+function PasswordStep({ onChallenge }: { onChallenge: (challenge: LoginChallenge) => void }) {
+  const notice = useLocation({ select: (location) => location.state.notice });
+  const [method, setMethod] = useState<LoginMethod>("username");
+  const login = useLogin();
+  const form = useForm({
+    schema: loginSchemas[method],
+    initialValues: { username: "", password: "" },
+    onSubmit: async (credentials) => {
+      const result = await login.mutateAsync(credentials);
+      if ("challenge" in result) {
+        onChallenge(result);
+      }
+    },
+  });
 
   return (
     <AuthCard
@@ -70,13 +84,17 @@ function LoginPage() {
     >
       <form onSubmit={form.handleSubmit} className="space-y-4" noValidate>
         <FormStatus success={notice} />
-        <FormField
-          {...form.field("username")}
-          label="Username or email"
-          autoComplete="username"
-          autoCapitalize="none"
-          autoFocus
+        <FilterChips
+          label="Sign in with"
+          options={METHODS}
+          value={method}
+          onChange={(value) => {
+            setMethod(value);
+            form.setValue("username", "");
+          }}
         />
+        {/* A new key per method, so the browser offers the right saved values. */}
+        <FormField key={method} {...form.field("username")} {...FIELDS[method]} autoFocus />
         <PasswordField
           {...form.field("password")}
           label="Password"
@@ -92,6 +110,35 @@ function LoginPage() {
           </Link>
         </p>
       </form>
+    </AuthCard>
+  );
+}
+
+interface CodeStepProps {
+  challenge: LoginChallenge;
+  onRestart: () => void;
+}
+
+function CodeStep({ challenge: { challenge, phone_ending, dev_otp }, onRestart }: CodeStepProps) {
+  const signIn = useLoginWithCode();
+  const resend = useResendLoginCode();
+
+  return (
+    <AuthCard
+      title="Enter your code"
+      description={`We sent a text message to your phone number ending in ${phone_ending}.`}
+      footer="Lost your phone? Ask your store's owner or manager to update your number."
+    >
+      <CodeForm
+        submitLabel="Sign in"
+        sentCode={{ dev_otp }}
+        onSubmit={(otp) => signIn.mutateAsync({ challenge, otp })}
+        onResend={() => resend.mutateAsync(challenge)}
+      >
+        <Button type="button" variant="ghost" onClick={onRestart}>
+          Back
+        </Button>
+      </CodeForm>
     </AuthCard>
   );
 }

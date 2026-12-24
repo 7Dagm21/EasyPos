@@ -22,12 +22,8 @@ function RegisterPage() {
     schema: registerSchema,
     initialValues: { full_name: "", username: "", email: "", password: "", password_confirm: "" },
     onSubmit: async (input) => {
-      const { email, email_sent, dev_otp } = await register.mutateAsync(input);
-      await navigate({
-        to: "/verify-otp",
-        search: { email },
-        state: { sentCode: email_sent ? { dev_otp } : undefined },
-      });
+      await register.mutateAsync(input);
+      await navigate({ to: "/" });
     },
   });
 
@@ -56,7 +52,7 @@ function RegisterPage() {
           {...form.field("email")}
           type="email"
           label="Email"
-          hint="We'll send a code to confirm it."
+          hint="Used to reset your password if you forget it."
           autoComplete="email"
         />
         <PasswordField

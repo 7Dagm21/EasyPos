@@ -1,16 +1,21 @@
 import type { AuthSession } from "@/auth/storage";
-import type { SentCode } from "@/components/email-code-form";
+import type { SentCode } from "@/components/code-form";
 import { apiFetch } from "@/lib/api-client";
 import type {
   EmailInput,
+  LoginMethods,
   Member,
+  MemberDetailsInput,
+  MemberHistoryPage,
   MemberInput,
   MemberRole,
   PasswordInput,
+  PhoneInput,
   Profile,
   ProfileInput,
   Store,
   StoreInput,
+  Workspace,
 } from "./-type";
 
 export function fetchProfile(): Promise<Profile> {
@@ -40,6 +45,39 @@ export function cancelEmailChange(): Promise<Profile> {
   return apiFetch<Profile>("/auth/email/", { method: "DELETE" });
 }
 
+export function updatePhone(input: PhoneInput): Promise<Profile> {
+  return apiFetch<Profile>("/auth/phone/", { method: "POST", body: JSON.stringify(input) });
+}
+
+export function updateLoginMethods(input: Partial<LoginMethods>): Promise<Profile> {
+  return apiFetch<Profile>("/auth/login-methods/", {
+    method: "PATCH",
+    body: JSON.stringify(input),
+  });
+}
+
+/** Texts a code to the user's phone. Confirming it turns sign-in codes on. */
+export function startOtp(current_password: string): Promise<SentCode> {
+  return apiFetch<SentCode>("/auth/otp/", {
+    method: "POST",
+    body: JSON.stringify({ current_password }),
+  });
+}
+
+export function confirmOtp(otp: string): Promise<Profile> {
+  return apiFetch<Profile>("/auth/otp/confirm/", {
+    method: "POST",
+    body: JSON.stringify({ otp }),
+  });
+}
+
+export function disableOtp(current_password: string): Promise<Profile> {
+  return apiFetch<Profile>("/auth/otp/disable/", {
+    method: "POST",
+    body: JSON.stringify({ current_password }),
+  });
+}
+
 type Tokens = Pick<AuthSession, "access" | "refresh">;
 
 /** Ends every other session and returns new tokens for this one. */
@@ -54,8 +92,17 @@ export function fetchStore(): Promise<Store> {
   return apiFetch<Store>("/auth/workspace/");
 }
 
+/** The new store is opened right away. */
 export function createStore(name: string): Promise<Store> {
   return apiFetch<Store>("/auth/workspace/", { method: "POST", body: JSON.stringify({ name }) });
+}
+
+export function fetchWorkspaces(): Promise<Workspace[]> {
+  return apiFetch<Workspace[]>("/auth/workspaces/");
+}
+
+export function openWorkspace(id: number): Promise<Profile> {
+  return apiFetch<Profile>(`/auth/workspaces/${id}/open/`, { method: "POST" });
 }
 
 export function updateStore(input: StoreInput): Promise<Store> {
@@ -66,6 +113,14 @@ export function fetchMembers(): Promise<Member[]> {
   return apiFetch<Member[]>("/auth/workspace/members/");
 }
 
+export function fetchMember(id: string): Promise<Member> {
+  return apiFetch<Member>(`/auth/workspace/members/${encodeURIComponent(id)}/`);
+}
+
+export function fetchMemberHistory(id: number, page: number): Promise<MemberHistoryPage> {
+  return apiFetch<MemberHistoryPage>(`/auth/workspace/members/${id}/history/?page=${page}`);
+}
+
 export function addMember(input: MemberInput): Promise<Member> {
   return apiFetch<Member>("/auth/workspace/members/", {
     method: "POST",
@@ -73,11 +128,19 @@ export function addMember(input: MemberInput): Promise<Member> {
   });
 }
 
-export function updateMemberRole(id: number, role: MemberRole): Promise<Member> {
+export function updateMember(
+  id: number,
+  changes: { role: MemberRole } | MemberDetailsInput,
+): Promise<Member> {
   return apiFetch<Member>(`/auth/workspace/members/${id}/`, {
     method: "PATCH",
-    body: JSON.stringify({ role }),
+    body: JSON.stringify(changes),
   });
+}
+
+export function setMemberActive(id: number, isActive: boolean): Promise<Member> {
+  const action = isActive ? "activate" : "deactivate";
+  return apiFetch<Member>(`/auth/workspace/members/${id}/${action}/`, { method: "POST" });
 }
 
 export function removeMember(id: number): Promise<void> {

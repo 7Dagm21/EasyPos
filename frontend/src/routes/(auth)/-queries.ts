@@ -3,27 +3,36 @@ import { clearStoredSession, setStoredSession } from "@/auth/storage";
 import {
   forgotPassword,
   login,
+  loginWithCode,
   register,
-  resendCode,
+  resendLoginCode,
   resetPassword,
-  verifyAccount,
 } from "./-api";
 
+/** Stores the session, or returns a challenge when the account also needs a code. */
 export function useLogin() {
-  // AuthProvider subscribes to the stored session and updates the app.
-  return useMutation({ mutationFn: login, onSuccess: setStoredSession });
+  return useMutation({
+    mutationFn: login,
+    onSuccess: (result) => {
+      // AuthProvider subscribes to the stored session and updates the app.
+      if ("access" in result) {
+        setStoredSession(result);
+      }
+    },
+  });
 }
 
+export function useLoginWithCode() {
+  return useMutation({ mutationFn: loginWithCode, onSuccess: setStoredSession });
+}
+
+export function useResendLoginCode() {
+  return useMutation({ mutationFn: resendLoginCode });
+}
+
+/** A new owner is signed in right away. */
 export function useRegister() {
-  return useMutation({ mutationFn: register });
-}
-
-export function useVerifyAccount() {
-  return useMutation({ mutationFn: verifyAccount });
-}
-
-export function useResendCode() {
-  return useMutation({ mutationFn: resendCode });
+  return useMutation({ mutationFn: register, onSuccess: setStoredSession });
 }
 
 export function useForgotPassword() {

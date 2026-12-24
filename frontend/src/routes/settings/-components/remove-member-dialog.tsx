@@ -15,9 +15,10 @@ import type { Member } from "../-type";
 interface RemoveMemberDialogProps {
   member: Member;
   onClose: () => void;
+  onRemoved: () => void;
 }
 
-export function RemoveMemberDialog({ member, onClose }: RemoveMemberDialogProps) {
+export function RemoveMemberDialog({ member, onClose, onRemoved }: RemoveMemberDialogProps) {
   const remove = useRemoveMember();
 
   return (
@@ -27,7 +28,8 @@ export function RemoveMemberDialog({ member, onClose }: RemoveMemberDialogProps)
           <DialogTitle>Remove this member?</DialogTitle>
           <DialogDescription>
             They lose access to this store right away. Their past sales stay in your records. You
-            can&apos;t use the same username or email for a new member.
+            can&apos;t use the same username or email for a new member
+            {member.is_active ? ", so deactivate them instead if they may come back." : "."}
           </DialogDescription>
         </DialogHeader>
         <UserHandle user={member} size="lg" />
@@ -39,7 +41,7 @@ export function RemoveMemberDialog({ member, onClose }: RemoveMemberDialogProps)
           <Button
             variant="destructive"
             disabled={remove.isPending}
-            onClick={() => remove.mutate(member.id, { onSuccess: onClose })}
+            onClick={() => remove.mutate(member.id, { onSuccess: onRemoved })}
           >
             {remove.isPending ? "Removing..." : "Remove member"}
           </Button>
