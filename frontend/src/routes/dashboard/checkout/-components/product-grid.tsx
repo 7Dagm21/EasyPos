@@ -1,51 +1,56 @@
 import { Plus } from "lucide-react";
 import { StockStatusBadge } from "@/components/stock-status-badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { formatMoney } from "@/lib/utils";
 import type { Product } from "@/routes/dashboard/products/-type";
 
 interface ProductGridProps {
   products: Product[];
-  /** Units already in the cart, by SKU. */
-  quantities: Record<string, number>;
+  quantityOf: (product: Product) => number;
   onAdd: (product: Product) => void;
+  /** While a sale is being saved. */
+  disabled: boolean;
 }
 
-export function ProductGrid({ products, quantities, onAdd }: ProductGridProps) {
+export function ProductGrid({ products, quantityOf, onAdd, disabled }: ProductGridProps) {
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       {products.map((product) => {
-        const inCartQty = quantities[product.sku] ?? 0;
-        const remaining = product.stock - inCartQty;
-        const isDisabled = product.stock <= 0 || remaining <= 0;
-
+        const inCart = quantityOf(product);
         return (
-          <Card key={product.id} className="flex flex-col justify-between">
-            <CardHeader className="pb-3">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="font-mono text-xs text-muted-foreground">{product.sku}</p>
-                  <CardTitle className="mt-0.5 text-base">{product.name}</CardTitle>
-                  <CardDescription>{product.category.name}</CardDescription>
-                </div>
+          <Card key={product.id} className="justify-between">
+            <CardHeader>
+              <CardTitle className="break-words">{product.name}</CardTitle>
+              <CardDescription>
+                {product.sku} · {product.category.name}
+              </CardDescription>
+              <CardAction>
                 <StockStatusBadge
                   status={product.stock_status}
                   stock={product.stock}
                   showQuantity
                 />
-              </div>
+              </CardAction>
             </CardHeader>
-            <CardContent className="flex items-center justify-between pt-0">
-              <span className="text-base font-semibold">{formatMoney(product.unit_price)}</span>
+            <CardContent className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-base font-semibold tabular-nums">
+                {formatMoney(product.unit_price)}
+              </span>
               <Button
-                type="button"
-                size="sm"
-                disabled={isDisabled}
+                disabled={disabled || inCart >= product.stock}
+                aria-label={`Add ${product.name}`}
                 onClick={() => onAdd(product)}
               >
-                <Plus className="mr-1 h-4 w-4" />
-                {inCartQty > 0 ? `Add (${inCartQty} in cart)` : "Add"}
+                <Plus />
+                {inCart > 0 ? `Add (${inCart} in cart)` : "Add"}
               </Button>
             </CardContent>
           </Card>

@@ -12,3 +12,18 @@ export function matchesProduct(product: SearchableProduct, search: string): bool
     value.toLowerCase().includes(text),
   );
 }
+
+/** The product with exactly this barcode or SKU, as typed by a barcode scanner. */
+export function findByCode<Product extends SearchableProduct>(
+  products: Product[],
+  code: string,
+): Product | undefined {
+  const text = code.trim().toLowerCase();
+  if (!text) {
+    return undefined;
+  }
+  return (
+    products.find(({ barcode }) => barcode.toLowerCase() === text) ??
+    products.find(({ sku }) => sku.toLowerCase() === text)
+  );
+}

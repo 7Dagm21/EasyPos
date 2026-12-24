@@ -28,22 +28,21 @@ Browser ──► Nginx (:80) / Vite Dev (:5173)
 | :--- | :--- | :--- | :--- |
 | **1** | Authentication & accounts | Merged (PR #4, #5); rebuilt in step 3 (PR #8) | Done |
 | **2** | Product catalog & inventory | Merged (PR #3); access-control defects fixed in step 1 (PR #6); pages rebuilt in step 4 (PR #9) | Done |
-| **3** | Point of sale & checkout | Core flow works, with products in pages | **Next:** restyle, barcode entry, optional customer name |
+| **3** | Point of sale & checkout | Rebuilt in step 5 | Review step 5 |
 | **4** | Receipts & reports | A 50-row sales list, today's totals, and 14-day sales charts exist | Receipt search/details, print, reports, CSV |
 | **5** | Dashboard, shifts & integration | Layout, role-aware navigation (PR #7), and overview charts (PR #9) merged | Shifts, help page, integration tests |
 
 - The screens in this repository already read live data from the API. No sample operational data remains in `frontend/src`. There are no demo accounts: people sign up, and `seed_data --username <name>` can add sample products to their store.
-- All 96 backend tests pass on SQLite. The API, inventory, and reconciliation tests were also run on PostgreSQL during step 4.
+- All 103 backend tests pass; the one for competing checkouts needs PostgreSQL, so CI, which uses SQLite, skips it. The checkout, API, inventory, and reconciliation tests were also run on PostgreSQL during step 5.
 - The frontend has no working automated tests: `npm test` calls Jest without TypeScript support, and CI runs only the build.
 
 ### What's left
-Four of the nine steps are done. In build order:
+Four of the nine steps are merged, and step 5 (checkout) is ready for review. Then, in build order:
 
-1. **Checkout (next):** restyle point of sale, scan barcodes, optional customer name, current stock limits in the cart, and tests for competing checkouts.
-2. **Receipts:** search past sales, open one, and print it.
-3. **Shifts:** open and close a cash drawer, and compare expected with counted cash.
-4. **Reports:** sales report for a date range, CSV export, store timezone, and the finished overview (current shift and recent sales).
-5. **Help and release:** help page, working frontend tests in CI, the full scenario on the production stack, the three SCM documents (still empty), and release `EPOS-BL-001`.
+1. **Receipts (next):** search past sales, open one, and print it.
+2. **Shifts:** open and close a cash drawer, and compare expected with counted cash.
+3. **Reports:** sales report for a date range, CSV export, store timezone, and the finished overview (current shift and recent sales).
+4. **Help and release:** help page, working frontend tests in CI, the full scenario on the production stack, the three SCM documents (still empty), and release `EPOS-BL-001`.
 
 Section 6 has the details of each.
 
@@ -56,7 +55,7 @@ One developer builds everything, so work top to bottom. Each step belongs to one
 | **2** | 5 | `app-layout` | Theme, shared components, top bar, sidebar, footer, profile menu | 5.3–5.5 | Merged (PR #7) |
 | **3** | 1 | `account-and-settings` | Rebuild authentication; settings pages; restyle sign-in pages; no demo accounts | 5.6, 5.7, 6.1 | Merged (PR #8) |
 | **4** | 2 | `products-and-inventory` | Restyle products and inventory; hide edit actions from cashiers; move `apps/inventory/services.py` into models and managers; category pages; charts | 5.7, 6.2 | Merged (PR #9) |
-| **5** | 3 | `checkout` | Restyle point of sale; barcode entry; optional customer name | 5.7, 6.3 | **Next** |
+| **5** | 3 | `checkout` | Restyle point of sale; barcode entry; optional customer name | 5.7, 6.3 | Ready for review |
 | **6** | 4 | `receipts` | Receipt search, details, and print | 6.4 | |
 | **7** | 5 | `shifts` | Open and close a cash drawer | 6.5 | |
 | **8** | 4 | `reports` | Sales report, CSV, and the finished overview page | 5.7, 6.4 | |
@@ -92,7 +91,7 @@ EasyPOS is a small-to-medium university project: a complete, working point-of-sa
 | Product / SKU | `sku` and `barcode` (unique per workspace), `description`, `unit_price`, `is_active` | None | 2 |
 | Category | `workspace`, `name`, `slug` (unique per workspace) | None | 2 |
 | Stock quantity | `Product.stock`, `low_stock_threshold`, `StockMovement` | None | 2 |
-| Sale | `workspace`, `receipt_number`, `cashier`, `total`, `currency`, `payment_method`, `created_at` | Add `customer_name` (optional text; blank means walk-in) and `shift` (nullable) | 3, 5 |
+| Sale | `workspace`, `receipt_number`, `cashier`, `total`, `currency`, `payment_method`, `created_at` | `customer_name` added (blank means walk-in). Add `shift` (nullable) | 3, 5 |
 | Sale items | `sku`, `product_name`, `quantity`, `unit_price`, `subtotal`, copied at time of sale | None | 3 |
 | Receipt | The `Sale` record, identified by `receipt_number` | No separate table | 4 |
 | Shift | — | `CashierShift` (section 6.5) | 5 |
@@ -102,7 +101,7 @@ Only completed sales are saved, so every saved sale is paid. Receipts show "Paid
 ### Rules
 1. **Workspace scoping:** every query for store data filters by `get_user_workspace(request.user)`. Another store's record returns `404`, or a validation error when named in a request body.
 2. **Roles are enforced on the server** with `require_workspace_roles()`. Hiding a button is only a convenience.
-3. **Checkout deducts stock one way:** lock the products with `select_for_update()`, validate every line, create the `Sale`, then call `StockMovement.objects.record_sale()`, all inside one `transaction.atomic()`. Any failure leaves both stock and sales unchanged.
+3. **Checkout deducts stock one way:** `Sale.objects.checkout()` locks the products with `select_for_update()`, validates every line, creates the `Sale`, then calls `StockMovement.objects.record_sale()`, all inside one `transaction.atomic()`. Any failure leaves both stock and sales unchanged.
 4. **Stock changes only through `StockMovement.objects`** (`adjust()` and `record_sale()`), and each one writes a `StockMovement`. Sale movements store the receipt number in `reference`.
 5. **Receipts and reports read `Sale` and `SaleItem`.** Never recalculate past sales from current product prices.
 6. **Day boundaries use the store's timezone.** `TIME_ZONE` is `UTC` today, so "today" starts at 03:00 in Addis Ababa. Change it to `Africa/Addis_Ababa` with the reports work.
@@ -276,11 +275,11 @@ These pages replace `profile.tsx` and `workspace.tsx`. Their API calls moved fro
 - [x] Product search, cart, quantity controls, totals, and payment method.
 - [x] Products shown in pages of 10.
 - [x] Server rejects sold-out or insufficient stock; stock changes only when checkout succeeds.
-- [ ] Restyle the point-of-sale page (section 5.7).
-- [ ] Barcode entry: an exact barcode match plus Enter adds the item and clears the field, which also suits USB scanners. Search already matches barcodes.
-- [ ] Optional customer name field in the cart, saved on the sale and shown on the receipt.
-- [ ] Refresh cart stock limits when product data changes. The cart currently keeps the stock level from when the item was added.
-- [ ] Tests: two checkouts competing for the last unit (on PostgreSQL, because SQLite ignores row locks), and a failed multi-item checkout that leaves all stock unchanged.
+- [x] Restyle the point-of-sale page (section 5.7).
+- [x] Barcode entry: an exact barcode or SKU match plus Enter adds the item and clears the field, which also suits USB scanners. Search already matches barcodes.
+- [x] Optional customer name field in the cart, saved on the sale and shown on the receipt.
+- [x] The cart follows price and stock changes, and marks products that have run out.
+- [x] Tests: checkouts competing for the last unit (on PostgreSQL, because SQLite ignores row locks), and a failed multi-item checkout that leaves all stock unchanged.
 
 **Done when:** a cashier can scan products and check out; stock never goes negative; and a failed checkout records nothing.
 

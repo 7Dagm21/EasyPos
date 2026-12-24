@@ -1,10 +1,7 @@
 import { z } from "zod";
-
-export const PAYMENT_METHOD_VALUES = ["cash", "card", "mobile"] as const;
+import { PAYMENT_METHODS } from "@/lib/payment-methods";
 
 export const checkoutSchema = z.object({
-  items: z
-    .array(z.object({ sku: z.string().min(1), quantity: z.number().int().min(1) }))
-    .min(1, "Add at least one item to the cart."),
-  payment_method: z.enum(PAYMENT_METHOD_VALUES),
+  customer_name: z.string().trim().max(100, "Use at most 100 characters."),
+  payment_method: z.enum(PAYMENT_METHODS.map(({ value }) => value)),
 });

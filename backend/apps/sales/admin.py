@@ -11,7 +11,7 @@ class SaleItemInline(admin.TabularInline):
 
 @admin.register(Sale)
 class SaleAdmin(admin.ModelAdmin):
-    list_display = ("receipt_number", "cashier", "payment_method", "total", "currency", "created_at")
+    list_display = ("receipt_number", "cashier", "customer_name", "payment_method", "total", "currency", "created_at")
     list_filter = ("payment_method", "created_at")
-    search_fields = ("receipt_number", "cashier__username")
+    search_fields = ("receipt_number", "customer_name", "cashier__username")
     inlines = [SaleItemInline]
