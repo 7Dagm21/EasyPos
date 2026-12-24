@@ -26,9 +26,9 @@ frontend/
     │   └── ...              # health.ts, stock-status.ts, utils.ts
     └── routes/
         ├── __root.tsx       # Layout and auth guard (PUBLIC_PATHS)
-        ├── -layout/         # Sidebar, top bar, user menu; navigation.ts lists pages and roles
+        ├── -layout/         # Header, sidebars, footer (centered with components/container.tsx); navigation.ts lists pages and roles
         ├── index.tsx        # Overview; its components live in -dashboard/
-        └── <feature>/       # login, products, inventory, checkout, reconciliation
+        └── <feature>/       # login, products, inventory, checkout, reconciliation, settings
             ├── index.tsx    # Route config and page composition
             ├── -api.ts      # apiFetch calls
             ├── -schema.ts   # Zod schemas for search params and form input

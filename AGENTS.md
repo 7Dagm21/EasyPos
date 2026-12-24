@@ -8,8 +8,8 @@ Instructions and conventions for AI coding agents and developers working in **Ea
   - `backend/apps/`: `accounts`, `inventory`, `sales`, `reconciliation`
   - `backend/tests/`: Python `unittest` & DRF `APITestCase` suites
 - `frontend/`: React 18 + TypeScript + Vite 6 + TanStack Router + TanStack Query + Tailwind CSS v4 + shadcn/ui
-  - `frontend/src/routes/<feature>/`: One folder per feature (`login`, `products`, `inventory`, `checkout`, `reconciliation`), holding its route and its layers
-  - `frontend/src/routes/-layout/`: Sidebar, top bar, and `navigation.ts`, the one list of pages and the roles allowed to open them
+  - `frontend/src/routes/<feature>/`: One folder per feature (`login`, `products`, `inventory`, `checkout`, `reconciliation`, `settings`), holding its route and its layers
+  - `frontend/src/routes/-layout/`: Header, sidebar, footer, and `navigation.ts`, the one list of pages and the roles allowed to open them
   - `frontend/src/components/`: Components shared by 2+ features; `components/ui/` holds shadcn/ui (`@/*` path alias)
   - `frontend/src/lib/`: Native `fetch` client (`api-client.ts`), query key roots (`query-keys.ts`) & shared helpers
   - `frontend/src/auth/`: Session storage & `AuthContext`

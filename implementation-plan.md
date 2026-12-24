@@ -26,7 +26,7 @@ Browser ──► Nginx (:80) / Vite Dev (:5173)
 
 | Module | Area | Status | Next step |
 | :--- | :--- | :--- | :--- |
-| **1** | Authentication & accounts | Merged (PR #4, #5) | Move profile and workspace into the new settings pages |
+| **1** | Authentication & accounts | Merged (PR #4, #5) | Restyle the sign-in pages |
 | **2** | Product catalog & inventory | Merged (PR #3); access-control defects fixed in step 1 | Restyle the pages |
 | **3** | Point of sale & checkout | Core flow works | Barcode entry, optional customer name |
 | **4** | Receipts & reports | Only a 50-row sales list and today's totals exist | Receipt search/details, print, reports, CSV |
@@ -41,9 +41,9 @@ One developer builds everything, so work top to bottom. Each step belongs to one
 
 | # | Module | Branch (`johngech/…`) | Work | Details | Status |
 | :---: | :---: | :--- | :--- | :--- | :--- |
-| **1** | 2 | `inventory-security` | Fix access control; give each store its own categories and barcodes | 6.2 | Ready for review |
-| **2** | 5 | `app-layout` | Theme, shared components, sidebar, top bar, profile menu | 5.3–5.5 | Ready for review |
-| **3** | 1 | `account-and-settings` | Settings pages (profile, security, store, team); restyle sign-in pages | 5.6, 5.7 | |
+| **1** | 2 | `inventory-security` | Fix access control; give each store its own categories and barcodes | 6.2 | Merged (PR #6) |
+| **2** | 5 | `app-layout` | Theme, shared components, top bar, sidebar, footer, profile menu | 5.3–5.5 | Ready for review |
+| **3** | 1 | `account-and-settings` | Settings pages (profile, security, store, team); restyle sign-in pages | 5.6, 5.7 | Settings ready for review; sign-in pages left |
 | **4** | 2 | `products-and-inventory` | Restyle products and inventory; hide edit actions from cashiers | 5.7, 6.2 | |
 | **5** | 3 | `checkout` | Restyle point of sale; barcode entry; optional customer name | 5.7, 6.3 | |
 | **6** | 4 | `receipts` | Receipt search, details, and print | 6.4 | |
@@ -115,9 +115,9 @@ Only completed sales are saved, so every saved sale is paid. Receipts show "Paid
 EasyPOS is a complete store management system, not a demo. Each screen should make its purpose and next action obvious, and show only real data.
 
 ### 5.1 Design direction
-The reference screenshots are in `frontend/.design/`, which is deliberately gitignored. This section is the written version of what to build.
+The layout follows section 5.2, not the reference screenshots. The screenshots are in `frontend/.design/`, which is deliberately gitignored. This section is the written version of what to build.
 
-**Keep from the references:** left sidebar with grouped links, blue primary color on a light gray canvas, white bordered cards, page title with one main action, colored stock-status labels, and a separate account area.
+**Keep from the references:** one primary color on a light canvas, white bordered cards, page title with one main action, colored stock-status labels, and a separate account area.
 
 **Do not copy:**
 
@@ -130,59 +130,70 @@ The reference screenshots are in `frontend/.design/`, which is deliberately giti
 | "Store is open", registers, scheduled shifts | The signed-in user's real shift status; the other two are out of scope |
 | Tax at 8% | No tax line until the team agrees on tax rules |
 | Card brand and last digits | Payment method only: cash, card, or mobile money |
-| Profile in both the sidebar and top bar; Help listed twice | One profile menu (top right) and one Help link (sidebar) |
+| Profile in both the sidebar and top bar; Help listed twice | One profile menu (top right) and one Help link (footer) |
 | Serif headings on account pages, very small pale text | Geist everywhere; body text at least 14px, supporting text at least 12px, WCAG AA contrast |
 | Account pages outside the main layout | Settings pages inside the same shell |
 | Charts and card rows that leave empty space | Content fills its grid at every screen size |
 
-### 5.2 Navigation map
+### 5.2 Layout and navigation
 
-| Group | Link | Route | Visible to |
+```text
+[ logo                                               avatar v ]
+[ sidebar tabs ] [               page                         ]
+[ footer                                                      ]
+```
+
+The top bar holds the logo, which links to the overview, and the profile menu. The sidebar shows the store pages as grouped vertical tabs. Account settings, opened from the profile menu, replace it with their own tabs, without a border. On phones, the tabs become a scrolling row above the page.
+
+| Group | Tab | Route | Visible to |
 | :--- | :--- | :--- | :--- |
-| — | Overview | `/` | Everyone |
+| Logo | Overview | `/` | Everyone |
 | **Sell** | Point of sale | `/checkout` | Everyone |
 | | Receipts | `/receipts` | Everyone |
 | | Shifts | `/shifts` | Everyone (cashiers see their own) |
+| | Reports | `/reports` | Owner, manager |
 | **Stock** | Products | `/products` | Everyone (cashiers read only) |
 | | Inventory, with a low-stock count | `/inventory` | Everyone (cashiers read only) |
-| **Manage** | Reports | `/reports` | Owner, manager |
+| **Account settings** | Profile | `/settings/profile` | Everyone |
+| | Security | `/settings/security` | Everyone |
+| | Store | `/settings/store` | Owner |
 | | Team | `/settings/team` | Owner, manager |
-| | Store settings | `/settings/store` | Owner |
-| Bottom | Help | `/help` | Everyone |
 
-- **Profile menu (top right):** name, email, and role, then Profile, Security, and Sign out.
-- **Old routes:** remove `/profile` and `/workspace` when settings replace them, and `/reconciliation` when receipts and reports replace it.
+- **Profile menu (top right):** name and email linking to the profile, then Account Settings and Sign out.
+- **Above the sidebar:** the signed-in user's avatar, name, and email, linking to their profile. Phones use the profile menu instead.
+- **Footer:** store name, and a link to Help (`/help`) once it exists.
+- **Old routes:** `/settings/*` replaced `/profile` and `/workspace`. Remove `/reconciliation` when receipts and reports replace it.
 - Show a link only when its page exists.
 
 ### 5.3 Theme
-- [x] Replace the neutral gray tokens in `frontend/src/index.css` with the new palette. Starting values: primary `#2259DB`, canvas `#F7F8FC`, card `#FFFFFF`, text `#1F2937`. Also set the matching `--sidebar-*`, `--ring`, and `--chart-*` tokens.
+- [x] Replace the neutral gray tokens in `frontend/src/index.css` with the new palette. Starting values: white top bar, primary teal `#0F766E`, very light teal `#E9F8F5` for the current tab, canvas `#F8F9FA`, card `#FFFFFF`, text `#1C2B2A`. Also set the matching `--ring`, and `--chart-*` tokens.
 - [x] Add `success` and `warning` tokens so stock and shift labels stop using one-off colors.
 - [x] Use tokens only in components; no hard-coded colors.
 - [x] Light mode only.
 
 ### 5.4 Shared components (`frontend/src/components/`)
-- [x] Add the shadcn/ui components needed: sidebar (with the parts it depends on) and avatar.
+- [x] Add the shadcn/ui components needed: avatar and skeleton.
 - [x] Build `PageHeader` (title, description, main action), `StatCard`, `EmptyState`, and `ErrorState`.
 - [ ] Every page has loading, empty, error, and success states. Destructive actions ask for confirmation. (Finish as each page is restyled.)
 
 ### 5.5 App shell
-- [x] Replace `app-header.tsx` with the sidebar, top bar, and user menu in `routes/-layout/`, rendered from `routes/__root.tsx` for signed-in pages only.
-- [x] Define links and their allowed roles in one list, used by both the sidebar and the route guards.
-- [x] Sidebar opens as a drawer on small screens, using the shadcn/ui default behavior.
+- [x] Build the header, sidebar, and footer in `routes/-layout/`, rendered from `routes/__root.tsx` for signed-in pages only.
+- [x] Define links and their allowed roles in one list, used by the sidebar and the route guards.
+- [x] The tabs are a compact group beside the page, always visible, and everything is centered in one block.
 - [x] Remove the "API OK" label; show a banner only when the server is unreachable.
-- [x] Sign-in, registration, and password pages use a separate centered layout without the sidebar.
+- [x] Sign-in, registration, and password pages use a separate centered layout without the navigation.
 - [x] Mark the current page, and keep links and menus usable by keyboard.
 
 ### 5.6 Settings area (`routes/settings/`)
 
 | Page | Contents | API |
 | :--- | :--- | :--- |
-| `/settings/profile` | Name and email; changing the email requires verifying it again | Exists |
-| `/settings/security` | Change password, sign out | Exists |
+| `/settings/profile` | Name and email; a changed email is verified on the same page | Exists |
+| `/settings/security` | Change password | Exists |
 | `/settings/store` | Store name and description | Exists |
 | `/settings/team` | Add members, change roles, remove members | Exists |
 
-This splits today's `profile.tsx` (275 lines) and `workspace.tsx` (379 lines) into focused pages. Their API calls move from `lib/api-client.ts` into `settings/-api.ts` and `-queries.ts`. No backend work is needed.
+These pages replace `profile.tsx` and `workspace.tsx`. Their API calls moved from `lib/api-client.ts` into `settings/-api.ts` and `-queries.ts`. No backend work is needed.
 
 ### 5.7 Page redesign
 
@@ -205,9 +216,9 @@ This splits today's `profile.tsx` (275 lines) and `workspace.tsx` (379 lines) in
 ### 6.1 Module 1 — Authentication and Accounts
 - [x] Sign-up with email OTP, sign-in, sign-out with refresh-token blacklisting, and password reset.
 - [x] Protected pages: every route needs sign-in unless listed in `PUBLIC_PATHS`.
-- [x] Profile editing and password change (`/profile`).
-- [x] Private workspace, member management, and roles (`/workspace`).
-- [ ] Build the settings area (section 5.6); no navigation link reaches `/profile` or `/workspace` today.
+- [x] Profile editing and password change.
+- [x] Private workspace, member management, and roles.
+- [x] Build the settings area (section 5.6), opened from the profile menu.
 - [ ] Restyle the sign-in, registration, verification, and password pages (section 5.7).
 
 **Done when:** a new user can register, verify, sign in, edit their profile, change their password, and add a cashier using only on-screen navigation.
