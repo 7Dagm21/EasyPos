@@ -1,6 +1,8 @@
 import {
+  Archive,
   Boxes,
   ChartColumn,
+  FolderOpen,
   KeyRound,
   type LucideIcon,
   Package,
@@ -22,6 +24,8 @@ export interface NavPage {
     | "/dashboard/checkout"
     | "/dashboard/reconciliation"
     | "/dashboard/products"
+    | "/dashboard/products/categories"
+    | "/dashboard/products/archived"
     | "/dashboard/inventory"
     | "/settings/profile"
     | "/settings/security"
@@ -57,7 +61,19 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     label: "Stock",
     pages: [
       { to: "/dashboard/products", label: "Products", icon: Package },
+      {
+        to: "/dashboard/products/categories",
+        label: "Categories",
+        icon: FolderOpen,
+        roles: MANAGERS,
+      },
       { to: "/dashboard/inventory", label: "Inventory", icon: Boxes },
+      {
+        to: "/dashboard/products/archived",
+        label: "Archived products",
+        icon: Archive,
+        roles: MANAGERS,
+      },
     ],
   },
 ];
@@ -96,9 +112,15 @@ export function visibleGroups(
   })).filter((group) => group.pages.length > 0);
 }
 
-export function canOpenPath(pathname: string, role: UserRole | null | undefined): boolean {
-  const page = [...NAV_GROUPS, ...SETTINGS_GROUPS]
+/** The listed page a path belongs to. The longest match wins, because pages can be nested. */
+export function findPage(pathname: string): NavPage | undefined {
+  return [...NAV_GROUPS, ...SETTINGS_GROUPS]
     .flatMap((group) => group.pages)
-    .find(({ to }) => pathname === to || pathname.startsWith(`${to}/`));
+    .filter(({ to }) => pathname === to || pathname.startsWith(`${to}/`))
+    .sort((a, b) => b.to.length - a.to.length)[0];
+}
+
+export function canOpenPath(pathname: string, role: UserRole | null | undefined): boolean {
+  const page = findPage(pathname);
   return !page || isAllowed(page, role);
 }

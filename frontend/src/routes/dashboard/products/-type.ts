@@ -1,15 +1,12 @@
 import type { z } from "zod";
 import type { StockStatus } from "@/lib/stock-status";
-import type {
-  categorySchema,
-  productCreateSchema,
-  productSearchSchema,
-  productUpdateSchema,
-} from "./-schema";
+import type { categorySchema, productSchema, productSearchSchema } from "./-schema";
 
 export type ProductSearch = z.infer<typeof productSearchSchema>;
-export type ProductCreateInput = z.infer<typeof productCreateSchema>;
-export type ProductUpdateInput = z.infer<typeof productUpdateSchema>;
+export type ProductCreateInput = z.infer<typeof productSchema>;
+export type ProductUpdateInput = Partial<Omit<ProductCreateInput, "sku" | "stock">> & {
+  is_active?: boolean;
+};
 export type CategoryInput = z.infer<typeof categorySchema>;
 
 export interface CategorySummary {
@@ -32,12 +29,12 @@ export interface Product {
   sku: string;
   barcode: string;
   name: string;
+  description: string;
   category: CategorySummary;
   unit_price: number;
   stock: number;
   low_stock_threshold: number;
   stock_status: StockStatus;
-  stock_status_label: string;
   is_active: boolean;
   updated_at: string;
 }
@@ -45,6 +42,5 @@ export interface Product {
 export interface ProductFilters {
   search?: string;
   category?: string;
-  stockStatus?: StockStatus;
   includeInactive?: boolean;
 }

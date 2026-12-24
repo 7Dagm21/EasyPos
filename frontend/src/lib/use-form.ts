@@ -67,14 +67,14 @@ export function useForm<Values extends Record<string, string>, Output>({
     }
   }
 
-  /** Props for a FormField or PasswordField. */
+  /** Props for a FormField, PasswordField, or TextareaField. */
   function field(name: keyof Values & string) {
     return {
       id: name,
       name,
       value: values[name],
       error: errors[name],
-      onChange: (event: ChangeEvent<HTMLInputElement>) =>
+      onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
         setValue(name, event.target.value as Values[typeof name]),
     };
   }

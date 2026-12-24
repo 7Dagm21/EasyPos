@@ -3,6 +3,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Plus, Store } from "lucide-react";
 import { useState } from "react";
 import { useAuth } from "@/auth/AuthContext";
+import { canManageStore } from "@/auth/roles";
 import { ErrorState } from "@/components/error-state";
 import { FormStatus } from "@/components/form-status";
 import { PageHeader } from "@/components/page-header";
@@ -22,7 +23,7 @@ export const Route = createFileRoute("/settings/workspaces/")({
 function WorkspacesPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const canCreate = user?.role === "owner" || user?.role === "manager";
+  const canCreate = canManageStore(user);
   const [isCreating, setIsCreating] = useState(false);
   const { data: workspaces, error, refetch } = useQuery(workspacesQueryOptions());
 

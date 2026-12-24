@@ -11,6 +11,7 @@ import {
   updateProduct,
 } from "./-api";
 import type {
+  Category,
   CategoryInput,
   Product,
   ProductCreateInput,
@@ -23,7 +24,6 @@ export const productsQueryOptions = (filters: ProductFilters = {}) => {
   const normalized: ProductFilters = {
     search: filters.search?.trim() || undefined,
     category: filters.category?.trim() || undefined,
-    stockStatus: filters.stockStatus,
     includeInactive: filters.includeInactive || undefined,
   };
   return queryOptions({
@@ -33,11 +33,25 @@ export const productsQueryOptions = (filters: ProductFilters = {}) => {
   });
 };
 
+/** One product, archived or not. Undefined when the store has no such product. */
+export const productQueryOptions = (id: string) =>
+  queryOptions({
+    ...productsQueryOptions({ includeInactive: true }),
+    select: (products: Product[]) => products.find((product) => String(product.id) === id),
+  });
+
 export const categoriesQueryOptions = () =>
   queryOptions({
     queryKey: queryKeys.categories,
     queryFn: fetchCategories,
     staleTime: 30_000,
+  });
+
+/** One category. Undefined when the store has no such category. */
+export const categoryQueryOptions = (id: string) =>
+  queryOptions({
+    ...categoriesQueryOptions(),
+    select: (categories: Category[]) => categories.find((category) => String(category.id) === id),
   });
 
 export function useCreateProduct() {

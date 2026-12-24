@@ -1,10 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
+import { DailySalesChart } from "@/components/daily-sales-chart";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { SalesTable } from "./-components/sales-table";
 import { SummaryCards } from "./-components/summary-cards";
-import { reconciliationSummaryQueryOptions, salesQueryOptions } from "./-queries";
+import {
+  dailySalesQueryOptions,
+  reconciliationSummaryQueryOptions,
+  salesQueryOptions,
+} from "./-queries";
 
 export const Route = createFileRoute("/dashboard/reconciliation/")({
   loader: async ({ context: { queryClient } }) => {
@@ -23,6 +28,7 @@ function ReconciliationPage() {
     reconciliationSummaryQueryOptions(),
   );
   const { data: sales = [], isPending: salesPending, error: salesError } = useQuery(salesQueryOptions());
+  const daily = useQuery(dailySalesQueryOptions());
 
   return (
     <div className="space-y-6">
@@ -31,6 +37,12 @@ function ReconciliationPage() {
       {summaryError && <p className="text-sm text-destructive">{summaryError.message}</p>}
 
       <SummaryCards summary={summary} isPending={summaryPending} />
+
+      <DailySalesChart
+        days={daily.data}
+        error={daily.error}
+        onRetry={() => void daily.refetch()}
+      />
 
       <Card>
         <CardHeader>

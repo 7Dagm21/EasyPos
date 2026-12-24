@@ -1,13 +1,13 @@
 import { Link } from "@tanstack/react-router";
-import { Archive, History, MoreHorizontal, Pencil, RotateCcw, ScanBarcode } from "lucide-react";
+import { MoreHorizontal } from "lucide-react";
 import { StockStatusBadge } from "@/components/stock-status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
@@ -18,108 +18,102 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { cn, formatMoney } from "@/lib/utils";
+import { formatMoney } from "@/lib/utils";
 import type { Product } from "../-type";
 
 interface ProductTableProps {
   products: Product[];
-  onEdit: (product: Product) => void;
-  onToggleArchived: (product: Product) => void;
+  /** Leave out for cashiers, who can only look. */
+  onArchive?: (product: Product) => void;
 }
 
-export function ProductTable({ products, onEdit, onToggleArchived }: ProductTableProps) {
+export function ProductTable({ products, onArchive }: ProductTableProps) {
   return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>SKU / Barcode</TableHead>
-          <TableHead>Product</TableHead>
-          <TableHead>Category</TableHead>
-          <TableHead className="text-right">Price</TableHead>
-          <TableHead className="text-right">On Hand</TableHead>
-          <TableHead>Availability</TableHead>
-          <TableHead className="text-right">Actions</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {products.map((product) => (
-          <TableRow key={product.id} className={cn(!product.is_active && "opacity-60")}>
-            <TableCell>
-              <div className="font-mono text-xs font-semibold">{product.sku}</div>
-              {product.barcode && (
-                <div className="mt-0.5 flex items-center gap-1 font-mono text-[11px] text-muted-foreground">
-                  <ScanBarcode className="size-3" />
-                  <span>{product.barcode}</span>
-                </div>
-              )}
-            </TableCell>
-            <TableCell>
-              <div className="flex items-center gap-2 font-medium">
-                <span>{product.name}</span>
-                {!product.is_active && <Badge variant="outline">Archived</Badge>}
-              </div>
-              <div className="text-xs text-muted-foreground tabular-nums">
-                Reorder alert &le; {product.low_stock_threshold}
-              </div>
-            </TableCell>
-            <TableCell>
-              <Badge variant="secondary" className="font-normal">
-                {product.category.name}
-              </Badge>
-            </TableCell>
-            <TableCell className="text-right font-medium tabular-nums">
-              {formatMoney(product.unit_price)}
-            </TableCell>
-            <TableCell className="text-right font-mono font-semibold tabular-nums">
-              {product.stock}
-            </TableCell>
-            <TableCell>
-              <StockStatusBadge status={product.stock_status} />
-            </TableCell>
-            <TableCell className="text-right">
-              <div className="inline-flex items-center gap-1">
-                <Button size="xs" variant="outline" onClick={() => onEdit(product)}>
-                  <Pencil className="mr-1 size-3" />
-                  Edit
-                </Button>
-
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button size="icon-xs" variant="ghost" aria-label="More actions">
-                      <MoreHorizontal className="size-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-44">
-                    <DropdownMenuItem asChild>
-                      <Link to="/dashboard/inventory" search={{ tab: "history", sku: product.sku }}>
-                        <History className="size-3.5" />
-                        View Stock History
-                      </Link>
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem
-                      variant={product.is_active ? "destructive" : "default"}
-                      onClick={() => onToggleArchived(product)}
-                    >
-                      {product.is_active ? (
-                        <>
-                          <Archive className="size-3.5" />
-                          Archive Product
-                        </>
-                      ) : (
-                        <>
-                          <RotateCcw className="size-3.5" />
-                          Restore Product
-                        </>
-                      )}
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </div>
-            </TableCell>
+    <Card className="py-0">
+      <Table>
+        <TableHeader>
+          <TableRow className="hover:bg-transparent">
+            <TableHead className="pl-4">Product</TableHead>
+            <TableHead className="hidden lg:table-cell">Barcode</TableHead>
+            <TableHead className="hidden md:table-cell">Category</TableHead>
+            <TableHead className="text-right">Price</TableHead>
+            <TableHead className="hidden pl-6 sm:table-cell">Stock</TableHead>
+            {onArchive && (
+              <TableHead className="w-12">
+                <span className="sr-only">Actions</span>
+              </TableHead>
+            )}
           </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+        </TableHeader>
+        <TableBody>
+          {products.map((product) => {
+            const stock = (
+              <StockStatusBadge status={product.stock_status} stock={product.stock} showQuantity />
+            );
+            return (
+              <TableRow key={product.id}>
+                <TableCell className="py-3 pl-4 break-words whitespace-normal">
+                  <p className="font-medium">
+                    <Link
+                      to="/dashboard/products/$productId"
+                      params={{ productId: String(product.id) }}
+                      className="rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      {product.name}
+                    </Link>{" "}
+                    {!product.is_active && <Badge variant="secondary">Archived</Badge>}
+                  </p>
+                  <p className="text-muted-foreground">{product.sku}</p>
+                  <div className="mt-1 sm:hidden">{stock}</div>
+                </TableCell>
+                <TableCell className="hidden text-muted-foreground tabular-nums lg:table-cell">
+                  {product.barcode || "None"}
+                </TableCell>
+                <TableCell className="hidden md:table-cell">{product.category.name}</TableCell>
+                <TableCell className="text-right font-medium tabular-nums">
+                  {formatMoney(product.unit_price)}
+                </TableCell>
+                <TableCell className="hidden pl-6 sm:table-cell">{stock}</TableCell>
+                {onArchive && (
+                  <TableCell className="pr-3 text-right">
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="icon" aria-label={`Actions for ${product.name}`}>
+                          <MoreHorizontal />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="w-44">
+                        <DropdownMenuItem asChild>
+                          <Link
+                            to="/dashboard/products/$productId/edit"
+                            params={{ productId: String(product.id) }}
+                          >
+                            Edit product
+                          </Link>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem asChild>
+                          <Link
+                            to="/dashboard/inventory"
+                            search={{ tab: "history", sku: product.sku }}
+                          >
+                            View stock history
+                          </Link>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          variant={product.is_active ? "destructive" : "default"}
+                          onSelect={() => onArchive(product)}
+                        >
+                          {product.is_active ? "Archive" : "Restore"}
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </TableCell>
+                )}
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
+    </Card>
   );
 }

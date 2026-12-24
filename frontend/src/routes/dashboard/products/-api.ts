@@ -16,9 +16,6 @@ export function fetchProducts(filters: ProductFilters = {}): Promise<Product[]> 
   if (filters.category) {
     params.set("category", filters.category);
   }
-  if (filters.stockStatus) {
-    params.set("stock_status", filters.stockStatus);
-  }
   if (filters.includeInactive) {
     params.set("include_inactive", "true");
   }
@@ -33,7 +30,7 @@ export function createProduct(input: ProductCreateInput): Promise<Product> {
   });
 }
 
-export function updateProduct(sku: string, input: Partial<ProductUpdateInput>): Promise<Product> {
+export function updateProduct(sku: string, input: ProductUpdateInput): Promise<Product> {
   return apiFetch<Product>(`/inventory/products/${encodeURIComponent(sku)}/`, {
     method: "PATCH",
     body: JSON.stringify(input),

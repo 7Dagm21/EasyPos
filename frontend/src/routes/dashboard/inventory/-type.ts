@@ -1,24 +1,24 @@
 import type { z } from "zod";
 import type { Product } from "@/routes/dashboard/products/-type";
-import type {
-  inventorySearchSchema,
-  MOVEMENT_TYPES,
-  stockCountSchema,
-  stockDeltaSchema,
-  stockIncreaseSchema,
-} from "./-schema";
+import type { STOCK_ACTIONS, stockChangeSchema } from "./-schema";
 
-export type InventorySearch = z.infer<typeof inventorySearchSchema>;
-export type InventoryTab = NonNullable<InventorySearch["tab"]>;
+export type StockAction = (typeof STOCK_ACTIONS)[number];
+export type StockChangeInput = z.infer<typeof stockChangeSchema>;
 
-export type MovementType = (typeof MOVEMENT_TYPES)[number];
-/** Movement types staff can record by hand. */
-export type AdjustmentType = Extract<MovementType, "receiving" | "restock" | "correction">;
+export type MovementType = "initial" | "receiving" | "restock" | "correction" | "sale";
 
-export type StockMovementCreateInput =
-  | z.infer<typeof stockIncreaseSchema>
-  | z.infer<typeof stockCountSchema>
-  | z.infer<typeof stockDeltaSchema>;
+export interface StockMovementCreateInput {
+  sku: string;
+  movement_type: Extract<MovementType, "receiving" | "restock" | "correction">;
+  /** Units to add. For receiving and restock. */
+  quantity?: number;
+  /** Exact count. For corrections. */
+  new_stock?: number;
+  /** Difference, which can be negative. For corrections. */
+  quantity_delta?: number;
+  reference: string;
+  reason: string;
+}
 
 export interface StockMovement {
   id: number;
@@ -34,9 +34,30 @@ export interface StockMovement {
   created_at: string;
 }
 
+export interface StockMovementPage {
+  count: number;
+  results: StockMovement[];
+}
+
 export interface StockMovementFilters {
   sku?: string;
+  search?: string;
   movementType?: MovementType;
+  /** Starts at 1. */
+  page: number;
+}
+
+/** Units added and removed on one day, "YYYY-MM-DD". */
+export interface DailyStock {
+  date: string;
+  units_in: number;
+  units_out: number;
+}
+
+export interface BestSeller {
+  product_id: number;
+  name: string;
+  units_sold: number;
 }
 
 export interface InventoryAlertsResponse {
