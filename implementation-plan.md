@@ -27,13 +27,13 @@ Browser ──► Nginx (:80) / Vite Dev (:5173)
 | Module | Area | Status | Next step |
 | :--- | :--- | :--- | :--- |
 | **1** | Authentication & accounts | Merged (PR #4, #5) | Move profile and workspace into the new settings pages |
-| **2** | Product catalog & inventory | Merged (PR #3), **with access-control defects** | Fix the defects in section 6.2 first |
+| **2** | Product catalog & inventory | Merged (PR #3); access-control defects fixed in step 1 | Restyle the pages |
 | **3** | Point of sale & checkout | Core flow works | Barcode entry, optional customer name |
 | **4** | Receipts & reports | Only a 50-row sales list and today's totals exist | Receipt search/details, print, reports, CSV |
 | **5** | Dashboard, shifts & integration | Basic dashboard and an outdated top-bar layout exist | New app shell, role-aware UI, shifts, help page, integration tests |
 
 - The screens in this repository already read live data from the API. No sample operational data remains in `frontend/src`; `seed_data` creates demo records in the database only.
-- All 31 backend tests pass, but they do not cover the inventory defects in section 6.2.
+- All 39 backend tests pass on SQLite and PostgreSQL, including the inventory isolation tests added in step 1.
 - The frontend has no working automated tests: `npm test` calls Jest without TypeScript support, and CI runs only the build.
 
 ### Build order
@@ -41,7 +41,7 @@ One developer builds everything, so work top to bottom. Each step belongs to one
 
 | # | Module | Branch (`johngech/…`) | Work | Details | Status |
 | :---: | :---: | :--- | :--- | :--- | :--- |
-| **1** | 2 | `module-2-inventory-isolation` | Fix access control; give each store its own categories and barcodes | 6.2 | In progress |
+| **1** | 2 | `module-2-inventory-isolation` | Fix access control; give each store its own categories and barcodes | 6.2 | Ready for review |
 | **2** | 5 | `module-5-app-shell` | Theme, shared components, sidebar, top bar, profile menu | 5.3–5.5 | |
 | **3** | 1 | `module-1-accounts` | Settings pages (profile, security, store, team); restyle sign-in pages | 5.6, 5.7 | |
 | **4** | 2 | `module-2-inventory-ui` | Restyle products and inventory; hide edit actions from cashiers | 5.7, 6.2 | |
@@ -78,8 +78,8 @@ EasyPOS is a small-to-medium university project: a complete, working point-of-sa
 | Record | Exists today | Planned change | Module |
 | :--- | :--- | :--- | :--- |
 | Workspace | `Workspace`, `WorkspaceMembership.role` (`owner`, `manager`, `cashier`) | None | 1 |
-| Product / SKU | `sku` (unique per workspace), `barcode`, `unit_price`, `is_active` | Make `barcode` unique per workspace, not globally | 2 |
-| Category | `name`, `slug` (global to all stores) | Add `workspace`; make `name` and `slug` unique per workspace | 2 |
+| Product / SKU | `sku` and `barcode` (unique per workspace), `unit_price`, `is_active` | None | 2 |
+| Category | `workspace`, `name`, `slug` (unique per workspace) | None | 2 |
 | Stock quantity | `Product.stock`, `low_stock_threshold`, `StockMovement` | None | 2 |
 | Sale | `workspace`, `receipt_number`, `cashier`, `total`, `currency`, `payment_method`, `created_at` | Add `customer_name` (optional text; blank means walk-in) and `shift` (nullable) | 3, 5 |
 | Sale items | `sku`, `product_name`, `quantity`, `unit_price`, `subtotal`, copied at time of sale | None | 3 |
@@ -217,16 +217,16 @@ This splits today's `profile.tsx` (275 lines) and `workspace.tsx` (379 lines) in
 - [x] Receiving, restock, and correction movements with history.
 - [x] In stock, Low stock, and Sold out labels, plus low-stock alerts.
 
-**Fix first. Each was reproduced against the current code:**
-- [ ] **Cross-store stock changes:** `apply_stock_adjustment()` finds products by SKU without a workspace filter, so a user can change another store's stock. If two stores share a SKU, it can adjust the wrong one.
-- [ ] **Cashiers can adjust stock:** `StockMovementViewSet` defines `create()` twice, and the second definition discards the role check.
-- [ ] **Stock history and alerts leak across stores:** `StockMovementViewSet.get_queryset()` and `InventoryAlertsView` are not workspace-scoped.
-- [ ] **Cashiers can rename and delete categories:** only category creation checks the role.
+**Access-control defects, fixed in step 1:**
+- [x] **Cross-store stock changes:** `apply_stock_adjustment()` found products by SKU without a workspace filter.
+- [x] **Cashiers could adjust stock:** a duplicate `create()` discarded the role check. All inventory writes now use `IsWorkspaceManagerOrReadOnly`.
+- [x] **Stock history and alerts leaked across stores.**
+- [x] **Cashiers could rename and delete categories.**
 
 **Then:**
 - [ ] Restyle the products and inventory pages (section 5.7), hiding edit actions from cashiers.
-- [ ] Scope categories and barcodes per workspace (section 4), with a data migration for existing rows and matching serializer checks.
-- [ ] Add regression tests for two stores sharing a SKU, and for cashier writes to stock and categories.
+- [x] Scope categories and barcodes per workspace, with a data migration for existing rows.
+- [x] Add regression tests for two stores sharing a SKU, and for cashier writes to stock and categories.
 
 **Done when:** no inventory endpoint reads or changes another store's data, cashier writes return `403`, and stock is unchanged after a refresh or when viewed by another user in the same store.
 
