@@ -1,13 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
+import { useLocation } from "@tanstack/react-router";
 import { WifiOff } from "lucide-react";
 import type { ReactNode } from "react";
 import { Brand } from "@/components/brand";
-import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
-import { TooltipProvider } from "@/components/ui/tooltip";
-import { fetchMyWorkspace } from "@/lib/api-client";
+import { Container } from "@/components/container";
 import { healthQueryOptions } from "@/lib/health";
-import { AppSidebar } from "./app-sidebar";
-import { UserMenu } from "./user-menu";
+import { storeQueryOptions } from "@/routes/settings/-queries";
+import { AppHeader } from "./app-header";
+import { AppSidebar, SettingsSidebar } from "./app-sidebar";
 
 function OfflineBanner() {
   const { isError } = useQuery({
@@ -29,45 +29,49 @@ function OfflineBanner() {
   );
 }
 
-function StoreName() {
-  const { data: store } = useQuery({
-    queryKey: ["auth", "workspace"],
-    queryFn: fetchMyWorkspace,
-    retry: false,
-  });
-  return <span className="truncate text-sm font-medium">{store?.name}</span>;
+function AppFooter() {
+  const { data: store } = useQuery(storeQueryOptions());
+  return (
+    <footer className="border-t bg-card text-sm text-muted-foreground">
+      <Container className="flex flex-wrap justify-between gap-x-6 gap-y-1 py-4">
+        <span>{store?.name}</span>
+        <span>EasyPOS {new Date().getFullYear()}</span>
+      </Container>
+    </footer>
+  );
 }
 
-/** Sidebar and top bar around every signed-in page. */
+/** Header, sidebar, page, and footer for every signed-in page. Settings pages have their own sidebar. */
 export function AppLayout({ children }: { children: ReactNode }) {
+  const isSettings = useLocation({
+    select: ({ pathname }) => pathname === "/settings" || pathname.startsWith("/settings/"),
+  });
   return (
-    <TooltipProvider>
-      <SidebarProvider defaultOpen={!document.cookie.includes("sidebar_state=false")}>
-        <AppSidebar />
-        <SidebarInset className="min-w-0">
-          <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-3 border-b bg-card px-4">
-            <SidebarTrigger />
-            <StoreName />
-            <div className="ml-auto">
-              <UserMenu />
-            </div>
-          </header>
-          <OfflineBanner />
-          <div className="mx-auto w-full max-w-7xl px-4 py-6 lg:px-8">{children}</div>
-        </SidebarInset>
-      </SidebarProvider>
-    </TooltipProvider>
+    <div className="flex min-h-svh flex-col">
+      <AppHeader />
+      <OfflineBanner />
+      <Container
+        size={isSettings ? "narrow" : "default"}
+        className="flex flex-1 flex-col gap-6 py-6 md:flex-row lg:gap-8 lg:py-8"
+      >
+        {isSettings ? <SettingsSidebar /> : <AppSidebar />}
+        <main className="min-w-0 flex-1">{children}</main>
+      </Container>
+      <AppFooter />
+    </div>
   );
 }
 
 /** Centered layout for sign-in, registration, and password pages. */
 export function AuthLayout({ children }: { children: ReactNode }) {
   return (
-    <main className="mx-auto min-h-svh max-w-6xl px-4 py-10">
-      <div className="flex justify-center">
-        <Brand />
-      </div>
-      {children}
+    <main className="min-h-svh py-10">
+      <Container>
+        <div className="flex justify-center">
+          <Brand />
+        </div>
+        {children}
+      </Container>
     </main>
   );
 }

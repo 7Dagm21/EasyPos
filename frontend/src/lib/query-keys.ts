@@ -8,6 +8,9 @@ export const queryKeys = {
   inventory: ["inventory"],
   sales: ["sales"],
   reconciliation: ["reconciliation"],
+  profile: ["profile"],
+  store: ["store"],
+  members: ["members"],
 } as const;
 
 /** Refresh everything derived from products, categories, or stock levels. */

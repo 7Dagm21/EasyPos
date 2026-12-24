@@ -1,18 +1,28 @@
 import {
   Boxes,
-  LayoutDashboard,
+  KeyRound,
   type LucideIcon,
   Package,
   ReceiptText,
   ShoppingCart,
   Store,
+  UserRound,
+  UsersRound,
 } from "lucide-react";
 import type { UserRole } from "@/auth/storage";
 
 const MANAGERS: readonly UserRole[] = ["owner", "manager"];
 
-export interface NavItem {
-  to: "/" | "/checkout" | "/products" | "/inventory" | "/reconciliation" | "/workspace";
+export interface NavPage {
+  to:
+    | "/checkout"
+    | "/reconciliation"
+    | "/products"
+    | "/inventory"
+    | "/settings/profile"
+    | "/settings/security"
+    | "/settings/store"
+    | "/settings/team";
   label: string;
   icon: LucideIcon;
   /** Roles that may open the page. Omit to allow everyone. */
@@ -20,48 +30,66 @@ export interface NavItem {
 }
 
 export interface NavGroup {
-  label?: string;
-  items: readonly NavItem[];
+  label: string;
+  pages: readonly NavPage[];
 }
 
-/** The only list of pages and their roles. The sidebar and the route guard both use it. */
+/**
+ * NAV_GROUPS and SETTINGS_GROUPS are the only lists of pages and their roles, used by the sidebars
+ * and the route guard. Home is not listed: the logo links to it and everyone may open it.
+ */
 export const NAV_GROUPS: readonly NavGroup[] = [
-  { items: [{ to: "/", label: "Overview", icon: LayoutDashboard }] },
-  { label: "Sell", items: [{ to: "/checkout", label: "Point of sale", icon: ShoppingCart }] },
+  {
+    label: "Sell",
+    pages: [
+      { to: "/checkout", label: "Point of sale", icon: ShoppingCart },
+      { to: "/reconciliation", label: "Daily sales", icon: ReceiptText, roles: MANAGERS },
+    ],
+  },
   {
     label: "Stock",
-    items: [
+    pages: [
       { to: "/products", label: "Products", icon: Package },
       { to: "/inventory", label: "Inventory", icon: Boxes },
     ],
   },
+];
+
+/** Account settings, opened from the profile menu. */
+export const SETTINGS_GROUPS: readonly NavGroup[] = [
   {
-    label: "Manage",
-    items: [
-      { to: "/reconciliation", label: "Daily sales", icon: ReceiptText, roles: MANAGERS },
-      { to: "/workspace", label: "Store & team", icon: Store, roles: MANAGERS },
+    label: "Your account",
+    pages: [
+      { to: "/settings/profile", label: "Profile", icon: UserRound },
+      { to: "/settings/security", label: "Security", icon: KeyRound },
+    ],
+  },
+  {
+    label: "Your store",
+    pages: [
+      { to: "/settings/store", label: "Store details", icon: Store, roles: ["owner"] },
+      { to: "/settings/team", label: "Team", icon: UsersRound, roles: MANAGERS },
     ],
   },
 ];
 
-export function isActivePath(pathname: string, to: string): boolean {
-  return to === "/" ? pathname === "/" : pathname === to || pathname.startsWith(`${to}/`);
+function isAllowed(page: NavPage, role: UserRole | undefined): boolean {
+  return !page.roles || (role !== undefined && page.roles.includes(role));
 }
 
-function isAllowed(item: NavItem, role: UserRole | undefined): boolean {
-  return !item.roles || (role !== undefined && item.roles.includes(role));
-}
-
-export function navGroupsFor(role: UserRole | undefined): NavGroup[] {
-  return NAV_GROUPS.map((group) => ({
+export function visibleGroups(
+  groups: readonly NavGroup[],
+  role: UserRole | undefined,
+): NavGroup[] {
+  return groups.map((group) => ({
     ...group,
-    items: group.items.filter((item) => isAllowed(item, role)),
-  })).filter((group) => group.items.length > 0);
+    pages: group.pages.filter((page) => isAllowed(page, role)),
+  })).filter((group) => group.pages.length > 0);
 }
 
 export function canOpenPath(pathname: string, role: UserRole | undefined): boolean {
-  const item = NAV_GROUPS.flatMap((group) => group.items).find(({ to }) =>
-    isActivePath(pathname, to),
-  );
-  return !item || isAllowed(item, role);
+  const page = [...NAV_GROUPS, ...SETTINGS_GROUPS]
+    .flatMap((group) => group.pages)
+    .find(({ to }) => pathname === to || pathname.startsWith(`${to}/`));
+  return !page || isAllowed(page, role);
 }
