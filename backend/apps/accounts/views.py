@@ -2,9 +2,9 @@
 
 from django.contrib.auth import get_user_model
 from drf_spectacular.utils import extend_schema
-from rest_framework import mixins, status, viewsets
+from rest_framework import status, viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import NotFound, ValidationError
+from rest_framework.exceptions import ValidationError
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -28,7 +28,6 @@ from apps.accounts.serializers import (
     MemberHistorySerializer,
     MemberSerializer,
     MemberUpdateSerializer,
-    OwnWorkspaceSerializer,
     OTPConfirmSerializer,
     OTPDisableSerializer,
     OTPStartSerializer,
@@ -233,45 +232,42 @@ class AccountViewSet(ThrottledMessageMixin, ActionSerializerMixin, viewsets.Gene
         return self.user_response()
 
 
-class WorkspaceViewSet(
-    mixins.CreateModelMixin,
-    mixins.RetrieveModelMixin,
-    mixins.UpdateModelMixin,
-    viewsets.GenericViewSet,
-):
-    """The store the user has open, so its URL has no id. POST creates another and opens it."""
+class WorkspaceViewSet(ActionSerializerMixin, viewsets.ModelViewSet):
+    """The user's stores. POST creates one and opens it."""
 
-    serializer_class = WorkspaceSerializer
+    http_method_names = ["get", "post", "patch", "head", "options"]
     permission_classes = [IsAuthenticated, WorkspacePermission]
-
-    def get_object(self):
-        membership = WorkspaceMembership.objects.for_user(self.request.user)
-        if membership is None:
-            raise NotFound("You don't belong to a store.")
-        self.check_object_permissions(self.request, membership.workspace)
-        return membership.workspace
-
-
-class OwnWorkspacesViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
-    """Every store the user can open."""
-
-    serializer_class = OwnWorkspaceSerializer
+    serializer_class = WorkspaceSerializer
     lookup_field = "workspace_id"
 
     def get_queryset(self):
-        return WorkspaceMembership.objects.usable_by(self.request.user)
+        return WorkspaceMembership.objects.usable_by(self.request.user).select_related(
+            "workspace__owner__profile"
+        )
 
     def get_serializer_context(self) -> dict:
         membership = WorkspaceMembership.objects.for_user(self.request.user)
         open_id = membership.workspace_id if membership else None
         return {**super().get_serializer_context(), "open_id": open_id}
 
+    def create(self, request, *args, **kwargs):
+        membership = self.save(request)
+        # A new serializer, because the open store has changed.
+        return Response(self.get_serializer(membership).data, status=status.HTTP_201_CREATED)
+
     @extend_schema(request=None, responses=UserSerializer)
     @action(detail=True, methods=["post"])
     def open(self, request, workspace_id=None):
         """Switch to the store, on every device the user is signed in on."""
         open_workspace(request.user, self.get_object().workspace)
-        return Response(UserSerializer(User.objects.get(pk=request.user.pk)).data)
+        return Response(UserSerializer(request.user).data)
+
+    @extend_schema(responses=MemberSerializer(many=True))
+    @action(detail=True)
+    def members(self, request, workspace_id=None):
+        """The store's people, to look at. `workspace/members/` manages those of the open store."""
+        members = self.get_object().workspace.memberships.with_people()
+        return Response(MemberSerializer(members, many=True).data)
 
 
 class HistoryPagination(PageNumberPagination):
@@ -290,11 +286,7 @@ class MemberViewSet(ActionSerializerMixin, viewsets.ModelViewSet):
     }
 
     def get_queryset(self):
-        return (
-            WorkspaceMembership.objects.select_related("user__profile")
-            .prefetch_related("user__workspace_memberships")
-            .filter(workspace=get_user_workspace(self.request.user))
-        )
+        return get_user_workspace(self.request.user).memberships.with_people()
 
     def perform_create(self, serializer):
         serializer.save(workspace=get_user_workspace(self.request.user))

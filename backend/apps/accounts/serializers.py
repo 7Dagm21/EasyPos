@@ -606,42 +606,68 @@ class LogoutSerializer(serializers.Serializer):
 # --- Store and team ---
 
 
-class WorkspaceSerializer(serializers.ModelSerializer):
-    owner_username = serializers.CharField(source="owner.username", read_only=True)
-
-    class Meta:
-        model = Workspace
-        fields = ("id", "name", "description", "owner_username", "created_at", "updated_at")
-        read_only_fields = ("id", "owner_username", "created_at", "updated_at")
-
-    def create(self, validated_data: dict) -> Workspace:
-        """Creates a store owned by the user, and opens it."""
-        owner = self.context["request"].user
-        if owner.owned_workspaces.filter(name__iexact=validated_data["name"]).exists():
-            raise serializers.ValidationError({"name": ["You already have a store with this name."]})
-        store = Workspace.objects.create_with_owner(owner, **validated_data)
-        open_workspace(owner, store)
-        return store
-
-
 def open_workspace(user, store: Workspace) -> None:
-    UserProfile.objects.update_or_create(user=user, defaults={"active_workspace": store})
+    user.profile, _ = UserProfile.objects.update_or_create(
+        user=user, defaults={"active_workspace": store}
+    )
 
 
-class OwnWorkspaceSerializer(serializers.ModelSerializer):
-    """A store the user can open, and their role in it."""
+class WorkspaceSerializer(serializers.ModelSerializer):
+    """A store the user belongs to, seen through their membership in it."""
 
     id = serializers.IntegerField(source="workspace.id", read_only=True)
-    name = serializers.CharField(source="workspace.name", read_only=True)
+    name = serializers.CharField(source="workspace.name", max_length=150)
+    description = serializers.CharField(
+        source="workspace.description", required=False, allow_blank=True
+    )
+    owner_name = serializers.SerializerMethodField()
+    member_count = serializers.IntegerField(source="workspace.memberships.count", read_only=True)
     is_open = serializers.SerializerMethodField()
+    created_at = serializers.DateTimeField(source="workspace.created_at", read_only=True)
 
     class Meta:
         model = WorkspaceMembership
-        fields = ("id", "name", "role", "is_open")
-        read_only_fields = fields
+        fields = (
+            "id",
+            "name",
+            "description",
+            "owner_name",
+            "role",
+            "member_count",
+            "is_open",
+            "created_at",
+        )
+        read_only_fields = ("role",)
+
+    def get_owner_name(self, membership: WorkspaceMembership) -> str:
+        owner = membership.workspace.owner
+        profile = getattr(owner, "profile", None)
+        return (profile.full_name if profile else "") or owner.username
 
     def get_is_open(self, membership: WorkspaceMembership) -> bool:
         return membership.workspace_id == self.context["open_id"]
+
+    def validate_name(self, name: str) -> str:
+        # Only owners get here with an existing store, so these are always the user's own.
+        others = self.context["request"].user.owned_workspaces.filter(name__iexact=name)
+        if self.instance is not None:
+            others = others.exclude(pk=cast(WorkspaceMembership, self.instance).workspace_id)
+        if others.exists():
+            raise serializers.ValidationError("You already have a store with this name.")
+        return name
+
+    def create(self, validated_data: dict) -> WorkspaceMembership:
+        """Creates a store owned by the user, and opens it."""
+        owner = self.context["request"].user
+        store = Workspace.objects.create_with_owner(owner, **validated_data["workspace"])
+        open_workspace(owner, store)
+        return store.memberships.get(user=owner)
+
+    def update(self, instance: WorkspaceMembership, validated_data: dict) -> WorkspaceMembership:
+        for field, value in validated_data.get("workspace", {}).items():
+            setattr(instance.workspace, field, value)
+        instance.workspace.save()
+        return instance
 
 
 class MemberSerializer(serializers.ModelSerializer):

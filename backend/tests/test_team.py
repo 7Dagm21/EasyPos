@@ -27,8 +27,8 @@ def new_member(username: str, role: str, **changes) -> dict:
 class StoreTests(AccountTestCase):
     def test_owner_edits_their_store(self) -> None:
         self.login("owner")
-        self.assertEqual(self.send("get", "workspace/", status=200).data["name"], "Corner Shop")
-        response = self.send("patch", "workspace/", {"name": "Main Branch"}, status=200)
+        self.assertEqual(self.send("get", f"workspaces/{self.store.id}/", status=200).data["name"], "Corner Shop")
+        response = self.send("patch", f"workspaces/{self.store.id}/", {"name": "Main Branch"}, status=200)
         self.assertEqual(response.data["name"], "Main Branch")
 
     def test_person_without_a_store_can_create_one(self) -> None:
@@ -36,10 +36,10 @@ class StoreTests(AccountTestCase):
         user = self.login("solo")["user"]
         self.assertIsNone(user["role"])
         self.assertIsNone(user["workspace"])
-        self.send("get", "workspace/", status=404)
+        self.assertEqual(self.send("get", "workspaces/", status=200).data, [])
         self.assertEqual(self.client.get("/api/inventory/products/").status_code, 403)
 
-        self.send("post", "workspace/", {"name": "Solo Shop"}, status=201)
+        self.send("post", "workspaces/", {"name": "Solo Shop"}, status=201)
         self.assertEqual(self.send("get", "profile/", status=200).data["role"], "owner")
 
     def test_sample_catalog_goes_to_the_named_store_only(self) -> None:
@@ -63,7 +63,7 @@ class SeveralStoresTests(AccountTestCase):
         self.manager = self.add_member("manager", "manager")
 
     def open_new_store(self, name: str = "Branch") -> int:
-        return self.send("post", "workspace/", {"name": name}, status=201).data["id"]
+        return self.send("post", "workspaces/", {"name": name}, status=201).data["id"]
 
     def products(self) -> list[str]:
         data = self.client.get("/api/inventory/products/").data
@@ -95,15 +95,51 @@ class SeveralStoresTests(AccountTestCase):
     def test_owner_has_several_stores_with_different_names(self) -> None:
         self.login("owner")
         self.open_new_store()
-        response = self.send("post", "workspace/", {"name": "BRANCH"}, status=400)
+        response = self.send("post", "workspaces/", {"name": "BRANCH"}, status=400)
         self.assertEqual(list(response.data), ["name"])
+
+    def test_details_and_members_of_a_store_that_is_not_open(self) -> None:
+        self.add_member("cashier", "cashier")
+        self.login("manager")
+        response = self.send("post", "workspaces/", {"name": "Branch"}, status=201)
+        self.assertEqual((response.data["is_open"], response.data["member_count"]), (True, 1))
+
+        path = f"workspaces/{self.store.id}/"
+        store = self.send("get", path, status=200).data
+        self.assertEqual(
+            (store["name"], store["role"], store["is_open"], store["member_count"]),
+            ("Corner Shop", "manager", False, 3),
+        )
+        members = self.send("get", f"{path}members/", status=200).data
+        self.assertEqual({m["username"] for m in members}, {"owner", "manager", "cashier"})
+        # Owning the open store gives no extra rights in this one.
+        self.send("patch", path, {"name": "Mine"}, status=403)
+
+    def test_owner_edits_a_store_that_is_not_open(self) -> None:
+        self.login("owner")
+        self.open_new_store()
+        path = f"workspaces/{self.store.id}/"
+        self.send("patch", path, {"name": "branch"}, status=400)
+        self.send("patch", path, {"name": "corner shop", "description": "By the bank"}, status=200)
+        self.store.refresh_from_db()
+        self.assertEqual(
+            (self.store.name, self.store.description), ("corner shop", "By the bank")
+        )
+
+    def test_cashier_cannot_see_members(self) -> None:
+        self.add_member("cashier", "cashier")
+        self.login("cashier")
+        self.send("get", f"workspaces/{self.store.id}/", status=200)
+        self.send("get", f"workspaces/{self.store.id}/members/", status=403)
 
     def test_cashier_cannot_create_or_open_other_stores(self) -> None:
         self.add_member("cashier", "cashier")
         other = Workspace.objects.create_with_owner(self.add_user("other"), "Other Shop")
         self.login("cashier")
-        self.send("post", "workspace/", {"name": "Mine"}, status=403)
+        self.send("post", "workspaces/", {"name": "Mine"}, status=403)
         self.send("post", f"workspaces/{other.id}/open/", status=404)
+        self.send("get", f"workspaces/{other.id}/", status=404)
+        self.send("get", f"workspaces/{other.id}/members/", status=404)
 
     def test_one_store_has_no_power_over_the_other(self) -> None:
         self.login("manager")
@@ -162,7 +198,7 @@ class TeamTests(AccountTestCase):
         second = self.add_member("second", "manager")
         cashier = self.add_member("cashier", "cashier")
         self.login("manager")
-        self.send("patch", "workspace/", {"name": "Mine"}, status=403)
+        self.send("patch", f"workspaces/{self.store.id}/", {"name": "Mine"}, status=403)
         self.send("post", "workspace/members/", new_member("m", "manager"), status=400)
         self.send("post", "workspace/members/", new_member("c", "cashier"), status=201)
         for user in (self.owner, manager, second):
@@ -188,7 +224,7 @@ class TeamTests(AccountTestCase):
         self.send("get", f"workspace/members/{self.member_id(self.owner)}/", status=403)
         self.send("post", "workspace/members/", new_member("c", "cashier"), status=403)
         self.send("post", f"workspace/members/{self.member_id(self.owner)}/deactivate/", status=403)
-        self.send("patch", "workspace/", {"name": "Mine"}, status=403)
+        self.send("patch", f"workspaces/{self.store.id}/", {"name": "Mine"}, status=403)
         self.assertEqual(self.client.get("/api/inventory/products/").status_code, 200)
         response = self.client.post("/api/inventory/products/", {}, format="json")
         self.assertEqual(response.status_code, 403)

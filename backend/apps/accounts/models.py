@@ -319,6 +319,10 @@ class WorkspaceMembershipManager(models.Manager["WorkspaceMembership"]):
         if membership is not None:
             membership.record(user, message)
 
+    def with_people(self) -> "models.QuerySet[WorkspaceMembership]":
+        """Loads what `MemberSerializer` shows."""
+        return self.select_related("user__profile").prefetch_related("user__workspace_memberships")
+
     def usable_by(self, user) -> "models.QuerySet[WorkspaceMembership]":
         """The stores the user can open, oldest membership first."""
         return self.select_related("workspace").filter(user=user, is_active=True)

@@ -9,25 +9,17 @@ from apps.accounts.views import (
     AuthViewSet,
     LoginView,
     MemberViewSet,
-    OwnWorkspacesViewSet,
     WorkspaceViewSet,
 )
 
 router = SimpleRouter()
 router.register("workspace/members", MemberViewSet, basename="workspace-member")
-router.register("workspaces", OwnWorkspacesViewSet, basename="own-workspace")
+router.register("workspaces", WorkspaceViewSet, basename="workspace")
 router.register("", AuthViewSet, basename="auth")
 router.register("", AccountViewSet, basename="account")
 
 urlpatterns = [
     path("jwt/create/", LoginView.as_view(), name="jwt-create"),
     path("jwt/refresh/", TokenRefreshView.as_view(), name="jwt-refresh"),
-    path(
-        "workspace/",
-        WorkspaceViewSet.as_view(
-            {"get": "retrieve", "post": "create", "patch": "partial_update"}
-        ),
-        name="workspace",
-    ),
     path("", include(router.urls)),
 ]

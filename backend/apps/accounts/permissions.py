@@ -39,18 +39,20 @@ class IsWorkspaceManagerOrReadOnly(BasePermission):
 
 
 class WorkspacePermission(BasePermission):
-    """Every member sees the store and only its owner changes it. Cashiers can't start another."""
+    """Everyone sees and opens their stores. What else they can do depends on their role in each."""
 
     def has_permission(self, request, view) -> bool:
-        if request.method == "POST":
+        if view.action == "create":
             membership = WorkspaceMembership.objects.for_user(request.user)
             if membership is not None and membership.role == WorkspaceMembership.ROLE_CASHIER:
                 raise PermissionDenied("Only owners and managers can create stores.")
         return True
 
-    def has_object_permission(self, request, view, obj) -> bool:
-        if request.method not in SAFE_METHODS:
-            require_workspace_roles(request.user, (WorkspaceMembership.ROLE_OWNER,))
+    def has_object_permission(self, request, view, obj: WorkspaceMembership) -> bool:
+        if view.action == "partial_update" and obj.role != obj.ROLE_OWNER:
+            raise PermissionDenied("Only the owner can change the store.")
+        if view.action == "members" and obj.role == obj.ROLE_CASHIER:
+            raise PermissionDenied("Only owners and managers can see the store's members.")
         return True
 
 
