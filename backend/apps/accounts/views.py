@@ -1,5 +1,7 @@
 """Accounts API views for user registration, OTP email verification, and verified JWT login."""
 
+import smtplib
+
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
@@ -56,7 +58,10 @@ def register_view(request):
     serializer = RegisterSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
     user = serializer.save()
-    issue_email_otp(user, enforce_cooldown=False)
+    try:
+        issue_email_otp(user, enforce_cooldown=False)
+    except OTPError as exc:
+        return Response({"detail": exc.message}, status=exc.status_code)
     return Response(
         {
             "message": "Registration successful. A 6-digit verification code has been sent to your email.",
@@ -289,7 +294,10 @@ def profile_me_view(request):
         request.user.save(update_fields=["email"])
         profile.is_email_verified = False
         profile.save(update_fields=["is_email_verified"])
-        issue_email_otp(request.user, enforce_cooldown=False)
+        try:
+            issue_email_otp(request.user, enforce_cooldown=False)
+        except OTPError as exc:
+            return Response({"detail": exc.message}, status=exc.status_code)
 
     return Response(
         ProfileSerializer(request.user, context={"request": request}).data,
@@ -324,16 +332,27 @@ def forgot_password_view(request):
         token = default_token_generator.make_token(user)
         frontend_url = getattr(settings, "FRONTEND_BASE_URL", "http://localhost:5173")
         reset_link = f"{frontend_url}/reset-password?uid={uid}&token={token}"
-        send_mail(
-            subject="EasyPOS Password Reset",
-            message=(
-                f"Hello {user.username},\n\n"
-                f"Use the link below to reset your EasyPOS password:\n{reset_link}\n"
-            ),
-            from_email=getattr(settings, "DEFAULT_FROM_EMAIL", "noreply@easypos.local"),
-            recipient_list=[user.email],
-            fail_silently=False,
-        )
+        try:
+            send_mail(
+                subject="EasyPOS — Password Reset Request",
+                message=(
+                    f"Hello {user.username},\n\n"
+                    "You received this email because a password reset was requested for your EasyPOS account.\n\n"
+                    f"Reset your password using this link:\n{reset_link}\n\n"
+                    "If you did not request a password reset, you can safely ignore this email.\n\n"
+                    "— EasyPOS Team"
+                ),
+                from_email=getattr(
+                    settings, "DEFAULT_FROM_EMAIL", "EasyPOS <noreply@easypos.local>"
+                ),
+                recipient_list=[user.email],
+                fail_silently=False,
+            )
+        except (smtplib.SMTPException, OSError):
+            return Response(
+                {"detail": "Unable to send password reset email right now. Please try again later."},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
 
     return Response(
         {"message": "If an account with that email exists, a password reset link has been sent."},

@@ -1,6 +1,7 @@
 """OTP generation, hashed storage, email delivery, and verification helpers."""
 
 import secrets
+import smtplib
 from datetime import timedelta
 
 from django.conf import settings
@@ -59,17 +60,29 @@ def issue_email_otp(user, enforce_cooldown: bool = True) -> EmailOTP:
         expires_at=now + timedelta(minutes=expiry_minutes),
     )
 
-    send_mail(
-        subject="EasyPOS Email Verification Code",
-        message=(
-            f"Hello {user.username},\n\n"
-            f"Your EasyPOS verification code is: {code}\n"
-            f"This code expires in {expiry_minutes} minutes.\n"
-        ),
-        from_email=getattr(settings, "DEFAULT_FROM_EMAIL", "noreply@easypos.local"),
-        recipient_list=[user.email],
-        fail_silently=False,
-    )
+    try:
+        send_mail(
+            subject="EasyPOS — Your Email Verification Code",
+            message=(
+                f"Hello {user.username},\n\n"
+                "You received this email because an EasyPOS account registration or email update "
+                "requires verifying this email address.\n\n"
+                f"Your 6-digit EasyPOS verification code is: {code}\n\n"
+                f"This code expires in {expiry_minutes} minutes. "
+                "If you did not request this, you can safely ignore this email.\n\n"
+                "— EasyPOS Team"
+            ),
+            from_email=getattr(
+                settings, "DEFAULT_FROM_EMAIL", "EasyPOS <noreply@easypos.local>"
+            ),
+            recipient_list=[user.email],
+            fail_silently=False,
+        )
+    except (smtplib.SMTPException, OSError) as exc:
+        raise OTPError(
+            "Unable to send verification email right now. Please try again later.",
+            status_code=503,
+        ) from exc
     return otp_record
 
 

@@ -930,3 +930,24 @@ class EasyPOSAPITests(APITestCase):
             self.client.post("/api/auth/jwt/refresh/", {"refresh": refresh2}, format="json").status_code,
             200,
         )
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_email_delivery_failure_handled_gracefully(self) -> None:
+        import smtplib
+        from unittest.mock import patch
+
+        with patch("apps.accounts.otp.send_mail", side_effect=smtplib.SMTPException("SMTP down")):
+            res = self.client.post(
+                "/api/auth/register/",
+                {
+                    "full_name": "Fail Mail",
+                    "username": "fail_mail_u",
+                    "email": "failmail@example.com",
+                    "password": "StrongPassword!2026",
+                    "password_confirm": "StrongPassword!2026",
+                },
+                format="json",
+            )
+        self.assertEqual(res.status_code, 503)
+        user = User.objects.get(username="fail_mail_u")
+        self.assertFalse(user.profile.is_email_verified)
