@@ -10,7 +10,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework_simplejwt.views import TokenObtainPairView
 
-from apps.accounts.models import EmailOTP, WorkspaceMembership
+from apps.accounts.models import EmailOTP, Workspace, WorkspaceMembership
 from apps.accounts.permissions import (
     CanManageMembers,
     WorkspacePermission,
@@ -28,6 +28,8 @@ from apps.accounts.serializers import (
     MemberHistorySerializer,
     MemberSerializer,
     MemberUpdateSerializer,
+    OverviewPeriodSerializer,
+    OverviewSerializer,
     OTPConfirmSerializer,
     OTPDisableSerializer,
     OTPStartSerializer,
@@ -254,6 +256,15 @@ class WorkspaceViewSet(ActionSerializerMixin, viewsets.ModelViewSet):
         membership = self.save(request)
         # A new serializer, because the open store has changed.
         return Response(self.get_serializer(membership).data, status=status.HTTP_201_CREATED)
+
+    @extend_schema(parameters=[OverviewPeriodSerializer], responses=OverviewSerializer)
+    @action(detail=False)
+    def overview(self, request):
+        """Totals across the stores the user owns or manages, for the last 1, 7, or 30 days."""
+        period = OverviewPeriodSerializer(data=request.query_params)
+        period.is_valid(raise_exception=True)
+        totals = Workspace.objects.overview(request.user, period.validated_data["days"])
+        return Response(OverviewSerializer(totals).data)
 
     @extend_schema(request=None, responses=UserSerializer)
     @action(detail=True, methods=["post"])

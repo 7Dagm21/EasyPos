@@ -1,13 +1,16 @@
 """Stores, members, roles, and the sample catalog command."""
 
+from datetime import timedelta
 from io import StringIO
 
 from django.contrib.auth import get_user_model
 from django.core import mail
 from django.core.management import CommandError, call_command
+from django.utils import timezone
 
 from apps.accounts.models import Workspace, WorkspaceMembership
 from apps.inventory.models import Product
+from apps.sales.models import Sale
 from tests.helpers import NEW_PASSWORD, PASSWORD, AccountTestCase
 
 User = get_user_model()
@@ -162,6 +165,57 @@ class SeveralStoresTests(AccountTestCase):
         self.login("owner")
         self.send("delete", path, status=204)
         self.assertEqual(self.login("manager")["user"]["workspace"]["id"], new)
+
+
+class OverviewTests(AccountTestCase):
+    def add_sale(self, store: Workspace, total: str, days_ago: int = 0) -> None:
+        sale = Sale.objects.create(
+            workspace=store,
+            receipt_number=f"R-{Sale.objects.count()}",
+            cashier=store.owner,
+            total=total,
+        )
+        Sale.objects.filter(pk=sale.pk).update(
+            created_at=timezone.now() - timedelta(days=days_ago)
+        )
+
+    def overview(self, days: int = 1) -> dict:
+        return self.send("get", f"workspaces/overview/?days={days}", status=200).data
+
+    def test_totals_cover_every_store_the_user_runs(self) -> None:
+        branch = Workspace.objects.create_with_owner(self.owner, "Branch")
+        self.add_member("cashier", "cashier")
+        inactive = self.add_member("inactive", "cashier")
+        inactive.workspace_memberships.get().deactivate(by=self.owner)
+        for total, days_ago in (("100.50", 0), ("50.00", 0), ("30.00", 6), ("7.00", 7)):
+            self.add_sale(self.store, total, days_ago)
+        self.add_sale(branch, "900.00")
+        # Neither of these is the owner's to see.
+        other = Workspace.objects.create_with_owner(self.add_user("other"), "Other Shop")
+        WorkspaceMembership.objects.create(workspace=other, user=self.owner, role="cashier")
+        self.add_sale(other, "5000.00")
+
+        self.login("owner")
+        today = self.overview()
+        self.assertEqual(
+            (today["workspace_count"], today["member_count"], today["active_member_count"]),
+            (2, 3, 2),
+        )
+        self.assertEqual((today["sales_count"], today["revenue"]), (3, 1050.5))
+        self.assertEqual(
+            [(s["name"], s["member_count"], s["sales_count"], s["revenue"]) for s in today["stores"]],
+            [("Branch", 1, 1, 900.0), ("Corner Shop", 3, 2, 150.5)],
+        )
+        self.assertEqual(self.overview(7)["revenue"], 1080.5)
+        self.assertEqual(self.overview(30)["revenue"], 1087.5)
+        self.send("get", "workspaces/overview/?days=5", status=400)
+
+    def test_cashier_sees_no_totals(self) -> None:
+        self.add_member("cashier", "cashier")
+        self.add_sale(self.store, "100.00")
+        self.login("cashier")
+        data = self.overview()
+        self.assertEqual((data["workspace_count"], data["revenue"], data["stores"]), (0, 0.0, []))
 
 
 class TeamTests(AccountTestCase):

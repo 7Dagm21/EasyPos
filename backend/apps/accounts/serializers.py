@@ -670,6 +670,27 @@ class WorkspaceSerializer(serializers.ModelSerializer):
         return instance
 
 
+class OverviewPeriodSerializer(serializers.Serializer):
+    days = serializers.ChoiceField(choices=[1, 7, 30], default=1)
+
+
+class StoreTotalsSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    name = serializers.CharField()
+    member_count = serializers.IntegerField()
+    sales_count = serializers.IntegerField()
+    revenue = serializers.FloatField()
+
+
+class OverviewSerializer(serializers.Serializer):
+    workspace_count = serializers.IntegerField()
+    member_count = serializers.IntegerField()
+    active_member_count = serializers.IntegerField()
+    sales_count = serializers.IntegerField()
+    revenue = serializers.FloatField()
+    stores = StoreTotalsSerializer(many=True)
+
+
 class MemberSerializer(serializers.ModelSerializer):
     username = serializers.CharField(source="user.username", read_only=True)
     email = serializers.EmailField(source="user.email", read_only=True)

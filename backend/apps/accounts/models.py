@@ -5,6 +5,7 @@ import secrets
 import smtplib
 import urllib.request
 from datetime import timedelta
+from decimal import Decimal
 from typing import TypeVar
 
 from django.conf import settings
@@ -14,6 +15,7 @@ from django.contrib.auth.hashers import check_password, make_password
 from django.contrib.contenttypes.models import ContentType
 from django.core.mail import send_mail
 from django.db import models, transaction
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 from rest_framework import status
 from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
@@ -288,6 +290,47 @@ class WorkspaceManager(models.Manager["Workspace"]):
         store = self.create(owner=owner, name=name[:150], description=description)
         store.memberships.create(user=owner, role=WorkspaceMembership.ROLE_OWNER)
         return store
+
+    def overview(self, user, days: int) -> dict:
+        """People and sales in the stores the user owns or manages, over `days` including today."""
+        managed = WorkspaceMembership.objects.usable_by(user).exclude(
+            role=WorkspaceMembership.ROLE_CASHIER
+        )
+        in_period = models.Q(
+            sales__created_at__date__gt=timezone.localdate() - timedelta(days=days)
+        )
+        stores = list(
+            self.filter(pk__in=managed.values("workspace"))
+            .annotate(
+                sales_count=models.Count("sales", filter=in_period),
+                revenue=Coalesce(models.Sum("sales__total", filter=in_period), Decimal("0.00")),
+            )
+            .order_by("-revenue", "name")
+        )
+        # Counted apart from sales: joining both would count each sale once per member.
+        members = list(
+            WorkspaceMembership.objects.filter(workspace__in=stores).values_list(
+                "workspace_id", "user_id", "is_active"
+            )
+        )
+        return {
+            "workspace_count": len(stores),
+            # Someone who works in two stores is one person.
+            "member_count": len({user_id for _, user_id, _ in members}),
+            "active_member_count": len({user_id for _, user_id, active in members if active}),
+            "sales_count": sum(store.sales_count for store in stores),
+            "revenue": sum((store.revenue for store in stores), Decimal("0.00")),
+            "stores": [
+                {
+                    "id": store.pk,
+                    "name": store.name,
+                    "member_count": sum(1 for store_id, *_ in members if store_id == store.pk),
+                    "sales_count": store.sales_count,
+                    "revenue": store.revenue,
+                }
+                for store in stores
+            ],
+        }
 
 
 class Workspace(models.Model):
