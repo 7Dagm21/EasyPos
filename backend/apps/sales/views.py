@@ -12,6 +12,7 @@ from rest_framework.response import Response
 
 from apps.accounts.permissions import get_user_workspace
 from apps.inventory.models import Product
+from apps.inventory.services import deduct_stock_for_sale
 from apps.sales.models import Sale, SaleItem
 from apps.sales.serializers import CheckoutInputSerializer, SaleSerializer
 
@@ -84,12 +85,16 @@ def checkout_view(request):
             payment_method=payment_method,
         )
 
+        deduct_stock_for_sale(
+            locked_products=locked_products,
+            requested_totals=requested_totals,
+            user=request.user,
+            receipt_number=sale.receipt_number,
+        )
+
         sale_items: list[SaleItem] = []
         for sku, total_qty in requested_totals.items():
             product = locked_products[sku]
-            product.stock -= total_qty
-            product.save(update_fields=["stock", "updated_at"])
-
             subtotal = (product.unit_price * total_qty).quantize(Decimal("0.01"))
             grand_total += subtotal
             sale_items.append(

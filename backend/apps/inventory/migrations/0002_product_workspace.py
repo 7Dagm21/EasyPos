@@ -21,7 +21,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ("accounts", "0004_workspace"),
-        ("inventory", "0001_initial"),
+        ("inventory", "0002_category_stockmovement_and_product_fk"),
     ]
 
     operations = [

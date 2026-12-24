@@ -2,14 +2,14 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Eye, EyeOff, KeyRound, UserCircle } from "lucide-react";
-import { changePasswordRequest, fetchProfile, updateProfileRequest } from "@/api/client";
+import { changePasswordRequest, fetchProfile, updateProfileRequest } from "@/lib/api-client";
 import { useAuth } from "@/auth/AuthContext";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 
-export const Route = createFileRoute("/_authenticated/profile")({
+export const Route = createFileRoute("/profile")({
   component: ProfilePage,
 });
 

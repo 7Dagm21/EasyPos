@@ -12,7 +12,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Repository configuration templates: `.gitignore`, `backend/.env.example`, `frontend/.env.example`, and `.github/ISSUE_TEMPLATE/change_request.md`.
 - Project overview and setup documentation in `README.md`.
 
+### Fixed
+- Row action menus opened off-screen because `Button` did not forward refs under React 18.
+- Login rejects redirect targets that start with `//`.
+
 ### Changed
+- Reorganized the frontend into feature folders under `frontend/src/routes/`, each with its own API, schema, type, query, and component layers, and replaced `src/api/client.ts` with `src/lib/api-client.ts`.
+- Split the inventory page into `/products` (catalog and categories) and `/inventory` (stock levels, adjustments, and history).
+- Moved the sign-in check to the root route so new routes are protected by default, and added Zod validation for forms and search params.
 - Flattened repository layout by moving `backend/`, `frontend/`, and `nginx/` (`nginx/nginx.conf`) to the repository root, moving `docker-compose.yml` to the root, and removing `src/`, `tests/`, `deploy/`, and `docker/`.
 - Placed `Dockerfile` and `.dockerignore` directly inside `backend/` and `frontend/`, using optimized multi-stage builds (`dev` and `production` targets) with Gunicorn + WhiteNoise on the backend and Nginx static serving on the frontend.
 - Added `docker-compose.dev.yml` for containerized local development with PostgreSQL, Django hot reload, and Vite HMR, and configured Docker secrets (`_FILE` pattern with `secrets/` ignored by Git) in `docker-compose.yml`.

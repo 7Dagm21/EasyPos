@@ -26,7 +26,7 @@ from django.utils import timezone  # noqa: E402
 from rest_framework.test import APITestCase  # noqa: E402
 
 from apps.accounts.models import EmailOTP, UserProfile, Workspace  # noqa: E402
-from apps.inventory.models import Product  # noqa: E402
+from apps.inventory.models import Category, Product, StockMovement  # noqa: E402
 
 User = get_user_model()
 
@@ -45,19 +45,24 @@ class EasyPOSAPITests(APITestCase):
         )
         self.workspace = Workspace.objects.create(owner=self.cashier, name="Cashier1 Workspace")
 
+        self.beverages = Category.objects.create(name="Beverages")
+        self.dairy = Category.objects.create(name="Dairy")
+
         self.coffee = Product.objects.create(
             workspace=self.workspace,
             sku="SKU-101",
+            barcode="6291000001011",
             name="Roasted Coffee (250g)",
-            category="Beverages",
+            category=self.beverages,
             unit_price=Decimal("320.00"),
             stock=25,
         )
         self.milk = Product.objects.create(
             workspace=self.workspace,
             sku="SKU-103",
+            barcode="6291000001035",
             name="Whole Milk (1L)",
-            category="Dairy",
+            category=self.dairy,
             unit_price=Decimal("95.00"),
             stock=12,
         )
@@ -111,7 +116,7 @@ class EasyPOSAPITests(APITestCase):
 
         list_res = self.client.get("/api/inventory/products/")
         self.assertEqual(list_res.status_code, 200)
-        self.assertEqual(len(list_res.data["products"]), 2)
+        self.assertEqual(len(list_res.data), 2)
 
         fail_res = self.client.post(
             "/api/sales/checkout/",
@@ -136,6 +141,14 @@ class EasyPOSAPITests(APITestCase):
         self.assertEqual(ok_res.data["total"], 640.0)
         self.coffee.refresh_from_db()
         self.assertEqual(self.coffee.stock, 23)
+
+        sale_movement = StockMovement.objects.filter(
+            product=self.coffee,
+            movement_type=StockMovement.MovementType.SALE,
+        ).first()
+        self.assertIsNotNone(sale_movement)
+        self.assertEqual(sale_movement.quantity_delta, -2)
+        self.assertEqual(sale_movement.reference, ok_res.data["receipt_number"])
 
         summary_res = self.client.get("/api/reconciliation/summary/")
         self.assertEqual(summary_res.status_code, 200)
@@ -168,8 +181,9 @@ class EasyPOSAPITests(APITestCase):
             "/api/inventory/products/",
             {
                 "sku": "sku-205",
+                "barcode": "6291000002056",
                 "name": "Green Tea (100g)",
-                "category": "Beverages",
+                "category_id": self.beverages.id,
                 "unit_price": "150.00",
                 "stock": 4,
                 "low_stock_threshold": 5,
@@ -178,20 +192,35 @@ class EasyPOSAPITests(APITestCase):
         )
         self.assertEqual(create_res.status_code, 201)
         self.assertEqual(create_res.data["sku"], "SKU-205")
+        self.assertEqual(create_res.data["stock_status"], "low_stock")
+        self.assertEqual(create_res.data["stock_status_label"], "Low stock")
 
         search_res = self.client.get("/api/inventory/products/?search=Tea")
         self.assertEqual(search_res.status_code, 200)
-        self.assertEqual(len(search_res.data["products"]), 1)
-        self.assertEqual(search_res.data["products"][0]["sku"], "SKU-205")
+        self.assertEqual(len(search_res.data), 1)
+        self.assertEqual(search_res.data[0]["sku"], "SKU-205")
 
         patch_res = self.client.patch(
             "/api/inventory/products/SKU-205/",
-            {"stock": 15, "unit_price": "165.00"},
+            {"unit_price": "165.00"},
             format="json",
         )
         self.assertEqual(patch_res.status_code, 200)
-        self.assertEqual(patch_res.data["stock"], 15)
         self.assertEqual(patch_res.data["unit_price"], 165.0)
+
+        move_res = self.client.post(
+            "/api/inventory/stock-movements/",
+            {
+                "sku": "SKU-205",
+                "movement_type": "restock",
+                "quantity": 11,
+                "reason": "Shelf restock",
+            },
+            format="json",
+        )
+        self.assertEqual(move_res.status_code, 201)
+        self.assertEqual(move_res.data["stock_before"], 4)
+        self.assertEqual(move_res.data["stock_after"], 15)
 
     def test_seed_data_command_is_idempotent(self) -> None:
         call_command("seed_data")
@@ -555,8 +584,8 @@ class EasyPOSAPITests(APITestCase):
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {login_b.data['access']}")
 
         # User B cannot see User A's products, sales, or reconciliation
-        self.assertEqual(self.client.get("/api/inventory/products/").data["products"], [])
-        self.assertEqual(self.client.get("/api/inventory/products/?search=Coffee").data["products"], [])
+        self.assertEqual(self.client.get("/api/inventory/products/").data, [])
+        self.assertEqual(self.client.get("/api/inventory/products/?search=Coffee").data, [])
         self.assertEqual(self.client.get("/api/inventory/products/SKU-101/").status_code, 404)
         self.assertEqual(
             self.client.patch("/api/inventory/products/SKU-101/", {"stock": 999}, format="json").status_code,
@@ -574,13 +603,13 @@ class EasyPOSAPITests(APITestCase):
                 "workspace": self.workspace.id,
                 "sku": "SKU-101",
                 "name": "Owner B Coffee",
-                "category": "Beverages",
+                "category_id": Category.objects.get_or_create(name="Beverages")[0].id,
                 "unit_price": "200.00",
                 "stock": 10,
             },
             format="json",
         )
-        self.assertEqual(create_b.status_code, 201)
+        self.assertEqual(create_b.status_code, 201, create_b.data)
         self.assertTrue(Product.objects.filter(workspace=ws_b, sku="SKU-101").exists())
         self.assertEqual(Product.objects.get(workspace=self.workspace, sku="SKU-101").name, "Roasted Coffee (250g)")
 

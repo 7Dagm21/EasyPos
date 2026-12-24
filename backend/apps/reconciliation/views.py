@@ -22,7 +22,9 @@ def reconciliation_summary_view(request):
     workspace = require_workspace_roles(
         request.user, (WorkspaceMembership.ROLE_OWNER, WorkspaceMembership.ROLE_MANAGER)
     ).workspace
-    active_products = Product.objects.filter(workspace=workspace, is_active=True)
+    active_products = Product.objects.select_related("category").filter(
+        workspace=workspace, is_active=True
+    )
     sku_count = active_products.count()
     total_units = active_products.aggregate(total=Sum("stock"))["total"] or 0
 

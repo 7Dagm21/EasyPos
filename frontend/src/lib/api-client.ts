@@ -1,11 +1,4 @@
-import { queryOptions } from "@tanstack/react-query";
-import {
-  clearStoredSession,
-  getStoredSession,
-  setStoredSession,
-  type AuthSession,
-  type AuthUser,
-} from "@/auth/storage";
+import { clearStoredSession, getStoredSession, setStoredSession } from "@/auth/storage";
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "/api").replace(/\/$/, "");
 
@@ -47,6 +40,9 @@ function extractErrorMessage(payload: unknown, status: number): string {
 }
 
 async function parseResponseBody(response: Response): Promise<unknown> {
+  if (response.status === 204) {
+    return null;
+  }
   const contentType = response.headers.get("content-type") || "";
   if (contentType.includes("application/json")) {
     return response.json().catch(() => null);
@@ -146,106 +142,7 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
   return payload as T;
 }
 
-// --- DTOs ---
-
-export interface HealthResponse {
-  status: string;
-  service: string;
-}
-
-export interface LoginInput {
-  username: string;
-  password: string;
-}
-
-export interface JwtPairResponse {
-  access: string;
-  refresh: string;
-}
-
-export interface Product {
-  id: number;
-  sku: string;
-  name: string;
-  category: string;
-  unit_price: number;
-  stock: number;
-  low_stock_threshold: number;
-  is_active: boolean;
-  updated_at: string;
-}
-
-export interface ProductCreateInput {
-  sku: string;
-  name: string;
-  category: string;
-  unit_price: number;
-  stock: number;
-  low_stock_threshold?: number;
-}
-
-export interface ProductPatchInput {
-  name?: string;
-  category?: string;
-  unit_price?: number;
-  stock?: number;
-  low_stock_threshold?: number;
-}
-
-export type PaymentMethod = "cash" | "card" | "mobile";
-
-export interface CheckoutItemInput {
-  sku: string;
-  quantity: number;
-}
-
-export interface CheckoutInput {
-  items: CheckoutItemInput[];
-  payment_method: PaymentMethod;
-}
-
-export interface SaleItem {
-  sku: string;
-  name: string;
-  quantity: number;
-  unit_price: number;
-  subtotal: number;
-}
-
-export interface Sale {
-  id: number;
-  receipt_number: string;
-  cashier_username: string;
-  payment_method: PaymentMethod;
-  total: number;
-  currency: string;
-  items: SaleItem[];
-  created_at: string;
-}
-
-export interface ReconciliationSummary {
-  date: string;
-  sku_count: number;
-  total_units: number;
-  inventory_value: number;
-  today_sales_count: number;
-  today_revenue: number;
-  low_stock_products: Product[];
-  currency: string;
-}
-
-// --- API Functions & TanStack Query Options ---
-
-export function fetchHealth(): Promise<HealthResponse> {
-  return apiFetch<HealthResponse>("/health/", { skipAuth: true });
-}
-
-export const healthQueryOptions = () =>
-  queryOptions({
-    queryKey: ["health"],
-    queryFn: fetchHealth,
-    staleTime: 30_000,
-  });
+// --- Authentication, OTP, Workspace, Profile & Password API helpers ---
 
 export interface RegisterInput {
   full_name: string;
@@ -257,10 +154,17 @@ export interface RegisterInput {
 
 export interface RegisterResponse {
   message: string;
-  user: AuthUser & { is_email_verified?: boolean };
+  user: {
+    id: number;
+    username: string;
+    email?: string;
+    full_name: string;
+    role: string;
+    is_email_verified?: boolean;
+  };
 }
 
-export async function registerRequest(payload: RegisterInput): Promise<RegisterResponse> {
+export function registerRequest(payload: RegisterInput): Promise<RegisterResponse> {
   return apiFetch<RegisterResponse>("/auth/register/", {
     method: "POST",
     body: JSON.stringify(payload),
@@ -275,10 +179,17 @@ export interface VerifyOtpInput {
 
 export interface OtpActionResponse {
   message: string;
-  user?: AuthUser & { is_email_verified?: boolean };
+  user?: {
+    id: number;
+    username: string;
+    email?: string;
+    full_name: string;
+    role: string;
+    is_email_verified?: boolean;
+  };
 }
 
-export async function verifyOtpRequest(payload: VerifyOtpInput): Promise<OtpActionResponse> {
+export function verifyOtpRequest(payload: VerifyOtpInput): Promise<OtpActionResponse> {
   return apiFetch<OtpActionResponse>("/auth/verify-otp/", {
     method: "POST",
     body: JSON.stringify(payload),
@@ -286,7 +197,7 @@ export async function verifyOtpRequest(payload: VerifyOtpInput): Promise<OtpActi
   });
 }
 
-export async function resendOtpRequest(email: string): Promise<OtpActionResponse> {
+export function resendOtpRequest(email: string): Promise<OtpActionResponse> {
   return apiFetch<OtpActionResponse>("/auth/resend-otp/", {
     method: "POST",
     body: JSON.stringify({ email }),
@@ -434,96 +345,3 @@ export function resetPasswordRequest(payload: ResetPasswordInput): Promise<{ mes
     skipAuth: true,
   });
 }
-
-export function logoutRequest(refresh: string): Promise<{ message: string }> {
-  return apiFetch<{ message: string }>("/auth/logout/", {
-    method: "POST",
-    body: JSON.stringify({ refresh }),
-    _retry: true,
-  });
-}
-
-export async function loginRequest(credentials: LoginInput): Promise<AuthSession> {
-  const tokens = await apiFetch<JwtPairResponse>("/auth/jwt/create/", {
-    method: "POST",
-    body: JSON.stringify(credentials),
-    skipAuth: true,
-  });
-  const user = await apiFetch<AuthUser>("/auth/users/me/", {
-    headers: { Authorization: `Bearer ${tokens.access}` },
-    skipAuth: true,
-  });
-  return {
-    access: tokens.access,
-    refresh: tokens.refresh,
-    user,
-  };
-}
-
-export function fetchCurrentUser(): Promise<AuthUser> {
-  return apiFetch<AuthUser>("/auth/users/me/");
-}
-
-export const currentUserQueryOptions = () =>
-  queryOptions({
-    queryKey: ["auth", "me"],
-    queryFn: fetchCurrentUser,
-    staleTime: 60_000,
-  });
-
-export async function fetchProducts(search = ""): Promise<Product[]> {
-  const query = search.trim() ? `?search=${encodeURIComponent(search.trim())}` : "";
-  const data = await apiFetch<{ products: Product[] }>(`/inventory/products/${query}`);
-  return data.products;
-}
-
-export const productsQueryOptions = (search = "") =>
-  queryOptions({
-    queryKey: ["inventory", "products", { search: search.trim() }],
-    queryFn: () => fetchProducts(search),
-    staleTime: 15_000,
-  });
-
-export function createProduct(input: ProductCreateInput): Promise<Product> {
-  return apiFetch<Product>("/inventory/products/", {
-    method: "POST",
-    body: JSON.stringify(input),
-  });
-}
-
-export function updateProduct(sku: string, input: ProductPatchInput): Promise<Product> {
-  return apiFetch<Product>(`/inventory/products/${encodeURIComponent(sku)}/`, {
-    method: "PATCH",
-    body: JSON.stringify(input),
-  });
-}
-
-export async function fetchSales(): Promise<Sale[]> {
-  const data = await apiFetch<{ sales: Sale[] }>("/sales/");
-  return data.sales;
-}
-
-export const salesQueryOptions = () =>
-  queryOptions({
-    queryKey: ["sales"],
-    queryFn: fetchSales,
-    staleTime: 15_000,
-  });
-
-export function submitCheckout(input: CheckoutInput): Promise<Sale> {
-  return apiFetch<Sale>("/sales/checkout/", {
-    method: "POST",
-    body: JSON.stringify(input),
-  });
-}
-
-export function fetchReconciliationSummary(): Promise<ReconciliationSummary> {
-  return apiFetch<ReconciliationSummary>("/reconciliation/summary/");
-}
-
-export const reconciliationSummaryQueryOptions = () =>
-  queryOptions({
-    queryKey: ["reconciliation", "summary"],
-    queryFn: fetchReconciliationSummary,
-    staleTime: 15_000,
-  });

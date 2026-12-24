@@ -11,14 +11,14 @@ import {
   removeWorkspaceMemberRequest,
   updateWorkspaceMemberRoleRequest,
   updateWorkspaceRequest,
-} from "@/api/client";
+} from "@/lib/api-client";
 import { useAuth } from "@/auth/AuthContext";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 
-export const Route = createFileRoute("/_authenticated/workspace")({
+export const Route = createFileRoute("/workspace")({
   component: WorkspacePage,
 });
 

@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { loginRequest, logoutRequest } from "@/api/client";
+import { apiFetch } from "@/lib/api-client";
 import {
   clearStoredSession,
   getStoredSession,
@@ -9,12 +9,12 @@ import {
   type AuthSession,
   type AuthUser,
 } from "@/auth/storage";
+import { queryKeys } from "@/lib/query-keys";
 
 export interface AuthContextValue {
   session: AuthSession | null;
   user: AuthUser | null;
   isAuthenticated: boolean;
-  login: (username: string, pin: string) => Promise<AuthSession>;
   logout: () => Promise<void>;
   updateSessionUser: (partial: Partial<AuthUser>) => void;
 }
@@ -29,28 +29,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return subscribeAuthSession((nextSession) => {
       setSession(nextSession);
       if (!nextSession) {
-        queryClient.removeQueries({ queryKey: ["inventory"] });
-        queryClient.removeQueries({ queryKey: ["sales"] });
-        queryClient.removeQueries({ queryKey: ["reconciliation"] });
-        queryClient.removeQueries({ queryKey: ["auth"] });
+        // Drop everything except the public health check so no data leaks to the next user.
+        queryClient.removeQueries({
+          predicate: (query) => query.queryKey[0] !== queryKeys.health[0],
+        });
       }
     });
   }, [queryClient]);
-
-  async function login(username: string, password: string): Promise<AuthSession> {
-    const nextSession = await loginRequest({ username, password });
-    setStoredSession(nextSession);
-    return nextSession;
-  }
 
   async function logout(): Promise<void> {
     const current = getStoredSession();
     try {
       if (current?.refresh) {
-        await logoutRequest(current.refresh);
+        await apiFetch<{ message: string }>("/auth/logout/", {
+          method: "POST",
+          body: JSON.stringify({ refresh: current.refresh }),
+          _retry: true,
+        });
       }
     } catch {
-      // Always clear local session even if backend logout fails or token is already expired
+      // Always clear local session even if backend logout fails
     } finally {
       clearStoredSession();
     }
@@ -71,7 +69,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         session,
         user: session?.user ?? null,
         isAuthenticated: Boolean(session?.access),
-        login,
         logout,
         updateSessionUser,
       }}
