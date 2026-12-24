@@ -1,34 +1,15 @@
-"""Management command to seed idempotent POS users, categories, and sample inventory products."""
+"""Add sample categories and products to a real user's store, for development."""
 
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
-from apps.accounts.models import UserProfile, Workspace, WorkspaceMembership
+from apps.accounts.models import WorkspaceMembership
 from apps.inventory.models import Category, Product, StockMovement
 
 User = get_user_model()
-
-SEED_USERS = [
-    {
-        "username": "cashier1",
-        "password": "1234",
-        "full_name": "Abebe Kebede",
-        "role": UserProfile.ROLE_CASHIER,
-        "is_staff": False,
-        "is_superuser": False,
-    },
-    {
-        "username": "manager1",
-        "password": "9999",
-        "full_name": "Sara Tesfaye",
-        "role": UserProfile.ROLE_MANAGER,
-        "is_staff": True,
-        "is_superuser": False,
-    },
-]
 
 SEED_CATEGORIES = [
     {"name": "Beverages", "description": "Coffee, tea, bottled water, and soft drinks"},
@@ -125,65 +106,31 @@ SEED_PRODUCTS = [
 
 
 class Command(BaseCommand):
-    """Create initial POS users, categories, and sample retail inventory without duplicating existing rows."""
+    """Add the sample catalog to one store. Running it again changes nothing."""
 
-    help = "Seed initial EasyPOS users (cashier1, manager1), categories, and sample inventory products."
+    help = "Add sample categories and products to the store of an existing user."
+
+    def add_arguments(self, parser) -> None:
+        parser.add_argument("--username", help="Whose store to fill. Sign up in the app first.")
 
     @transaction.atomic
     def handle(self, *args, **options) -> None:
-        users_created = 0
-        default_workspace = None
-        default_actor = None
-        for entry in SEED_USERS:
-            user, created = User.objects.get_or_create(
-                username=entry["username"],
-                defaults={
-                    "is_staff": entry["is_staff"],
-                    "is_superuser": entry["is_superuser"],
-                },
-            )
-            if created:
-                user.set_password(entry["password"])
-                user.save(update_fields=["password"])
-                users_created += 1
-
-            UserProfile.objects.get_or_create(
-                user=user,
-                defaults={
-                    "full_name": entry["full_name"],
-                    "role": entry["role"],
-                    "is_email_verified": True,
-                },
-            )
-            # Reuse the workspace the user already belongs to, e.g. one adopted from a legacy database.
-            membership = (
-                WorkspaceMembership.objects.select_related("workspace").filter(user=user).first()
-            )
-            if membership is not None:
-                ws = membership.workspace
-            else:
-                ws, _ = Workspace.objects.get_or_create(
-                    owner=user,
-                    defaults={
-                        "name": f"{entry['full_name']}'s Workspace",
-                        "description": "Seeded private EasyPOS workspace.",
-                    },
-                )
-                WorkspaceMembership.objects.get_or_create(
-                    workspace=ws,
-                    user=user,
-                    defaults={"role": WorkspaceMembership.ROLE_OWNER},
-                )
-            if default_workspace is None:
-                default_workspace = ws
-            if entry["role"] == UserProfile.ROLE_MANAGER:
-                default_actor = user
+        username = options["username"]
+        if not username:
+            # Exit normally: development images built earlier run this command on start.
+            self.stdout.write("Nothing to do. Use --username to add sample products to a store.")
+            return
+        user = User.objects.filter(username=username).first()
+        membership = WorkspaceMembership.objects.for_user(user) if user else None
+        if membership is None:
+            raise CommandError(f"No user named {username!r} with a store.")
+        store = membership.workspace
 
         categories_by_name: dict[str, Category] = {}
         categories_created = 0
         for cat_entry in SEED_CATEGORIES:
             category, created = Category.objects.get_or_create(
-                workspace=default_workspace,
+                workspace=store,
                 name=cat_entry["name"],
                 defaults={"description": cat_entry["description"]},
             )
@@ -195,7 +142,7 @@ class Command(BaseCommand):
         for item in SEED_PRODUCTS:
             category = categories_by_name[item["category"]]
             product, created = Product.objects.get_or_create(
-                workspace=default_workspace,
+                workspace=store,
                 sku=item["sku"],
                 defaults={
                     "barcode": item["barcode"],
@@ -217,12 +164,11 @@ class Command(BaseCommand):
                         stock_before=0,
                         stock_after=product.stock,
                         reason="Initial seeded catalog stock",
-                        performed_by=default_actor,
+                        performed_by=user,
                     )
 
         self.stdout.write(
             self.style.SUCCESS(
-                f"Seed complete: {users_created} new user(s), "
-                f"{categories_created} new categor(ies), {products_created} new product(s)."
+                f"Added to {store.name}: {categories_created} categories, {products_created} products."
             )
         )

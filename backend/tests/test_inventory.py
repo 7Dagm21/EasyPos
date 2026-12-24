@@ -21,7 +21,6 @@ class InventoryTests(APITestCase):
         UserProfile.objects.create(
             user=self.cashier,
             full_name="Demo Cashier",
-            role="cashier",
             is_email_verified=True,
         )
 
@@ -29,7 +28,6 @@ class InventoryTests(APITestCase):
         UserProfile.objects.create(
             user=self.manager,
             full_name="Demo Manager",
-            role="manager",
             is_email_verified=True,
         )
 

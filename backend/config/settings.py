@@ -44,7 +44,6 @@ INSTALLED_APPS = [
     "rest_framework",
     "rest_framework_simplejwt",
     "rest_framework_simplejwt.token_blacklist",
-    "djoser",
     "corsheaders",
     "drf_spectacular",
     # EasyPOS apps
@@ -187,26 +186,25 @@ REST_FRAMEWORK = {
         "rest_framework.permissions.IsAuthenticated",
     ],
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    # Used by apps/accounts/throttles.py; other endpoints are not limited.
+    "DEFAULT_THROTTLE_RATES": {
+        "login": "10/min",
+        "password_reset": "5/hour",
+        "auth_public": "60/min",
+        "auth_account": "10/min",
+    },
+    # Trust only the address added by our own Nginx, not ones the client puts in the header.
+    "NUM_PROXIES": 1,
 }
 
 SIMPLE_JWT = {
     "AUTH_HEADER_TYPES": ("Bearer",),
-    "ACCESS_TOKEN_LIFETIME": timedelta(hours=8),
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=30),
     "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
-}
-
-DJOSER = {
-    "TOKEN_MODEL": None,
-    "HIDE_USERS": True,
-    "SERIALIZERS": {
-        "user": "apps.accounts.serializers.CustomUserSerializer",
-        "current_user": "apps.accounts.serializers.CustomUserSerializer",
-    },
-    "PERMISSIONS": {
-        "user_create": ["rest_framework.permissions.IsAdminUser"],
-        "user_delete": ["rest_framework.permissions.IsAdminUser"],
-        "user_list": ["rest_framework.permissions.IsAdminUser"],
-    },
+    # Changing a password invalidates every token issued before it.
+    "CHECK_REVOKE_TOKEN": True,
+    "TOKEN_OBTAIN_SERIALIZER": "apps.accounts.serializers.LoginSerializer",
+    "TOKEN_REFRESH_SERIALIZER": "apps.accounts.serializers.RefreshSerializer",
 }
 
 SPECTACULAR_SETTINGS = {

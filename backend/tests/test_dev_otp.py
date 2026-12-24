@@ -45,7 +45,7 @@ class DevOtpTests(APITestCase):
         response = self.client.post(
             "/api/auth/verify-otp/", {"email": "dev@example.com", "otp": code}, format="json"
         )
-        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.status_code, 204)
 
     def assert_code_hidden(self):
         self.assertNotIn("dev_otp", self.register().data)

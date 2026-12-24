@@ -6,35 +6,11 @@ from rest_framework.permissions import SAFE_METHODS, BasePermission
 from apps.accounts.models import Workspace, WorkspaceMembership
 
 
-class IsWorkspaceOwner(BasePermission):
-    """Allow access only to the owner of the workspace."""
-
-    message = "You do not have permission to access or modify this workspace."
-
-    def has_object_permission(self, request, view, obj) -> bool:
-        return obj.owner_id == request.user.id
-
-
 def get_user_membership(user) -> WorkspaceMembership:
-    """Return the user's WorkspaceMembership, auto-ensuring owner membership if they own a workspace."""
-    membership = (
-        WorkspaceMembership.objects.select_related("workspace")
-        .filter(user=user)
-        .first()
-    )
-    if membership is not None:
-        return membership
-
-    owned = Workspace.objects.filter(owner=user).first()
-    if owned is not None:
-        membership, _ = WorkspaceMembership.objects.get_or_create(
-            workspace=owned,
-            user=user,
-            defaults={"role": WorkspaceMembership.ROLE_OWNER},
-        )
-        return membership
-
-    raise PermissionDenied("A private workspace membership is required.")
+    membership = WorkspaceMembership.objects.for_user(user)
+    if membership is None:
+        raise PermissionDenied("You don't belong to a store.")
+    return membership
 
 
 def get_user_workspace(user) -> Workspace:
@@ -59,4 +35,33 @@ class IsWorkspaceManagerOrReadOnly(BasePermission):
                 request.user,
                 (WorkspaceMembership.ROLE_OWNER, WorkspaceMembership.ROLE_MANAGER),
             )
+        return True
+
+
+class IsWorkspaceOwnerOrReadOnly(BasePermission):
+    """Let every member see the store, but only its owner change it."""
+
+    def has_object_permission(self, request, view, obj) -> bool:
+        if request.method not in SAFE_METHODS:
+            require_workspace_roles(request.user, (WorkspaceMembership.ROLE_OWNER,))
+        return True
+
+
+class CanManageMembers(BasePermission):
+    """Owners manage everyone else. Managers manage cashiers. Nobody changes the owner."""
+
+    def has_permission(self, request, view) -> bool:
+        require_workspace_roles(
+            request.user, (WorkspaceMembership.ROLE_OWNER, WorkspaceMembership.ROLE_MANAGER)
+        )
+        return True
+
+    def has_object_permission(self, request, view, obj: WorkspaceMembership) -> bool:
+        if obj.user_id == request.user.id:
+            raise PermissionDenied("You can't change your own membership.")
+        if obj.role == WorkspaceMembership.ROLE_OWNER:
+            raise PermissionDenied("The owner can't be changed or removed.")
+        actor = get_user_membership(request.user)
+        if actor.role == WorkspaceMembership.ROLE_MANAGER and obj.role != actor.ROLE_CASHIER:
+            raise PermissionDenied("Managers can only manage cashiers.")
         return True
