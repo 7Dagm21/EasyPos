@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { useAuth } from "@/auth/AuthContext";
+import { FormStatus } from "@/components/form-status";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { UserHandle } from "@/components/user-handle";
 import { useUpdateMemberRole } from "../-queries";
 import type { Member } from "../-type";
-import { FormStatus } from "./form-status";
 import { RemoveMemberDialog } from "./remove-member-dialog";
 import { RoleSelect } from "./role-select";
 

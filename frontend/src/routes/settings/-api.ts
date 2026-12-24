@@ -1,5 +1,8 @@
+import type { AuthSession } from "@/auth/storage";
+import type { SentCode } from "@/components/email-code-form";
 import { apiFetch } from "@/lib/api-client";
 import type {
+  EmailInput,
   Member,
   MemberInput,
   MemberRole,
@@ -18,8 +21,30 @@ export function updateProfile(input: ProfileInput): Promise<Profile> {
   return apiFetch<Profile>("/auth/profile/", { method: "PATCH", body: JSON.stringify(input) });
 }
 
-export function changePassword(input: PasswordInput): Promise<{ message: string }> {
-  return apiFetch<{ message: string }>("/auth/change-password/", {
+export function startEmailChange(input: EmailInput): Promise<SentCode & { user: Profile }> {
+  return apiFetch("/auth/email/", { method: "POST", body: JSON.stringify(input) });
+}
+
+export function resendEmailCode(): Promise<SentCode> {
+  return apiFetch<SentCode>("/auth/email/resend/", { method: "POST" });
+}
+
+export function confirmEmailChange(otp: string): Promise<Profile> {
+  return apiFetch<Profile>("/auth/email/confirm/", {
+    method: "POST",
+    body: JSON.stringify({ otp }),
+  });
+}
+
+export function cancelEmailChange(): Promise<Profile> {
+  return apiFetch<Profile>("/auth/email/", { method: "DELETE" });
+}
+
+type Tokens = Pick<AuthSession, "access" | "refresh">;
+
+/** Ends every other session and returns new tokens for this one. */
+export function changePassword(input: PasswordInput): Promise<Tokens> {
+  return apiFetch<Tokens>("/auth/change-password/", {
     method: "POST",
     body: JSON.stringify(input),
   });
@@ -29,13 +54,16 @@ export function fetchStore(): Promise<Store> {
   return apiFetch<Store>("/auth/workspace/");
 }
 
+export function createStore(name: string): Promise<Store> {
+  return apiFetch<Store>("/auth/workspace/", { method: "POST", body: JSON.stringify({ name }) });
+}
+
 export function updateStore(input: StoreInput): Promise<Store> {
   return apiFetch<Store>("/auth/workspace/", { method: "PATCH", body: JSON.stringify(input) });
 }
 
-export async function fetchMembers(): Promise<Member[]> {
-  const data = await apiFetch<{ members: Member[] }>("/auth/workspace/members/");
-  return data.members;
+export function fetchMembers(): Promise<Member[]> {
+  return apiFetch<Member[]>("/auth/workspace/members/");
 }
 
 export function addMember(input: MemberInput): Promise<Member> {

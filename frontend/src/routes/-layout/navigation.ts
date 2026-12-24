@@ -73,13 +73,13 @@ export const SETTINGS_GROUPS: readonly NavGroup[] = [
   },
 ];
 
-function isAllowed(page: NavPage, role: UserRole | undefined): boolean {
-  return !page.roles || (role !== undefined && page.roles.includes(role));
+function isAllowed(page: NavPage, role: UserRole | null | undefined): boolean {
+  return !page.roles || (role != null && page.roles.includes(role));
 }
 
 export function visibleGroups(
   groups: readonly NavGroup[],
-  role: UserRole | undefined,
+  role: UserRole | null | undefined,
 ): NavGroup[] {
   return groups.map((group) => ({
     ...group,
@@ -87,7 +87,7 @@ export function visibleGroups(
   })).filter((group) => group.pages.length > 0);
 }
 
-export function canOpenPath(pathname: string, role: UserRole | undefined): boolean {
+export function canOpenPath(pathname: string, role: UserRole | null | undefined): boolean {
   const page = [...NAV_GROUPS, ...SETTINGS_GROUPS]
     .flatMap((group) => group.pages)
     .find(({ to }) => pathname === to || pathname.startsWith(`${to}/`));

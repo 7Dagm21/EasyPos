@@ -1,33 +1,21 @@
 import { z } from "zod";
+import { email, fullName, newPassword, PASSWORDS_DIFFER, username } from "@/lib/account-fields";
 
-const fullName = z
-  .string()
-  .trim()
-  .min(1, "Enter a full name.")
-  .max(150, "Use 150 characters or fewer.");
-const email = z.string().trim().toLowerCase().pipe(z.email("Enter a valid email address."));
+export const profileSchema = z.object({ full_name: fullName });
 
-export const profileSchema = z.object({ full_name: fullName, email });
+const currentPassword = z.string().min(1, "Enter your current password.");
 
-/** For accounts created without an email, which may stay that way. */
-export const profileWithoutEmailSchema = profileSchema.extend({
-  email: z.union([z.literal(""), email], "Enter a valid email address."),
-});
-
-export const emailCodeSchema = z
-  .string()
-  .trim()
-  .regex(/^\d{6}$/, "Enter the 6-digit code from the email.");
+export const emailSchema = z.object({ email, current_password: currentPassword });
 
 export const passwordSchema = z
   .object({
-    current_password: z.string().min(1, "Enter your current password."),
-    new_password: z.string().min(8, "Use at least 8 characters."),
+    current_password: currentPassword,
+    new_password: newPassword,
     new_password_confirm: z.string(),
   })
   .refine((data) => data.new_password === data.new_password_confirm, {
     path: ["new_password_confirm"],
-    message: "The new passwords don't match.",
+    message: PASSWORDS_DIFFER,
   });
 
 export const storeSchema = z.object({
@@ -37,12 +25,8 @@ export const storeSchema = z.object({
 
 export const memberSchema = z.object({
   full_name: fullName,
-  username: z
-    .string()
-    .trim()
-    .min(1, "Enter a username.")
-    .max(150, "Use 150 characters or fewer."),
+  username,
   email,
-  password: z.string().min(4, "Use at least 4 characters."),
+  password: newPassword,
   role: z.enum(["manager", "cashier"]),
 });

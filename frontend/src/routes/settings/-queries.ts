@@ -1,19 +1,26 @@
-import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
 import { useAuth } from "@/auth/AuthContext";
-import { resendOtpRequest, verifyOtpRequest } from "@/lib/api-client";
+import type { SentCode } from "@/components/email-code-form";
+import { getStoredSession, setStoredSession } from "@/auth/storage";
 import { queryKeys } from "@/lib/query-keys";
 import {
   addMember,
+  cancelEmailChange,
   changePassword,
+  confirmEmailChange,
+  createStore,
   fetchMembers,
   fetchProfile,
   fetchStore,
   removeMember,
+  resendEmailCode,
+  startEmailChange,
   updateMemberRole,
   updateProfile,
   updateStore,
 } from "./-api";
-import type { MemberRole } from "./-type";
+import type { MemberRole, Profile } from "./-type";
 
 export const profileQueryOptions = () =>
   queryOptions({ queryKey: queryKeys.profile, queryFn: fetchProfile });
@@ -24,35 +31,81 @@ export const storeQueryOptions = () =>
 export const membersQueryOptions = () =>
   queryOptions({ queryKey: queryKeys.members, queryFn: fetchMembers });
 
-export function useUpdateProfile() {
-  const queryClient = useQueryClient();
-  const { updateSessionUser } = useAuth();
-  return useMutation({
-    mutationFn: updateProfile,
-    onSuccess: (profile) => {
-      updateSessionUser({ full_name: profile.full_name, email: profile.email });
-      queryClient.setQueryData(profileQueryOptions().queryKey, profile);
-      void queryClient.invalidateQueries({ queryKey: queryKeys.members });
-    },
-    // The server saves a new email even when sending the code fails, so reload the real state.
-    onError: () => queryClient.invalidateQueries({ queryKey: queryKeys.profile }),
-  });
+/** Keep the stored session in step with the server, such as when an owner changes your role. */
+export function useSessionSync() {
+  const { user, updateSessionUser } = useAuth();
+  const { data: profile } = useQuery(profileQueryOptions());
+
+  useEffect(() => {
+    if (!user || !profile || user.id !== profile.id) {
+      return;
+    }
+    const { full_name, email, role } = profile;
+    if (user.full_name !== full_name || user.email !== email || user.role !== role) {
+      updateSessionUser({ full_name, email, role });
+    }
+    // Only when the server's answer changes: the session is what gets updated.
+  }, [profile]);
 }
 
-export function useVerifyEmail() {
+/** Save the profile returned by a mutation. useSessionSync then updates the session. */
+function useSetProfile() {
   const queryClient = useQueryClient();
+  return (profile: Profile) => {
+    queryClient.setQueryData(profileQueryOptions().queryKey, profile);
+    void queryClient.invalidateQueries({ queryKey: queryKeys.members });
+  };
+}
+
+export function useUpdateProfile() {
+  return useMutation({ mutationFn: updateProfile, onSuccess: useSetProfile() });
+}
+
+/** `onSent` runs before the profile changes, so the code form opens with the new code. */
+export function useStartEmailChange(onSent: (sent: SentCode) => void) {
+  const setProfile = useSetProfile();
   return useMutation({
-    mutationFn: verifyOtpRequest,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.profile }),
+    mutationFn: startEmailChange,
+    onSuccess: ({ user, dev_otp }) => {
+      onSent({ dev_otp });
+      setProfile(user);
+    },
   });
 }
 
 export function useResendEmailCode() {
-  return useMutation({ mutationFn: resendOtpRequest });
+  return useMutation({ mutationFn: resendEmailCode });
+}
+
+export function useConfirmEmailChange() {
+  return useMutation({ mutationFn: confirmEmailChange, onSuccess: useSetProfile() });
+}
+
+export function useCancelEmailChange() {
+  return useMutation({ mutationFn: cancelEmailChange, onSuccess: useSetProfile() });
 }
 
 export function useChangePassword() {
-  return useMutation({ mutationFn: changePassword });
+  return useMutation({
+    mutationFn: changePassword,
+    onSuccess: (tokens) => {
+      const session = getStoredSession();
+      if (session) {
+        setStoredSession({ ...session, ...tokens });
+      }
+    },
+  });
+}
+
+export function useCreateStore() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: createStore,
+    onSuccess: async (store) => {
+      queryClient.setQueryData(storeQueryOptions().queryKey, store);
+      await queryClient.invalidateQueries({ queryKey: queryKeys.profile });
+    },
+  });
 }
 
 export function useUpdateStore() {

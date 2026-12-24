@@ -1,3 +1,4 @@
+import { FormStatus } from "@/components/form-status";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -10,7 +11,6 @@ import {
 import { UserHandle } from "@/components/user-handle";
 import { useRemoveMember } from "../-queries";
 import type { Member } from "../-type";
-import { FormStatus } from "./form-status";
 
 interface RemoveMemberDialogProps {
   member: Member;

@@ -1,11 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { type FormEvent, useState } from "react";
-import { z } from "zod";
-import { FormField } from "@/components/form-field";
+import { FormStatus } from "@/components/form-status";
 import { PageHeader } from "@/components/page-header";
+import { PasswordField } from "@/components/password-field";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { FormStatus } from "./-components/form-status";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { NEW_PASSWORD_HINT } from "@/lib/account-fields";
+import { useForm } from "@/lib/use-form";
 import { useChangePassword } from "./-queries";
 import { passwordSchema } from "./-schema";
 
@@ -13,80 +13,51 @@ export const Route = createFileRoute("/settings/security")({
   component: SecurityPage,
 });
 
-const EMPTY = { current_password: "", new_password: "", new_password_confirm: "" };
-type Field = keyof typeof EMPTY;
-
 function SecurityPage() {
-  const [values, setValues] = useState(EMPTY);
-  const [errors, setErrors] = useState<Partial<Record<Field, string[]>>>({});
-  const [isVisible, setIsVisible] = useState(false);
   const change = useChangePassword();
-
-  function handleSubmit(event: FormEvent) {
-    event.preventDefault();
-    const result = passwordSchema.safeParse(values);
-    if (!result.success) {
-      setErrors(z.flattenError(result.error).fieldErrors);
-      return;
-    }
-    setErrors({});
-    change.mutate(result.data, { onSuccess: () => setValues(EMPTY) });
-  }
-
-  const fieldProps = (field: Field) => ({
-    id: field,
-    type: isVisible ? "text" : "password",
-    value: values[field],
-    error: errors[field]?.[0],
-    onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
-      setValues((current) => ({ ...current, [field]: event.target.value }));
-      setErrors((current) => ({ ...current, [field]: undefined }));
-      change.reset();
+  const form = useForm({
+    schema: passwordSchema,
+    initialValues: { current_password: "", new_password: "", new_password_confirm: "" },
+    onSubmit: async (input) => {
+      await change.mutateAsync(input);
+      form.reset();
     },
   });
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Security" description="Change the password you sign in with." />
+      <PageHeader title="Security" description="The password you sign in with." />
       <Card>
         <CardHeader>
           <CardTitle>Change password</CardTitle>
+          <CardDescription>
+            You stay signed in here. Every other device is signed out.
+          </CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-5" noValidate>
-            <FormField
-              {...fieldProps("current_password")}
+          <form onSubmit={form.handleSubmit} className="space-y-5" noValidate>
+            <PasswordField
+              {...form.field("current_password")}
               label="Current password"
               autoComplete="current-password"
             />
-            <FormField
-              {...fieldProps("new_password")}
+            <PasswordField
+              {...form.field("new_password")}
               label="New password"
-              hint="At least 8 characters. Avoid common passwords and numbers only."
+              hint={NEW_PASSWORD_HINT}
               autoComplete="new-password"
             />
-            <FormField
-              {...fieldProps("new_password_confirm")}
+            <PasswordField
+              {...form.field("new_password_confirm")}
               label="Confirm new password"
               autoComplete="new-password"
             />
-            <label className="flex w-fit items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={isVisible}
-                onChange={(event) => setIsVisible(event.target.checked)}
-                className="size-4 accent-primary"
-              />
-              Show passwords
-            </label>
             <FormStatus
-              error={change.error?.message}
-              success={
-                change.isSuccess && "Password changed. Use the new one the next time you sign in."
-              }
+              error={form.formError}
+              success={form.isSaved && "Password changed. Other devices are signed out."}
             />
-            <Button type="submit" disabled={change.isPending}>
-              {change.isPending ? "Changing..." : "Change password"}
+            <Button type="submit" disabled={form.isSubmitting}>
+              {form.isSubmitting ? "Changing..." : "Change password"}
             </Button>
           </form>
         </CardContent>
