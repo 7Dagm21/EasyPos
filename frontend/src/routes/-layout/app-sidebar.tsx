@@ -1,0 +1,113 @@
+import { useQuery } from "@tanstack/react-query";
+import { Link, useLocation } from "@tanstack/react-router";
+import { cn } from "cn";
+import { ArrowLeft } from "lucide-react";
+import { type ReactNode, useEffect, useRef } from "react";
+import { useAuth } from "@/auth/AuthContext";
+import { UserHandle } from "@/components/user-handle";
+import { inventoryAlertsQueryOptions } from "@/routes/inventory/-queries";
+import { NAV_GROUPS, type NavGroup, SETTINGS_GROUPS, visibleGroups } from "./navigation";
+
+const TAB_CLASS =
+  "flex h-10 shrink-0 items-center gap-3 rounded-lg px-3 text-[0.9375rem] font-medium outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-[current=page]:bg-accent aria-[current=page]:text-accent-foreground";
+
+interface SidebarTabsProps {
+  label: string;
+  groups: readonly NavGroup[];
+  className?: string;
+  /** Extra text at the end of a tab, such as a count. */
+  badges?: Partial<Record<string, ReactNode>>;
+  /** Shown before the first group. */
+  children?: ReactNode;
+}
+
+/** The signed-in user, then vertical tabs grouped by topic. On phones the tabs become a scrolling row above the page. */
+function SidebarTabs({ label, groups, className, badges, children }: SidebarTabsProps) {
+  const { user } = useAuth();
+  const pathname = useLocation({ select: (location) => location.pathname });
+  const navRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    // Keep the current tab visible when the phone row is scrolled.
+    function showCurrentTab() {
+      const nav = navRef.current;
+      const tab = nav?.querySelector<HTMLElement>("[aria-current=page]");
+      if (nav && tab) {
+        nav.scrollLeft = tab.offsetLeft - (nav.clientWidth - tab.offsetWidth) / 2;
+      }
+    }
+    showCurrentTab();
+    // Tabs get wider when the web font replaces the fallback.
+    void document.fonts.ready.then(showCurrentTab);
+  }, [pathname]);
+
+  return (
+    <div className="shrink-0 md:sticky md:top-24 md:w-52 md:space-y-4 md:self-start">
+      {/* Phones have the same shortcut in the header's profile menu. */}
+      {user && (
+        <Link
+          to="/settings/profile"
+          title="Open your profile"
+          className="hidden rounded-xl bg-card p-3 ring-1 ring-foreground/10 outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring md:block"
+        >
+          <UserHandle user={user} />
+        </Link>
+      )}
+      <nav
+        ref={navRef}
+        aria-label={label}
+        className={cn(
+          "relative flex gap-1 overflow-x-auto md:flex-col md:gap-4",
+          className,
+        )}
+      >
+        {children}
+        {visibleGroups(groups, user?.role).map((group) => (
+          <div key={group.label} className="flex shrink-0 gap-1 md:flex-col">
+            <p className="hidden px-3 pt-1.5 text-sm text-muted-foreground md:block">{group.label}</p>
+            {group.pages.map(({ to, label: pageLabel, icon: Icon }) => (
+              <Link key={to} to={to} className={TAB_CLASS}>
+                <Icon className="size-4.5 shrink-0" aria-hidden="true" />
+                {pageLabel}
+                {badges?.[to]}
+              </Link>
+            ))}
+          </div>
+        ))}
+      </nav>
+    </div>
+  );
+}
+
+export function AppSidebar() {
+  const { data: alerts } = useQuery(inventoryAlertsQueryOptions());
+  const restockCount = alerts ? alerts.counts.low_stock + alerts.counts.sold_out : 0;
+
+  return (
+    <SidebarTabs
+      label="Pages"
+      groups={NAV_GROUPS}
+      className="rounded-xl bg-card p-1.5 ring-1 ring-foreground/10 md:p-2"
+      badges={{
+        "/inventory": restockCount > 0 && (
+          <span className="text-sm font-normal text-warning tabular-nums md:ml-auto">
+            <span aria-hidden="true">{restockCount} low</span>
+            <span className="sr-only">{restockCount} products need restocking</span>
+          </span>
+        ),
+      }}
+    />
+  );
+}
+
+/** Replaces the main sidebar on settings pages, so it includes the way back. */
+export function SettingsSidebar() {
+  return (
+    <SidebarTabs label="Account settings" groups={SETTINGS_GROUPS}>
+      <Link to="/" className={cn(TAB_CLASS, "text-muted-foreground")}>
+        <ArrowLeft className="size-4.5 shrink-0" aria-hidden="true" />
+        Overview
+      </Link>
+    </SidebarTabs>
+  );
+}

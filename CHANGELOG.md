@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- Account settings, opened from the profile menu, with their own tabs: Profile, Security, Store details, and Team. They replace `/profile` and `/workspace`. Removing a member asks for confirmation.
 - Local Docker development shows the email verification code on `/verify-otp` (`OTP_SHOW_IN_RESPONSE`, off by default).
 - Initial repository directory scaffolding (`/docs`, `/backend`, `/frontend`, `/deploy`, `/releases`) and `.github/workflows/ci.yml` directory checks.
 - Dependency manifests for backend (`backend/requirements.txt`) and frontend (`frontend/package.json`).
@@ -14,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Project overview and setup documentation in `README.md`.
 
 ### Fixed
+- Changing your email can be confirmed from the Profile page. The old link sent signed-in users back to the overview, which left them unable to sign in later.
 - Stock adjustments, stock history, and low-stock alerts are limited to the user's own store; previously they could read and change other stores' data.
 - Cashiers can no longer adjust stock or rename and delete categories.
 - Adding a product with an SKU that already exists returns a clear error instead of a server error.
@@ -23,6 +25,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Upgrading a database created before workspaces no longer crashes `seed_data` on a duplicate barcode: existing products, sales, and staff move into one shared workspace, and accounts that predate email verification stay able to sign in.
 
 ### Changed
+- New design: top bar with the logo and a profile menu; a sidebar with your profile link and grouped page links; a footer; a white and light gray theme with teal accents, and shared page components, including a `Container` that centers content and a `UserHandle` that shows a person's avatar, name, and email. Sign-in pages use their own centered layout.
+- Navigation and pages follow the user's role. Cashiers no longer see an error on the overview, and are redirected from pages meant for owners and managers.
+- The server status label is replaced by a banner that appears only when the server can't be reached.
 - Each store has its own categories, and barcodes are unique per store instead of across all stores. Existing categories are copied to the stores that use them.
 - Reorganized the frontend into feature folders under `frontend/src/routes/`, each with its own API, schema, type, query, and component layers, and replaced `src/api/client.ts` with `src/lib/api-client.ts`.
 - Split the inventory page into `/products` (catalog and categories) and `/inventory` (stock levels, adjustments, and history).

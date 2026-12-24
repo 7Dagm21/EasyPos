@@ -15,21 +15,21 @@ const STATUS_CONFIG: Record<
 > = {
   in_stock: {
     label: "In stock",
-    dotClass: "bg-emerald-500",
+    dotClass: "bg-success",
     badgeClass:
-      "border-emerald-200/90 bg-emerald-50 text-emerald-700 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300",
+      "border-success/25 bg-success/10 text-success",
   },
   low_stock: {
     label: "Low stock",
-    dotClass: "bg-amber-500",
+    dotClass: "bg-warning",
     badgeClass:
-      "border-amber-200/90 bg-amber-50 text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/60 dark:text-amber-300",
+      "border-warning/25 bg-warning/10 text-warning",
   },
   sold_out: {
     label: "Sold out",
     dotClass: "bg-destructive",
     badgeClass:
-      "border-destructive/30 bg-destructive/10 text-destructive dark:border-destructive/50 dark:bg-destructive/20",
+      "border-destructive/30 bg-destructive/10 text-destructive",
   },
 };
 

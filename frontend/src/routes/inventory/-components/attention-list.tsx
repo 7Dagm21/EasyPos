@@ -28,7 +28,7 @@ export function AttentionList({ items, counts, onRestock }: AttentionListProps) 
         "border-l-4",
         hasSoldOut
           ? "border-l-destructive bg-destructive/[0.03]"
-          : "border-l-amber-500 bg-amber-50/40 dark:bg-amber-950/20",
+          : "border-l-warning bg-warning/5",
       )}
     >
       <CardHeader className="pb-2">
@@ -37,7 +37,7 @@ export function AttentionList({ items, counts, onRestock }: AttentionListProps) 
             <AlertTriangle
               className={cn(
                 "size-4",
-                hasSoldOut ? "text-destructive" : "text-amber-600 dark:text-amber-400",
+                hasSoldOut ? "text-destructive" : "text-warning",
               )}
             />
             <CardTitle className="text-base">
@@ -63,7 +63,7 @@ export function AttentionList({ items, counts, onRestock }: AttentionListProps) 
           {visibleItems.map((item) => (
             <div
               key={item.id}
-              className="flex items-center justify-between gap-2 rounded-lg border bg-background px-3 py-2 text-xs shadow-2xs"
+              className="flex items-center justify-between gap-2 rounded-lg border bg-card px-3 py-2 text-xs shadow-2xs"
             >
               <div className="min-w-0 flex-1 space-y-1">
                 <div className="flex items-center gap-1.5">

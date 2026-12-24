@@ -178,7 +178,7 @@ export function CategoryManagerDialog({
                           {cat.low_stock_count > 0 && (
                             <Badge
                               variant="outline"
-                              className="border-amber-200 bg-amber-50 text-amber-800 tabular-nums dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+                              className="border-warning/25 bg-warning/10 text-warning tabular-nums"
                             >
                               {cat.low_stock_count} low/out
                             </Badge>

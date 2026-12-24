@@ -1,9 +1,11 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
-import { createRootRouteWithContext, Outlet, redirect } from "@tanstack/react-router";
+import { createRootRouteWithContext, Outlet, redirect, useLocation } from "@tanstack/react-router";
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 import type { AuthContextValue } from "@/auth/AuthContext";
-import { AppHeader } from "@/components/app-header";
+import { useAuth } from "@/auth/AuthContext";
+import { AppLayout, AuthLayout } from "./-layout/app-layout";
+import { canOpenPath } from "./-layout/navigation";
 
 export interface RouterContext {
   queryClient: QueryClient;
@@ -19,29 +21,44 @@ const PUBLIC_PATHS = new Set([
   "/reset-password",
 ]);
 
+function normalizePath(pathname: string): string {
+  return pathname.replace(/\/+$/, "") || "/";
+}
+
 export const Route = createRootRouteWithContext<RouterContext>()({
   beforeLoad: ({ context, location }) => {
-    const pathname = location.pathname.replace(/\/+$/, "") || "/";
-    if (!context.auth.isAuthenticated && !PUBLIC_PATHS.has(pathname)) {
+    const pathname = normalizePath(location.pathname);
+    if (PUBLIC_PATHS.has(pathname)) {
+      return;
+    }
+    if (!context.auth.isAuthenticated) {
       throw redirect({ to: "/login", search: { redirect: location.href } });
+    }
+    if (!canOpenPath(pathname, context.auth.user?.role)) {
+      throw redirect({ to: "/" });
     }
   },
   component: RootLayout,
 });
 
 function RootLayout() {
+  const { isAuthenticated } = useAuth();
+  const isPublic = useLocation({
+    select: (location) => PUBLIC_PATHS.has(normalizePath(location.pathname)),
+  });
+  const Layout = isAuthenticated && !isPublic ? AppLayout : AuthLayout;
+
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <AppHeader />
-      <main className="mx-auto max-w-6xl px-4 py-6">
+    <>
+      <Layout>
         <Outlet />
-      </main>
+      </Layout>
       {import.meta.env.DEV && (
         <>
-          <TanStackRouterDevtools position="bottom-left" />
-          <ReactQueryDevtools initialIsOpen={false} />
+          <TanStackRouterDevtools position="bottom-right" />
+          <ReactQueryDevtools initialIsOpen={false} buttonPosition="bottom-left" />
         </>
       )}
-    </div>
+    </>
   );
 }

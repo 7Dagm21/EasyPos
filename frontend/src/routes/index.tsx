@@ -1,84 +1,107 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ShoppingCart } from "lucide-react";
+import { PackageCheck, ShoppingCart } from "lucide-react";
+import { useAuth } from "@/auth/AuthContext";
+import { EmptyState } from "@/components/empty-state";
+import { ErrorState } from "@/components/error-state";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { healthQueryOptions } from "@/lib/health";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { inventoryAlertsQueryOptions } from "@/routes/inventory/-queries";
 import { reconciliationSummaryQueryOptions } from "@/routes/reconciliation/-queries";
 import { LowStockTable } from "./-dashboard/low-stock-table";
 import { MetricCards } from "./-dashboard/metric-cards";
 
 export const Route = createFileRoute("/")({
-  loader: async ({ context: { queryClient } }) => {
-    await Promise.all([
-      queryClient.query({ ...healthQueryOptions(), staleTime: "static" }).catch(() => null),
-      queryClient
-        .query({ ...reconciliationSummaryQueryOptions(), staleTime: "static" })
-        .catch(() => null),
-    ]);
-  },
-  component: DashboardPage,
+  component: OverviewPage,
 });
 
-function DashboardPage() {
-  const {
-    data: summary,
-    isPending: summaryPending,
-    error: summaryError,
-  } = useQuery(reconciliationSummaryQueryOptions());
+function OverviewPage() {
+  const { user } = useAuth();
+  const isManager = user?.role === "owner" || user?.role === "manager";
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">POS Operations Dashboard</h1>
-          <p className="text-sm text-muted-foreground">
-            Live database metrics from Django REST Framework and atomic inventory tracking.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" asChild>
-            <Link to="/inventory">Manage Inventory</Link>
-          </Button>
-          <Button asChild>
-            <Link to="/checkout">
-              <ShoppingCart className="mr-1.5 h-4 w-4" />
-              Open Checkout
-            </Link>
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        title="Overview"
+        description={
+          isManager ? "How your store is doing today." : "Start a sale or check what is running low."
+        }
+      >
+        <Button size="lg" asChild>
+          <Link to="/checkout">
+            <ShoppingCart />
+            New sale
+          </Link>
+        </Button>
+      </PageHeader>
 
-      {summaryError && (
-        <Card className="border-destructive">
-          <CardContent className="pt-6 text-sm text-destructive">
-            Failed to load live metrics: {summaryError.message}
-          </CardContent>
-        </Card>
-      )}
-
-      <MetricCards summary={summary} isPending={summaryPending} />
-
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
-          <div>
-            <CardTitle>Low-Stock Attention Needed</CardTitle>
-            <CardDescription>Active SKUs whose remaining units have reached their alert threshold.</CardDescription>
-          </div>
-          <Button variant="outline" size="sm" asChild>
-            <Link to="/inventory">Restock Items</Link>
-          </Button>
-        </CardHeader>
-        <CardContent>
-          {summaryPending ? (
-            <p className="text-sm text-muted-foreground">Loading inventory alerts...</p>
-          ) : !summary || summary.low_stock_products.length === 0 ? (
-            <p className="text-sm text-muted-foreground">All active products are above threshold.</p>
-          ) : (
-            <LowStockTable products={summary.low_stock_products} />
-          )}
-        </CardContent>
-      </Card>
+      {/* Sales totals are for owners and managers; the API rejects cashiers. */}
+      {isManager && <SalesSummary />}
+      <RestockCard />
     </div>
+  );
+}
+
+function SalesSummary() {
+  const { data: summary, error, refetch } = useQuery(reconciliationSummaryQueryOptions());
+  if (error && !summary) {
+    return (
+      <ErrorState
+        title="Couldn't load today's sales"
+        message={error.message}
+        onRetry={() => void refetch()}
+      />
+    );
+  }
+  return <MetricCards summary={summary} />;
+}
+
+function RestockCard() {
+  const { data: alerts, error, refetch } = useQuery(inventoryAlertsQueryOptions());
+  if (error && !alerts) {
+    return (
+      <ErrorState
+        title="Couldn't load stock levels"
+        message={error.message}
+        onRetry={() => void refetch()}
+      />
+    );
+  }
+  const products = alerts && [...alerts.sold_out_products, ...alerts.low_stock_products];
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Needs restocking</CardTitle>
+        <CardDescription>Products that are sold out or running low.</CardDescription>
+        <CardAction>
+          <Button variant="outline" size="sm" asChild>
+            <Link to="/inventory">View inventory</Link>
+          </Button>
+        </CardAction>
+      </CardHeader>
+      <CardContent>
+        {!products ? (
+          <div className="space-y-2">
+            <Skeleton className="h-9" />
+            <Skeleton className="h-9" />
+            <Skeleton className="h-9" />
+          </div>
+        ) : products.length === 0 ? (
+          <EmptyState icon={PackageCheck} title="Nothing needs restocking" />
+        ) : (
+          <LowStockTable products={products} />
+        )}
+      </CardContent>
+    </Card>
   );
 }

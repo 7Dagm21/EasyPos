@@ -2,6 +2,8 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { FolderKanban, Package, PackagePlus } from "lucide-react";
 import { useState } from "react";
+import { EmptyState } from "@/components/empty-state";
+import { PageHeader } from "@/components/page-header";
 import { RouteError } from "@/components/route-error";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -62,25 +64,16 @@ function ProductsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-bold tracking-tight">Products</h1>
-          <p className="text-sm text-muted-foreground">
-            Manage catalog details, pricing, categories, and archived items.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" onClick={() => setCategoryDialogOpen(true)}>
-            <FolderKanban className="mr-1.5 size-4" />
-            Manage Categories
-          </Button>
-          <Button onClick={() => openProductForm(null)}>
-            <PackagePlus className="mr-1.5 size-4" />
-            Add Product
-          </Button>
-        </div>
-      </div>
+      <PageHeader title="Products" description="Manage what your store sells, prices, and categories.">
+        <Button variant="outline" onClick={() => setCategoryDialogOpen(true)}>
+          <FolderKanban className="mr-1.5 size-4" />
+          Manage categories
+        </Button>
+        <Button onClick={() => openProductForm(null)}>
+          <PackagePlus className="mr-1.5 size-4" />
+          Add product
+        </Button>
+      </PageHeader>
 
       <Card>
         <CardHeader className="space-y-3">
@@ -108,13 +101,15 @@ function ProductsPage() {
           )}
 
           {products.length === 0 ? (
-            <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed py-12 text-center">
-              <Package className="size-8 text-muted-foreground/60" />
-              <p className="text-sm font-medium">No products match the current filters</p>
-              <p className="text-xs text-muted-foreground">
-                Try adjusting your search query or category.
-              </p>
-            </div>
+            <EmptyState
+              icon={Package}
+              title={hasActiveFilters ? "No products match these filters" : "No products yet"}
+              description={
+                hasActiveFilters
+                  ? "Try a different search or category."
+                  : "Add your first product to start selling."
+              }
+            />
           ) : (
             <ProductTable
               products={products}

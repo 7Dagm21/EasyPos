@@ -38,8 +38,8 @@ export function StockStatusCards({ counts, status, onStatusChange }: StockStatus
       <Card
         size="sm"
         className={cn(
-          "cursor-pointer transition-all hover:ring-emerald-500/40",
-          status === "in_stock" && "ring-emerald-500/50",
+          "cursor-pointer transition-all hover:ring-success/40",
+          status === "in_stock" && "ring-success/50",
         )}
         onClick={() =>
           onStatusChange(status === "in_stock" ? undefined : "in_stock")
@@ -48,11 +48,11 @@ export function StockStatusCards({ counts, status, onStatusChange }: StockStatus
         <CardHeader className="pb-1">
           <CardDescription className="flex items-center justify-between">
             <span>In Stock</span>
-            <span className="flex size-7 items-center justify-center rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+            <span className="flex size-7 items-center justify-center rounded-md bg-success/10 text-success">
               <CheckCircle2 className="size-3.5" />
             </span>
           </CardDescription>
-          <CardTitle className="text-2xl text-emerald-700 tabular-nums dark:text-emerald-400">
+          <CardTitle className="text-2xl text-success tabular-nums">
             {counts.in_stock}
           </CardTitle>
         </CardHeader>
@@ -62,8 +62,8 @@ export function StockStatusCards({ counts, status, onStatusChange }: StockStatus
       <Card
         size="sm"
         className={cn(
-          "cursor-pointer transition-all hover:ring-amber-500/40",
-          status === "low_stock" && "ring-amber-500/60",
+          "cursor-pointer transition-all hover:ring-warning/40",
+          status === "low_stock" && "ring-warning/60",
         )}
         onClick={() =>
           onStatusChange(status === "low_stock" ? undefined : "low_stock")
@@ -72,11 +72,11 @@ export function StockStatusCards({ counts, status, onStatusChange }: StockStatus
         <CardHeader className="pb-1">
           <CardDescription className="flex items-center justify-between">
             <span>Low Stock Alerts</span>
-            <span className="flex size-7 items-center justify-center rounded-md bg-amber-500/10 text-amber-600 dark:text-amber-400">
+            <span className="flex size-7 items-center justify-center rounded-md bg-warning/10 text-warning">
               <AlertTriangle className="size-3.5" />
             </span>
           </CardDescription>
-          <CardTitle className="text-2xl text-amber-700 tabular-nums dark:text-amber-400">
+          <CardTitle className="text-2xl text-warning tabular-nums">
             {counts.low_stock}
           </CardTitle>
         </CardHeader>
