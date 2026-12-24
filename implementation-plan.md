@@ -22,19 +22,30 @@ Browser ──► Nginx (:80) / Vite Dev (:5173)
 
 ---
 
-## 2. Current Status (2026-12-24, `main` at `5bf7b51`)
+## 2. Current Status (2026-12-25, after PR #9)
 
 | Module | Area | Status | Next step |
 | :--- | :--- | :--- | :--- |
 | **1** | Authentication & accounts | Merged (PR #4, #5); rebuilt in step 3 (PR #8) | Done |
-| **2** | Product catalog & inventory | Merged (PR #3); access-control defects fixed in step 1; pages rebuilt in step 4 | Review step 4 |
-| **3** | Point of sale & checkout | Core flow works | Barcode entry, optional customer name |
-| **4** | Receipts & reports | Only a 50-row sales list and today's totals exist | Receipt search/details, print, reports, CSV |
-| **5** | Dashboard, shifts & integration | New layout and role-aware navigation merged (PR #7) | Shifts, help page, integration tests |
+| **2** | Product catalog & inventory | Merged (PR #3); access-control defects fixed in step 1 (PR #6); pages rebuilt in step 4 (PR #9) | Done |
+| **3** | Point of sale & checkout | Core flow works, with products in pages | **Next:** restyle, barcode entry, optional customer name |
+| **4** | Receipts & reports | A 50-row sales list, today's totals, and 14-day sales charts exist | Receipt search/details, print, reports, CSV |
+| **5** | Dashboard, shifts & integration | Layout, role-aware navigation (PR #7), and overview charts (PR #9) merged | Shifts, help page, integration tests |
 
 - The screens in this repository already read live data from the API. No sample operational data remains in `frontend/src`. There are no demo accounts: people sign up, and `seed_data --username <name>` can add sample products to their store.
-- All 60 backend tests pass on SQLite and PostgreSQL, including the inventory isolation tests added in step 1.
+- All 96 backend tests pass on SQLite. The API, inventory, and reconciliation tests were also run on PostgreSQL during step 4.
 - The frontend has no working automated tests: `npm test` calls Jest without TypeScript support, and CI runs only the build.
+
+### What's left
+Four of the nine steps are done. In build order:
+
+1. **Checkout (next):** restyle point of sale, scan barcodes, optional customer name, current stock limits in the cart, and tests for competing checkouts.
+2. **Receipts:** search past sales, open one, and print it.
+3. **Shifts:** open and close a cash drawer, and compare expected with counted cash.
+4. **Reports:** sales report for a date range, CSV export, store timezone, and the finished overview (current shift and recent sales).
+5. **Help and release:** help page, working frontend tests in CI, the full scenario on the production stack, the three SCM documents (still empty), and release `EPOS-BL-001`.
+
+Section 6 has the details of each.
 
 ### Build order
 One developer builds everything, so work top to bottom. Each step belongs to one module and gets its own branch and pull request, started from an updated `main` after the previous one is merged. The app stays usable after each step.
@@ -44,8 +55,8 @@ One developer builds everything, so work top to bottom. Each step belongs to one
 | **1** | 2 | `inventory-security` | Fix access control; give each store its own categories and barcodes | 6.2 | Merged (PR #6) |
 | **2** | 5 | `app-layout` | Theme, shared components, top bar, sidebar, footer, profile menu | 5.3–5.5 | Merged (PR #7) |
 | **3** | 1 | `account-and-settings` | Rebuild authentication; settings pages; restyle sign-in pages; no demo accounts | 5.6, 5.7, 6.1 | Merged (PR #8) |
-| **4** | 2 | `products-and-inventory` | Restyle products and inventory; hide edit actions from cashiers; move `apps/inventory/services.py` into models and managers; stock charts | 5.7, 6.2 | Ready for review |
-| **5** | 3 | `checkout` | Restyle point of sale; barcode entry; optional customer name | 5.7, 6.3 | |
+| **4** | 2 | `products-and-inventory` | Restyle products and inventory; hide edit actions from cashiers; move `apps/inventory/services.py` into models and managers; category pages; charts | 5.7, 6.2 | Merged (PR #9) |
+| **5** | 3 | `checkout` | Restyle point of sale; barcode entry; optional customer name | 5.7, 6.3 | **Next** |
 | **6** | 4 | `receipts` | Receipt search, details, and print | 6.4 | |
 | **7** | 5 | `shifts` | Open and close a cash drawer | 6.5 | |
 | **8** | 4 | `reports` | Sales report, CSV, and the finished overview page | 5.7, 6.4 | |
@@ -69,7 +80,7 @@ EasyPOS is a small-to-medium university project: a complete, working point-of-sa
 | **4** | Receipts & reports | `apps/sales`, `apps/reconciliation`, `routes/dashboard/{receipts,reports}` | Receipts and reports that match recorded sales |
 | **5** | Overview, shifts & integration | `apps/reconciliation`, `routes/dashboard/{index,shifts}`, `routes/{index,help}`, app shell | A cohesive app with a working store workflow |
 
-**Out of scope:** online payments, refunds and voids, tax, discounts, multiple stores per user, registers, shift scheduling, suppliers, customer accounts, notifications, dark mode, and offline use.
+**Out of scope:** online payments, refunds and voids, tax, discounts, registers, shift scheduling, suppliers, customer accounts, notifications, dark mode, and offline use.
 
 ---
 
@@ -126,7 +137,7 @@ The layout follows section 5.2, not the reference screenshots. The screenshots a
 | "Demo environment", "Sample retail data", "Payments are in demo mode" | Remove; no demo wording in the product |
 | Fixed trends that disagree (`+8.2%` beside `12.8%`; low stock shown as 3 and 4) | Real figures from the API, with no trend percentages |
 | `$` amounts | `ETB` through `formatMoney()` |
-| Store switcher | Store name only; the app supports one store per user |
+| Store switcher in the top bar | Store name in the footer; people with several stores switch on `/settings/workspaces` |
 | "Store is open", registers, scheduled shifts | The signed-in user's real shift status; the other two are out of scope |
 | Tax at 8% | No tax line until the team agrees on tax rules |
 | Card brand and last digits | Payment method only: cash, card, or mobile money |
@@ -155,7 +166,9 @@ The top bar holds the logo, which links to the home page, the Dashboard tab, and
 | | Shifts | `/dashboard/shifts` | Everyone (cashiers see their own) |
 | | Reports | `/dashboard/reports` | Owner, manager |
 | **Stock** | Products | `/dashboard/products` | Everyone (cashiers read only) |
+| | Categories | `/dashboard/products/categories` | Owner, manager |
 | | Inventory, with a low-stock count | `/dashboard/inventory` | Everyone (cashiers read only) |
+| | Archived products | `/dashboard/products/archived` | Owner, manager |
 | **Account settings** | Overview of all stores | `/settings/overview` | Owner, manager |
 | | Workspaces | `/settings/workspaces` | Everyone (only the owner edits a store) |
 | | Team | `/settings/team` | Owner, manager |
@@ -208,7 +221,7 @@ These pages replace `profile.tsx` and `workspace.tsx`. Their API calls moved fro
 
 | Page | Main purpose | Key changes | Module |
 | :--- | :--- | :--- | :--- |
-| Overview | "How is the store doing, and what needs attention?" | Sales, transactions, average sale, low stock; sales chart; current shift; recent sales. Finished last, once shifts and reports exist | 5 |
+| Overview | "How is the store doing, and what needs attention?" | Sales, transactions, average sale, low stock, and charts are done. Left: current shift and recent sales, once shifts and receipts exist | 5 |
 | Point of sale | Complete a sale quickly | Focused search/scan field, category filter, product grid, fixed cart with a large charge button | 3 |
 | Products | Manage what the store sells | Clear table, filters, add/edit form, category management | 2 |
 | Inventory | Know what to restock and do it | Status counts that filter the table, stock actions, movement history | 2 |
@@ -261,6 +274,7 @@ These pages replace `profile.tsx` and `workspace.tsx`. Their API calls moved fro
 
 ### 6.3 Module 3 — Point of Sale and Checkout
 - [x] Product search, cart, quantity controls, totals, and payment method.
+- [x] Products shown in pages of 10.
 - [x] Server rejects sold-out or insufficient stock; stock changes only when checkout succeeds.
 - [ ] Restyle the point-of-sale page (section 5.7).
 - [ ] Barcode entry: an exact barcode match plus Enter adds the item and clears the field, which also suits USB scanners. Search already matches barcodes.
@@ -272,6 +286,7 @@ These pages replace `profile.tsx` and `workspace.tsx`. Their API calls moved fro
 
 ### 6.4 Module 4 — Receipts and Reports
 - [x] Basic recent sales list (latest 50) and today's totals on `/dashboard/reconciliation`.
+- [x] Sales per day and by payment method for the last 14 days: `GET /api/reconciliation/daily/`.
 - [ ] Transaction history: extend `GET /api/sales/` with pagination, `search` (receipt number, customer, cashier), `date_from`, and `date_to`.
 - [ ] Receipt details: `GET /api/sales/<receipt_number>/` and `/dashboard/receipts/<receipt_number>`.
 - [ ] Printable receipt using `window.print()` and `@media print`, available after checkout and from history.
