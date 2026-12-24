@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- Local Docker development shows the email verification code on `/verify-otp` (`OTP_SHOW_IN_RESPONSE`, off by default).
 - Initial repository directory scaffolding (`/docs`, `/backend`, `/frontend`, `/deploy`, `/releases`) and `.github/workflows/ci.yml` directory checks.
 - Dependency manifests for backend (`backend/requirements.txt`) and frontend (`frontend/package.json`).
 - Repository configuration templates: `.gitignore`, `backend/.env.example`, `frontend/.env.example`, and `.github/ISSUE_TEMPLATE/change_request.md`.

@@ -27,6 +27,7 @@ services:
         required: false
     environment:
       DJANGO_DEBUG: "True"
+      OTP_SHOW_IN_RESPONSE: "True"
       DJANGO_ALLOWED_HOSTS: "localhost,127.0.0.1,backend"
       DATABASE_ENGINE: django.db.backends.postgresql
       POSTGRES_DB: ${POSTGRES_DB:-easypos_db}

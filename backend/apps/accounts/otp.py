@@ -26,6 +26,17 @@ class OTPError(Exception):
         self.extra = extra or {}
 
 
+def dev_otp_payload(otp_record: EmailOTP) -> dict:
+    """Return the plain OTP for local development, or nothing when it must stay secret."""
+    if (
+        settings.OTP_SHOW_IN_RESPONSE
+        and settings.DEBUG
+        and settings.EMAIL_BACKEND == "django.core.mail.backends.console.EmailBackend"
+    ):
+        return {"dev_otp": otp_record.plain_code}
+    return {}
+
+
 def generate_otp_code() -> str:
     """Generate a cryptographically random 6-digit OTP string."""
     return f"{secrets.randbelow(1_000_000):06d}"
@@ -59,6 +70,7 @@ def issue_email_otp(user, enforce_cooldown: bool = True) -> EmailOTP:
         code_hash=make_password(code),
         expires_at=now + timedelta(minutes=expiry_minutes),
     )
+    otp_record.plain_code = code  # In memory only; the database stores the hash.
 
     try:
         send_mail(

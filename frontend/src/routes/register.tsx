@@ -38,6 +38,7 @@ function RegisterPage() {
       void navigate({
         to: "/verify-otp",
         search: { email: data.user.email || email.trim() },
+        state: { devOtp: data.dev_otp },
       });
     },
   });

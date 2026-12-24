@@ -21,7 +21,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
 
 from apps.accounts.models import UserProfile, Workspace, WorkspaceMembership
-from apps.accounts.otp import OTPError, issue_email_otp, verify_email_otp
+from apps.accounts.otp import OTPError, dev_otp_payload, issue_email_otp, verify_email_otp
 from apps.accounts.permissions import (
     IsWorkspaceOwner,
     get_user_workspace,
@@ -59,13 +59,14 @@ def register_view(request):
     serializer.is_valid(raise_exception=True)
     user = serializer.save()
     try:
-        issue_email_otp(user, enforce_cooldown=False)
+        otp_record = issue_email_otp(user, enforce_cooldown=False)
     except OTPError as exc:
         return Response({"detail": exc.message}, status=exc.status_code)
     return Response(
         {
             "message": "Registration successful. A 6-digit verification code has been sent to your email.",
             "user": CustomUserSerializer(user).data,
+            **dev_otp_payload(otp_record),
         },
         status=status.HTTP_201_CREATED,
     )
@@ -117,12 +118,15 @@ def resend_otp_view(request):
         )
 
     try:
-        issue_email_otp(user, enforce_cooldown=True)
+        otp_record = issue_email_otp(user, enforce_cooldown=True)
     except OTPError as exc:
         return Response({"detail": exc.message, **exc.extra}, status=exc.status_code)
 
     return Response(
-        {"message": "A new verification code has been sent to your email."},
+        {
+            "message": "A new verification code has been sent to your email.",
+            **dev_otp_payload(otp_record),
+        },
         status=status.HTTP_200_OK,
     )
 
