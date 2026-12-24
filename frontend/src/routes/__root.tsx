@@ -11,7 +11,13 @@ export interface RouterContext {
 }
 
 /** Routes reachable while signed out. Every other route requires a session. */
-const PUBLIC_PATHS = new Set(["/login"]);
+const PUBLIC_PATHS = new Set([
+  "/login",
+  "/register",
+  "/verify-otp",
+  "/forgot-password",
+  "/reset-password",
+]);
 
 export const Route = createRootRouteWithContext<RouterContext>()({
   beforeLoad: ({ context, location }) => {
@@ -27,13 +33,15 @@ function RootLayout() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <AppHeader />
-
       <main className="mx-auto max-w-6xl px-4 py-6">
         <Outlet />
       </main>
-
-      <TanStackRouterDevtools position="bottom-left" />
-      <ReactQueryDevtools buttonPosition="bottom-right" />
+      {import.meta.env.DEV && (
+        <>
+          <TanStackRouterDevtools position="bottom-left" />
+          <ReactQueryDevtools initialIsOpen={false} />
+        </>
+      )}
     </div>
   );
 }

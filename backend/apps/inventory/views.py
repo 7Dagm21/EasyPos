@@ -9,6 +9,8 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.models import WorkspaceMembership
+from apps.accounts.permissions import get_user_workspace, require_workspace_roles
 from apps.inventory.models import Category, Product, StockMovement
 from apps.inventory.serializers import (
     CategorySerializer,
@@ -24,6 +26,10 @@ class CategoryViewSet(viewsets.ModelViewSet):
 
     serializer_class = CategorySerializer
     permission_classes = [IsAuthenticated]
+
+    def create(self, request, *args, **kwargs):
+        require_workspace_roles(request.user, ("owner", "manager"))
+        return super().create(request, *args, **kwargs)
 
     def get_queryset(self):
         return Category.objects.annotate(
@@ -58,8 +64,13 @@ class ProductViewSet(viewsets.ModelViewSet):
     lookup_field = "sku"
     lookup_value_regex = "[^/]+"
 
+    def create(self, request, *args, **kwargs):
+        require_workspace_roles(request.user, ("owner", "manager"))
+        return super().create(request, *args, **kwargs)
+
     def get_queryset(self):
-        queryset = Product.objects.select_related("category")
+        workspace = get_user_workspace(self.request.user)
+        queryset = Product.objects.select_related("category").filter(workspace=workspace)
         if self.action == "list":
             include_inactive = self.request.query_params.get("include_inactive", "").lower() in (
                 "1",
@@ -120,7 +131,25 @@ class ProductViewSet(viewsets.ModelViewSet):
     def list(self, request, *args, **kwargs):
         return super().list(request, *args, **kwargs)
 
+    def perform_create(self, serializer):
+        membership = require_workspace_roles(
+            self.request.user,
+            (WorkspaceMembership.ROLE_OWNER, WorkspaceMembership.ROLE_MANAGER),
+        )
+        serializer.save(workspace=membership.workspace)
+
+    def perform_update(self, serializer):
+        require_workspace_roles(
+            self.request.user,
+            (WorkspaceMembership.ROLE_OWNER, WorkspaceMembership.ROLE_MANAGER),
+        )
+        serializer.save()
+
     def perform_destroy(self, instance: Product) -> None:
+        require_workspace_roles(
+            self.request.user,
+            (WorkspaceMembership.ROLE_OWNER, WorkspaceMembership.ROLE_MANAGER),
+        )
         instance.is_active = False
         instance.save(update_fields=["is_active", "updated_at"])
 
@@ -134,6 +163,10 @@ class StockMovementViewSet(
     """List stock history and record atomic receiving, restock, or correction movements."""
 
     permission_classes = [IsAuthenticated]
+
+    def create(self, request, *args, **kwargs):
+        require_workspace_roles(request.user, ("owner", "manager"))
+        return super().create(request, *args, **kwargs)
 
     def get_queryset(self):
         queryset = StockMovement.objects.select_related("product", "performed_by")

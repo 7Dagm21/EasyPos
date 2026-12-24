@@ -141,3 +141,207 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
 
   return payload as T;
 }
+
+// --- Authentication, OTP, Workspace, Profile & Password API helpers ---
+
+export interface RegisterInput {
+  full_name: string;
+  username: string;
+  email: string;
+  password: string;
+  password_confirm: string;
+}
+
+export interface RegisterResponse {
+  message: string;
+  user: {
+    id: number;
+    username: string;
+    email?: string;
+    full_name: string;
+    role: string;
+    is_email_verified?: boolean;
+  };
+}
+
+export function registerRequest(payload: RegisterInput): Promise<RegisterResponse> {
+  return apiFetch<RegisterResponse>("/auth/register/", {
+    method: "POST",
+    body: JSON.stringify(payload),
+    skipAuth: true,
+  });
+}
+
+export interface VerifyOtpInput {
+  email: string;
+  otp: string;
+}
+
+export interface OtpActionResponse {
+  message: string;
+  user?: {
+    id: number;
+    username: string;
+    email?: string;
+    full_name: string;
+    role: string;
+    is_email_verified?: boolean;
+  };
+}
+
+export function verifyOtpRequest(payload: VerifyOtpInput): Promise<OtpActionResponse> {
+  return apiFetch<OtpActionResponse>("/auth/verify-otp/", {
+    method: "POST",
+    body: JSON.stringify(payload),
+    skipAuth: true,
+  });
+}
+
+export function resendOtpRequest(email: string): Promise<OtpActionResponse> {
+  return apiFetch<OtpActionResponse>("/auth/resend-otp/", {
+    method: "POST",
+    body: JSON.stringify({ email }),
+    skipAuth: true,
+  });
+}
+
+export interface Workspace {
+  id: number;
+  name: string;
+  description: string;
+  owner_username: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface WorkspaceInput {
+  name: string;
+  description?: string;
+}
+
+export function fetchMyWorkspace(): Promise<Workspace> {
+  return apiFetch<Workspace>("/auth/workspace/");
+}
+
+export function createWorkspaceRequest(payload: WorkspaceInput): Promise<Workspace> {
+  return apiFetch<Workspace>("/auth/workspace/", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateWorkspaceRequest(payload: WorkspaceInput): Promise<Workspace> {
+  return apiFetch<Workspace>("/auth/workspace/", {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export interface WorkspaceMember {
+  id: number;
+  username: string;
+  email: string;
+  full_name: string;
+  role: "owner" | "manager" | "cashier";
+  created_at: string;
+}
+
+export interface CreateWorkspaceMemberInput {
+  username: string;
+  email: string;
+  full_name: string;
+  password: string;
+  role: "manager" | "cashier";
+}
+
+export async function fetchWorkspaceMembers(): Promise<WorkspaceMember[]> {
+  const data = await apiFetch<{ members: WorkspaceMember[] }>("/auth/workspace/members/");
+  return data.members;
+}
+
+export function createWorkspaceMemberRequest(
+  payload: CreateWorkspaceMemberInput
+): Promise<WorkspaceMember> {
+  return apiFetch<WorkspaceMember>("/auth/workspace/members/", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateWorkspaceMemberRoleRequest(
+  memberId: number,
+  role: "manager" | "cashier"
+): Promise<WorkspaceMember> {
+  return apiFetch<WorkspaceMember>(`/auth/workspace/members/${memberId}/`, {
+    method: "PATCH",
+    body: JSON.stringify({ role }),
+  });
+}
+
+export function removeWorkspaceMemberRequest(memberId: number): Promise<void> {
+  return apiFetch<void>(`/auth/workspace/members/${memberId}/`, {
+    method: "DELETE",
+  });
+}
+
+export interface UserProfileData {
+  id: number;
+  username: string;
+  email: string;
+  full_name: string;
+  role: "owner" | "manager" | "cashier";
+  is_email_verified: boolean;
+  workspace: { id: number; name: string } | null;
+}
+
+export interface UpdateProfileInput {
+  full_name?: string;
+  email?: string;
+}
+
+export function fetchProfile(): Promise<UserProfileData> {
+  return apiFetch<UserProfileData>("/auth/profile/");
+}
+
+export function updateProfileRequest(payload: UpdateProfileInput): Promise<UserProfileData> {
+  return apiFetch<UserProfileData>("/auth/profile/", {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export interface ChangePasswordInput {
+  current_password: string;
+  new_password: string;
+  new_password_confirm: string;
+}
+
+export function changePasswordRequest(payload: ChangePasswordInput): Promise<{ message: string }> {
+  return apiFetch<{ message: string }>("/auth/change-password/", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function forgotPasswordRequest(email: string): Promise<{ message: string }> {
+  return apiFetch<{ message: string }>("/auth/forgot-password/", {
+    method: "POST",
+    body: JSON.stringify({ email }),
+    skipAuth: true,
+  });
+}
+
+export interface ResetPasswordInput {
+  uid: string;
+  token: string;
+  new_password: string;
+  new_password_confirm: string;
+}
+
+export function resetPasswordRequest(payload: ResetPasswordInput): Promise<{ message: string }> {
+  return apiFetch<{ message: string }>("/auth/reset-password/", {
+    method: "POST",
+    body: JSON.stringify(payload),
+    skipAuth: true,
+  });
+}

@@ -1,8 +1,10 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { apiFetch } from "@/lib/api-client";
 import {
   clearStoredSession,
   getStoredSession,
+  setStoredSession,
   subscribeAuthSession,
   type AuthSession,
   type AuthUser,
@@ -13,7 +15,8 @@ export interface AuthContextValue {
   session: AuthSession | null;
   user: AuthUser | null;
   isAuthenticated: boolean;
-  logout: () => void;
+  logout: () => Promise<void>;
+  updateSessionUser: (partial: Partial<AuthUser>) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -34,8 +37,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
   }, [queryClient]);
 
-  function logout(): void {
-    clearStoredSession();
+  async function logout(): Promise<void> {
+    const current = getStoredSession();
+    try {
+      if (current?.refresh) {
+        await apiFetch<{ message: string }>("/auth/logout/", {
+          method: "POST",
+          body: JSON.stringify({ refresh: current.refresh }),
+          _retry: true,
+        });
+      }
+    } catch {
+      // Always clear local session even if backend logout fails
+    } finally {
+      clearStoredSession();
+    }
+  }
+
+  function updateSessionUser(partial: Partial<AuthUser>): void {
+    const current = getStoredSession();
+    if (!current) return;
+    setStoredSession({
+      ...current,
+      user: { ...current.user, ...partial },
+    });
   }
 
   return (
@@ -45,6 +70,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user: session?.user ?? null,
         isAuthenticated: Boolean(session?.access),
         logout,
+        updateSessionUser,
       }}
     >
       {children}

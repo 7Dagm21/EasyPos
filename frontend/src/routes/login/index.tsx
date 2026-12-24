@@ -1,4 +1,4 @@
-import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { KeyRound } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
@@ -92,7 +92,17 @@ function LoginPage() {
             </div>
 
             {errorMessage && (
-              <p className="text-sm font-medium text-destructive">{errorMessage}</p>
+              <div className="space-y-1 text-sm font-medium text-destructive">
+                <p>{errorMessage}</p>
+                {errorMessage.toLowerCase().includes("not verified") && (
+                  <Link
+                    to="/verify-otp"
+                    className="inline-block text-xs font-medium text-primary underline-offset-4 hover:underline"
+                  >
+                    Verify your email with OTP
+                  </Link>
+                )}
+              </div>
             )}
 
             <Button type="submit" className="w-full" disabled={loginMutation.isPending}>
@@ -109,6 +119,21 @@ function LoginPage() {
             <p>
               Manager: <code className="font-mono">manager1</code> / PIN{" "}
               <code className="font-mono">9999</code>
+            </p>
+          </div>
+
+          <div className="flex flex-col gap-1 text-center text-sm text-muted-foreground">
+            <Link
+              to="/forgot-password"
+              className="font-medium text-primary underline-offset-4 hover:underline"
+            >
+              Forgot password?
+            </Link>
+            <p>
+              Don&apos;t have an account?{" "}
+              <Link to="/register" className="font-medium text-primary underline-offset-4 hover:underline">
+                Register
+              </Link>
             </p>
           </div>
         </CardContent>

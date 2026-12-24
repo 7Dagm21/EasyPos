@@ -10,6 +10,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from apps.accounts.permissions import get_user_workspace
 from apps.inventory.models import Product
 from apps.inventory.services import deduct_stock_for_sale
 from apps.sales.models import Sale, SaleItem
@@ -25,8 +26,13 @@ def _generate_receipt_number() -> str:
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def sale_list_view(request):
-    """Return recent persisted POS sales receipts."""
-    sales = Sale.objects.select_related("cashier").prefetch_related("items")[:50]
+    """Return recent persisted POS sales receipts for the user's workspace."""
+    workspace = get_user_workspace(request.user)
+    sales = (
+        Sale.objects.filter(workspace=workspace)
+        .select_related("cashier")
+        .prefetch_related("items")[:50]
+    )
     return Response({"sales": SaleSerializer(sales, many=True).data}, status=status.HTTP_200_OK)
 
 
@@ -34,6 +40,7 @@ def sale_list_view(request):
 @permission_classes([IsAuthenticated])
 def checkout_view(request):
     """Validate cart items, decrement stock atomically in DB, and persist Sale receipt."""
+    workspace = get_user_workspace(request.user)
     serializer = CheckoutInputSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
 
@@ -49,6 +56,7 @@ def checkout_view(request):
         locked_products = {
             product.sku: product
             for product in Product.objects.select_for_update().filter(
+                workspace=workspace,
                 sku__in=requested_totals.keys(),
                 is_active=True,
             )
@@ -69,6 +77,7 @@ def checkout_view(request):
 
         grand_total = Decimal("0.00")
         sale = Sale.objects.create(
+            workspace=workspace,
             receipt_number=_generate_receipt_number(),
             cashier=request.user,
             total=Decimal("0.00"),

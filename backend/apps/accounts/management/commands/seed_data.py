@@ -6,7 +6,7 @@ from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
-from apps.accounts.models import UserProfile
+from apps.accounts.models import UserProfile, Workspace, WorkspaceMembership
 from apps.inventory.models import Category, Product, StockMovement
 
 User = get_user_model()
@@ -132,6 +132,7 @@ class Command(BaseCommand):
     @transaction.atomic
     def handle(self, *args, **options) -> None:
         users_created = 0
+        default_workspace = None
         default_actor = None
         for entry in SEED_USERS:
             user, created = User.objects.get_or_create(
@@ -151,8 +152,23 @@ class Command(BaseCommand):
                 defaults={
                     "full_name": entry["full_name"],
                     "role": entry["role"],
+                    "is_email_verified": True,
                 },
             )
+            ws, _ = Workspace.objects.get_or_create(
+                owner=user,
+                defaults={
+                    "name": f"{entry['full_name']}'s Workspace",
+                    "description": "Seeded private EasyPOS workspace.",
+                },
+            )
+            WorkspaceMembership.objects.get_or_create(
+                workspace=ws,
+                user=user,
+                defaults={"role": WorkspaceMembership.ROLE_OWNER},
+            )
+            if default_workspace is None:
+                default_workspace = ws
             if entry["role"] == UserProfile.ROLE_MANAGER:
                 default_actor = user
 
@@ -171,6 +187,7 @@ class Command(BaseCommand):
         for item in SEED_PRODUCTS:
             category = categories_by_name[item["category"]]
             product, created = Product.objects.get_or_create(
+                workspace=default_workspace,
                 sku=item["sku"],
                 defaults={
                     "barcode": item["barcode"],

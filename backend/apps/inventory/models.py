@@ -41,9 +41,16 @@ class Category(models.Model):
 
 
 class Product(models.Model):
-    """Represents a sellable retail item tracked in inventory."""
+    """Represents a sellable retail item tracked in a workspace's inventory."""
 
-    sku = models.CharField(max_length=32, unique=True, db_index=True)
+    workspace = models.ForeignKey(
+        "accounts.Workspace",
+        on_delete=models.CASCADE,
+        related_name="products",
+        null=True,
+        blank=True,
+    )
+    sku = models.CharField(max_length=32, db_index=True)
     barcode = models.CharField(max_length=64, blank=True, default="", db_index=True)
     name = models.CharField(max_length=255)
     category = models.ForeignKey(
@@ -62,10 +69,14 @@ class Product(models.Model):
         ordering = ["sku"]
         constraints = [
             models.UniqueConstraint(
+                fields=["workspace", "sku"],
+                name="unique_product_sku_per_workspace",
+            ),
+            models.UniqueConstraint(
                 fields=["barcode"],
                 condition=Q(barcode__gt=""),
                 name="unique_nonempty_product_barcode",
-            )
+            ),
         ]
 
     def __str__(self) -> str:
