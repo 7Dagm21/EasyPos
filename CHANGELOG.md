@@ -13,6 +13,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Changing your email needs your password. Members' passwords follow the same rules as everyone else's, instead of a 4-character minimum.
 
 ### Added
+- Charts, using shadcn's chart component and Recharts. Inventory: units in and out each day (`GET /api/inventory/stock-movements/daily/`, with `?sku=` for one product) and stock value by category. Overview: daily sales, stock in and out, and point of sale takings by payment method (`GET /api/reconciliation/daily/`); daily sales is also on the Daily sales page. Products: best sellers (`GET /api/inventory/stock-movements/best-sellers/`) and products by category. They cover the last 14 days and are for owners and managers.
+- A page for each product (`/dashboard/products/<id>`) with its details, stock, and a chart of its stock in and out. Everyone in the store can open it.
+- Products have an optional description.
+- Search the stock history by product, SKU, or receipt number.
 - Sign in with your username, email, or phone number, and choose in Security which of them work.
 - Optional sign-in codes sent by text message, off by default. They need a phone number, added in Profile, and an SMS gateway (`SMS_GATEWAY_URL`, `SMS_GATEWAY_TOKEN`).
 - Signing out asks for confirmation.
@@ -42,6 +46,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Upgrading a database created before workspaces no longer crashes `seed_data` on a duplicate barcode: existing products, sales, and staff move into one shared workspace, and accounts that predate email verification stay able to sign in.
 
 ### Changed
+- Point of sale shows its products in pages of 10.
+- Products and Inventory have the new design and work on phones. Cashiers see them without edit buttons. Products are added and edited on their own pages instead of in a dialog, and archived ones have their own page in the sidebar, as do categories, for owners and managers. Archiving a product and deleting a category ask for confirmation, and form errors appear beside their field.
+- Inventory lists what needs restocking first. One "Update stock" form records deliveries, added units, lost or damaged units, and counts. It replaces the "+5" button and the "Attention Needed" list.
+- `GET /api/inventory/stock-movements/` returns pages of 20 (`count`, `results`) instead of every movement. Stock corrections need a reason.
+- `apps/inventory/services.py` is removed. Stock logic is in the model managers, and all inventory endpoints are ViewSets.
 - Signing up no longer needs a code from an email: the new owner is signed in right away. `verify-otp/` and `resend-otp/` are removed.
 - Pages for running the store moved under `/dashboard` (`/dashboard/checkout`, `/dashboard/reconciliation`, `/dashboard/products`, `/dashboard/inventory`), opened from a Dashboard tab in the top bar. The overview is now `/dashboard`. The home page only shows the store's products, with search and categories.
 - Team settings: search, role filters, and pages of 10, a page for each member (`/settings/team/<id>`), and an owner-only Roles tab (`/settings/roles`) describing what each role can do. Every member can now read the store details; only the owner edits them. `/api/auth/workspaces/` replaces `/api/auth/workspace/`.
@@ -51,7 +60,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - New sign-in, sign-up, and password pages. Errors appear beside the field they belong to.
 - Accounts API rebuilt on DRF ViewSets. Djoser and its unused endpoints (`/api/auth/users/`, `/api/auth/jwt/verify/`) are removed; use `GET /api/auth/profile/` instead of `/api/auth/users/me/`. `GET /api/auth/workspace/members/` returns a plain list.
 - The role is stored only on the store membership; `UserProfile.role` is removed.
-- `seed_data` no longer creates demo accounts or runs when the development container starts. `seed_data --username <name>` adds sample products to that person's store.
+- `seed_data` no longer creates demo accounts or runs when the development container starts. `seed_data --username <name>` adds 29 sample products in 9 categories to that person's store.
 - New design: top bar with the logo and a profile menu; a sidebar with your profile link and grouped page links; a footer; a white and light gray theme with teal accents, and shared page components, including a `Container` that centers content and a `UserHandle` that shows a person's avatar, name, and email. Sign-in pages use their own centered layout.
 - Navigation and pages follow the user's role. Cashiers no longer see an error on the overview, and are redirected from pages meant for owners and managers.
 - The server status label is replaced by a banner that appears only when the server can't be reached.

@@ -28,7 +28,7 @@ backend/
 ### Architectural Boundaries
 - **App isolation:** Keep domain models, serializers, admin classes, URLs, and migrations inside each app (`backend/apps/<domain>/`). Never recreate `backend/database/` or store business logic in standalone JSON files.
 - **Thin views, strict serializers:** Validate all request payloads with DRF `Serializer` / `ModelSerializer` (`is_valid(raise_exception=True)`). Never trust raw `request.data` without field/type validation.
-- **Service helpers for multi-step logic:** Extract reusable domain operations (e.g., receipt generation, shift variance calculation, atomic stock reservation) into focused functions or service modules rather than duplicating logic across views.
+- **Managers for multi-step logic:** Put operations that touch several rows in a model manager, not in a view or a `services.py`. Stock changes only through `StockMovement.objects.adjust()` and `record_sale()`, which also record the movement.
 
 ---
 
