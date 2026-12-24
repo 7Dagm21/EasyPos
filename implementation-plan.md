@@ -64,10 +64,10 @@ EasyPOS is a small-to-medium university project: a complete, working point-of-sa
 | Module | Area | Primary code | Deliverable |
 | :---: | :--- | :--- | :--- |
 | **1** | Authentication & accounts | `apps/accounts`, sign-in pages, `routes/settings` | Secure account flow with profile and workspace settings |
-| **2** | Products & inventory | `apps/inventory`, `routes/{products,inventory}` | Stock that stays accurate after refresh and across users |
-| **3** | Checkout | `apps/sales`, `routes/checkout` | Reliable checkout connected to inventory |
-| **4** | Receipts & reports | `apps/sales`, `apps/reconciliation`, `routes/{receipts,reports}` | Receipts and reports that match recorded sales |
-| **5** | Overview, shifts & integration | `apps/reconciliation`, `routes/{index,shifts,help}`, app shell | A cohesive app with a working store workflow |
+| **2** | Products & inventory | `apps/inventory`, `routes/dashboard/{products,inventory}` | Stock that stays accurate after refresh and across users |
+| **3** | Checkout | `apps/sales`, `routes/dashboard/checkout` | Reliable checkout connected to inventory |
+| **4** | Receipts & reports | `apps/sales`, `apps/reconciliation`, `routes/dashboard/{receipts,reports}` | Receipts and reports that match recorded sales |
+| **5** | Overview, shifts & integration | `apps/reconciliation`, `routes/dashboard/{index,shifts}`, `routes/{index,help}`, app shell | A cohesive app with a working store workflow |
 
 **Out of scope:** online payments, refunds and voids, tax, discounts, multiple stores per user, registers, shift scheduling, suppliers, customer accounts, notifications, dark mode, and offline use.
 
@@ -138,31 +138,34 @@ The layout follows section 5.2, not the reference screenshots. The screenshots a
 ### 5.2 Layout and navigation
 
 ```text
-[ logo                                               avatar v ]
+[ logo                                    Dashboard  avatar v ]
 [ sidebar tabs ] [               page                         ]
 [ footer                                                      ]
 ```
 
-The top bar holds the logo, which links to the overview, and the profile menu. The sidebar shows the store pages as grouped vertical tabs. Account settings, opened from the profile menu, replace it with their own tabs, without a border. On phones, the tabs become a scrolling row above the page.
+The top bar holds the logo, which links to the home page, the Dashboard tab, and the profile menu. The home page only shows products, with search and categories. Every page for running the store is under `/dashboard`, where the sidebar shows them as grouped vertical tabs. Account settings, opened from the profile menu, have their own tabs, without a border. On phones, the tabs become a scrolling row above the page.
 
 | Group | Tab | Route | Visible to |
 | :--- | :--- | :--- | :--- |
-| Logo | Overview | `/` | Everyone |
-| **Sell** | Point of sale | `/checkout` | Everyone |
-| | Receipts | `/receipts` | Everyone |
-| | Shifts | `/shifts` | Everyone (cashiers see their own) |
-| | Reports | `/reports` | Owner, manager |
-| **Stock** | Products | `/products` | Everyone (cashiers read only) |
-| | Inventory, with a low-stock count | `/inventory` | Everyone (cashiers read only) |
+| Logo | Home: the store's products, without a sidebar | `/` | Everyone |
+| Top bar | Dashboard | `/dashboard` | Everyone |
+| **Dashboard sidebar** | Overview | `/dashboard` | Everyone |
+| **Sell** | Point of sale | `/dashboard/checkout` | Everyone |
+| | Receipts | `/dashboard/receipts` | Everyone |
+| | Shifts | `/dashboard/shifts` | Everyone (cashiers see their own) |
+| | Reports | `/dashboard/reports` | Owner, manager |
+| **Stock** | Products | `/dashboard/products` | Everyone (cashiers read only) |
+| | Inventory, with a low-stock count | `/dashboard/inventory` | Everyone (cashiers read only) |
 | **Account settings** | Profile | `/settings/profile` | Everyone |
 | | Security | `/settings/security` | Everyone |
-| | Store | `/settings/store` | Owner |
+| | Store details | `/settings/store` | Everyone (only the owner edits) |
 | | Team | `/settings/team` | Owner, manager |
+| | Roles | `/settings/roles` | Owner |
 
 - **Profile menu (top right):** name and email linking to the profile, then Account Settings and Sign out.
 - **Above the sidebar:** the signed-in user's avatar, name, and email, linking to their profile. Phones use the profile menu instead.
 - **Footer:** store name, and a link to Help (`/help`) once it exists.
-- **Old routes:** `/settings/*` replaced `/profile` and `/workspace`. Remove `/reconciliation` when receipts and reports replace it.
+- **Old routes:** `/settings/*` replaced `/profile` and `/workspace`. Remove `/dashboard/reconciliation` when receipts and reports replace it.
 - Show a link only when its page exists.
 
 ### 5.3 Theme
@@ -188,10 +191,12 @@ The top bar holds the logo, which links to the overview, and the profile menu. T
 
 | Page | Contents | API |
 | :--- | :--- | :--- |
-| `/settings/profile` | Name and email; a new email replaces the old one once its code is confirmed | Exists |
-| `/settings/security` | Change password | Exists |
-| `/settings/store` | Store name and description | Exists |
-| `/settings/team` | Add members, change roles, remove members | Exists |
+| `/settings/profile` | Name, email, and phone number; a new email replaces the old one once its code is confirmed | Exists |
+| `/settings/security` | Choose how to sign in, turn sign-in codes on or off, change password | Exists |
+| `/settings/store` | Store name and description; list, open, and create stores | Exists |
+| `/settings/team` | Search, filter, and page through members, add, change roles, deactivate, remove | Exists |
+| `/settings/team/<id>` | One member: details, status, last sign-in, history, change role, deactivate or activate, remove | Exists |
+| `/settings/roles` | Each role and what it can do | Exists |
 
 These pages replace `profile.tsx` and `workspace.tsx`. Their API calls moved from `lib/api-client.ts` into `settings/-api.ts` and `-queries.ts`.
 
@@ -214,19 +219,19 @@ These pages replace `profile.tsx` and `workspace.tsx`. Their API calls moved fro
 ## 6. Modules
 
 ### 6.1 Module 1 — Authentication and Accounts
-- [x] Sign-up with email OTP, sign-in, sign-out with refresh-token blacklisting, and password reset.
+- [x] Sign-up, sign-in by username, email, or phone, optional sign-in codes by text message, sign-out with refresh-token blacklisting, and password reset.
 - [x] Protected pages: every route needs sign-in unless listed in `PUBLIC_PATHS`.
 - [x] Profile editing and password change.
 - [x] Private workspace, member management, and roles.
 - [x] Build the settings area (section 5.6), opened from the profile menu.
-- [x] Restyle the sign-in, registration, verification, and password pages (section 5.7).
+- [x] Restyle the sign-in, registration, and password pages (section 5.7).
 - [x] Sign in with a username or email. No demo accounts or prefilled passwords.
 - [x] Limits on password guessing, codes, and reset emails.
 - [x] A password change or reset signs out every other device; removing a member ends their sessions.
 - [x] A new email takes effect only after its code is confirmed, and never changes a member's role or store.
 - [x] People without a store see a page to create one.
 
-**Done when:** a new user can register, verify, sign in, edit their profile, change their password, and add a cashier using only on-screen navigation.
+**Done when:** a new user can register, sign in, edit their profile, change their password, and add a cashier using only on-screen navigation.
 
 ### 6.2 Module 2 — Product Catalog and Inventory
 - [x] Product add, edit, search, archive/restore, and category management.
@@ -258,11 +263,11 @@ These pages replace `profile.tsx` and `workspace.tsx`. Their API calls moved fro
 **Done when:** a cashier can scan products and check out; stock never goes negative; and a failed checkout records nothing.
 
 ### 6.4 Module 4 — Receipts and Reports
-- [x] Basic recent sales list (latest 50) and today's totals on `/reconciliation`.
+- [x] Basic recent sales list (latest 50) and today's totals on `/dashboard/reconciliation`.
 - [ ] Transaction history: extend `GET /api/sales/` with pagination, `search` (receipt number, customer, cashier), `date_from`, and `date_to`.
-- [ ] Receipt details: `GET /api/sales/<receipt_number>/` and `/receipts/<receipt_number>`.
+- [ ] Receipt details: `GET /api/sales/<receipt_number>/` and `/dashboard/receipts/<receipt_number>`.
 - [ ] Printable receipt using `window.print()` and `@media print`, available after checkout and from history.
-- [ ] Sales report: `GET /api/reconciliation/reports/sales/?date_from=&date_to=` returning total revenue, transaction count, average sale, daily totals, and best-selling products; shown at `/reports`.
+- [ ] Sales report: `GET /api/reconciliation/reports/sales/?date_from=&date_to=` returning total revenue, transaction count, average sale, daily totals, and best-selling products; shown at `/dashboard/reports`.
 - [ ] CSV export: `GET /api/reconciliation/export/` for the same date range.
 - [ ] Set the store timezone (section 4, rule 6).
 - [ ] Tests: report totals equal the sum of the matching sales, date boundaries are correct, and other stores' sales never appear.
@@ -278,7 +283,7 @@ These pages replace `profile.tsx` and `workspace.tsx`. Their API calls moved fro
   - `POST /api/reconciliation/shifts/open/`, `POST /api/reconciliation/shifts/close/`, `GET /api/reconciliation/shifts/current/`, and `GET /api/reconciliation/shifts/` (owner and manager).
   - `expected_cash` = `opening_float` + the shift's paid cash sales; `variance` = `counted_cash` − `expected_cash`.
   - Checkout links the sale to the cashier's open shift. Checkout still works with no open shift.
-- [ ] Shift screen (`/shifts`), a short static help page (`/help`), and the redesigned overview (section 5.7).
+- [ ] Shift screen (`/dashboard/shifts`), a short static help page (`/help`), and the redesigned overview (section 5.7).
 - [ ] Add each new page to the navigation as it is merged (section 5.2).
 
 **Done when:** each role sees only pages it can use, and the full store workflow passes end to end.
@@ -290,7 +295,7 @@ These pages replace `profile.tsx` and `workspace.tsx`. Their API calls moved fro
 Write backend tests with each feature. Before release, run this scenario by hand.
 
 **Main scenario:**
-1. An owner registers, verifies their email, and adds a manager and a cashier.
+1. An owner registers and adds a manager and a cashier.
 2. The manager creates a product with a barcode and receives stock.
 3. The cashier opens a shift, scans the product, and completes a cash sale.
 4. Stock drops by the quantity sold, and the movement references the receipt number.
