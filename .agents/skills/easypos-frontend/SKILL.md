@@ -22,13 +22,14 @@ frontend/
     │   └── ui/              # shadcn/ui primitives (Button, Card, Input, Badge, etc.)
     ├── lib/
     │   ├── api-client.ts    # apiFetch, ApiError, token refresh
+    │   ├── use-form.ts      # Form state, validation, and server errors per field
     │   ├── query-keys.ts    # Query key roots and invalidateStockData()
     │   └── ...              # health.ts, stock-status.ts, utils.ts
     └── routes/
         ├── __root.tsx       # Layout and auth guard (PUBLIC_PATHS)
         ├── -layout/         # Header, sidebars, footer (centered with components/container.tsx); navigation.ts lists pages and roles
         ├── index.tsx        # Overview; its components live in -dashboard/
-        └── <feature>/       # login, products, inventory, checkout, reconciliation, settings
+        └── <feature>/       # (auth), products, inventory, checkout, reconciliation, settings
             ├── index.tsx    # Route config and page composition
             ├── -api.ts      # apiFetch calls
             ├── -schema.ts   # Zod schemas for search params and form input

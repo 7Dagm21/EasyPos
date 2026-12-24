@@ -26,14 +26,14 @@ Browser ──► Nginx (:80) / Vite Dev (:5173)
 
 | Module | Area | Status | Next step |
 | :--- | :--- | :--- | :--- |
-| **1** | Authentication & accounts | Merged (PR #4, #5) | Restyle the sign-in pages |
+| **1** | Authentication & accounts | Merged (PR #4, #5); rebuilt in step 3 | Review step 3 |
 | **2** | Product catalog & inventory | Merged (PR #3); access-control defects fixed in step 1 | Restyle the pages |
 | **3** | Point of sale & checkout | Core flow works | Barcode entry, optional customer name |
 | **4** | Receipts & reports | Only a 50-row sales list and today's totals exist | Receipt search/details, print, reports, CSV |
-| **5** | Dashboard, shifts & integration | New layout and role-aware navigation built in step 2 | Shifts, help page, integration tests |
+| **5** | Dashboard, shifts & integration | New layout and role-aware navigation merged (PR #7) | Shifts, help page, integration tests |
 
-- The screens in this repository already read live data from the API. No sample operational data remains in `frontend/src`; `seed_data` creates demo records in the database only.
-- All 39 backend tests pass on SQLite and PostgreSQL, including the inventory isolation tests added in step 1.
+- The screens in this repository already read live data from the API. No sample operational data remains in `frontend/src`. There are no demo accounts: people sign up, and `seed_data --username <name>` can add sample products to their store.
+- All 60 backend tests pass on SQLite and PostgreSQL, including the inventory isolation tests added in step 1.
 - The frontend has no working automated tests: `npm test` calls Jest without TypeScript support, and CI runs only the build.
 
 ### Build order
@@ -42,9 +42,9 @@ One developer builds everything, so work top to bottom. Each step belongs to one
 | # | Module | Branch (`johngech/…`) | Work | Details | Status |
 | :---: | :---: | :--- | :--- | :--- | :--- |
 | **1** | 2 | `inventory-security` | Fix access control; give each store its own categories and barcodes | 6.2 | Merged (PR #6) |
-| **2** | 5 | `app-layout` | Theme, shared components, top bar, sidebar, footer, profile menu | 5.3–5.5 | Ready for review |
-| **3** | 1 | `account-and-settings` | Settings pages (profile, security, store, team); restyle sign-in pages | 5.6, 5.7 | Settings ready for review; sign-in pages left |
-| **4** | 2 | `products-and-inventory` | Restyle products and inventory; hide edit actions from cashiers | 5.7, 6.2 | |
+| **2** | 5 | `app-layout` | Theme, shared components, top bar, sidebar, footer, profile menu | 5.3–5.5 | Merged (PR #7) |
+| **3** | 1 | `account-and-settings` | Rebuild authentication; settings pages; restyle sign-in pages; no demo accounts | 5.6, 5.7, 6.1 | Ready for review |
+| **4** | 2 | `products-and-inventory` | Restyle products and inventory; hide edit actions from cashiers; move `apps/inventory/services.py` into models and managers | 5.7, 6.2 | |
 | **5** | 3 | `checkout` | Restyle point of sale; barcode entry; optional customer name | 5.7, 6.3 | |
 | **6** | 4 | `receipts` | Receipt search, details, and print | 6.4 | |
 | **7** | 5 | `shifts` | Open and close a cash drawer | 6.5 | |
@@ -188,12 +188,12 @@ The top bar holds the logo, which links to the overview, and the profile menu. T
 
 | Page | Contents | API |
 | :--- | :--- | :--- |
-| `/settings/profile` | Name and email; a changed email is verified on the same page | Exists |
+| `/settings/profile` | Name and email; a new email replaces the old one once its code is confirmed | Exists |
 | `/settings/security` | Change password | Exists |
 | `/settings/store` | Store name and description | Exists |
 | `/settings/team` | Add members, change roles, remove members | Exists |
 
-These pages replace `profile.tsx` and `workspace.tsx`. Their API calls moved from `lib/api-client.ts` into `settings/-api.ts` and `-queries.ts`. No backend work is needed.
+These pages replace `profile.tsx` and `workspace.tsx`. Their API calls moved from `lib/api-client.ts` into `settings/-api.ts` and `-queries.ts`.
 
 ### 5.7 Page redesign
 
@@ -219,7 +219,12 @@ These pages replace `profile.tsx` and `workspace.tsx`. Their API calls moved fro
 - [x] Profile editing and password change.
 - [x] Private workspace, member management, and roles.
 - [x] Build the settings area (section 5.6), opened from the profile menu.
-- [ ] Restyle the sign-in, registration, verification, and password pages (section 5.7).
+- [x] Restyle the sign-in, registration, verification, and password pages (section 5.7).
+- [x] Sign in with a username or email. No demo accounts or prefilled passwords.
+- [x] Limits on password guessing, codes, and reset emails.
+- [x] A password change or reset signs out every other device; removing a member ends their sessions.
+- [x] A new email takes effect only after its code is confirmed, and never changes a member's role or store.
+- [x] People without a store see a page to create one.
 
 **Done when:** a new user can register, verify, sign in, edit their profile, change their password, and add a cashier using only on-screen navigation.
 

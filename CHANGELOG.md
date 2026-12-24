@@ -6,7 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Security
+- Changing or resetting a password signs out every other device. Removing a member ends their sessions.
+- Sign-in, codes, and password reset emails are limited to slow down guessing and unwanted email.
+- Access tokens last 30 minutes instead of 8 hours.
+- Changing your email needs your password. Members' passwords follow the same rules as everyone else's, instead of a 4-character minimum.
+
 ### Added
+- Sign in with your username or email.
+- Signing up again with the same username and password corrects a mistyped email before it is verified.
+- A page to create a store, for people who don't belong to one.
 - Account settings, opened from the profile menu, with their own tabs: Profile, Security, Store details, and Team. They replace `/profile` and `/workspace`. Removing a member asks for confirmation.
 - Local Docker development shows the email verification code on `/verify-otp` (`OTP_SHOW_IN_RESPONSE`, off by default).
 - Initial repository directory scaffolding (`/docs`, `/backend`, `/frontend`, `/deploy`, `/releases`) and `.github/workflows/ci.yml` directory checks.
@@ -15,6 +24,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Project overview and setup documentation in `README.md`.
 
 ### Fixed
+- A cashier or manager who verified a changed email no longer becomes the owner of a new, empty store.
+- A new email replaces the old one only after its code is confirmed, so a typo no longer blocks signing in.
+- Losing the connection while the session renews no longer signs you out. Signing out also reaches other open tabs.
 - Changing your email can be confirmed from the Profile page. The old link sent signed-in users back to the overview, which left them unable to sign in later.
 - Stock adjustments, stock history, and low-stock alerts are limited to the user's own store; previously they could read and change other stores' data.
 - Cashiers can no longer adjust stock or rename and delete categories.
@@ -25,6 +37,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Upgrading a database created before workspaces no longer crashes `seed_data` on a duplicate barcode: existing products, sales, and staff move into one shared workspace, and accounts that predate email verification stay able to sign in.
 
 ### Changed
+- New sign-in, sign-up, verification, and password pages. Errors appear beside the field they belong to.
+- Accounts API rebuilt on DRF ViewSets. Djoser and its unused endpoints (`/api/auth/users/`, `/api/auth/jwt/verify/`) are removed; use `GET /api/auth/profile/` instead of `/api/auth/users/me/`. `GET /api/auth/workspace/members/` returns a plain list.
+- The role is stored only on the store membership; `UserProfile.role` is removed.
+- `seed_data` no longer creates demo accounts or runs when the development container starts. `seed_data --username <name>` adds sample products to that person's store.
 - New design: top bar with the logo and a profile menu; a sidebar with your profile link and grouped page links; a footer; a white and light gray theme with teal accents, and shared page components, including a `Container` that centers content and a `UserHandle` that shows a person's avatar, name, and email. Sign-in pages use their own centered layout.
 - Navigation and pages follow the user's role. Cashiers no longer see an error on the overview, and are redirected from pages meant for owners and managers.
 - The server status label is replaced by a banner that appears only when the server can't be reached.
