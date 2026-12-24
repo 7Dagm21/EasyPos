@@ -6,7 +6,7 @@ from django.contrib.auth import get_user_model
 from django.test import override_settings
 from rest_framework.test import APITestCase
 
-from apps.accounts.models import UserProfile
+from apps.accounts.models import UserProfile, Workspace, WorkspaceMembership
 from apps.inventory.models import Category, Product, StockMovement
 
 User = get_user_model()
@@ -18,15 +18,30 @@ class Member2InventoryTests(APITestCase):
 
     def setUp(self) -> None:
         self.cashier = User.objects.create_user(username="cashier1", password="1234")
-        UserProfile.objects.create(user=self.cashier, full_name="Demo Cashier", role="cashier")
+        UserProfile.objects.create(
+            user=self.cashier,
+            full_name="Demo Cashier",
+            role="cashier",
+            is_email_verified=True,
+        )
 
         self.manager = User.objects.create_user(username="manager1", password="9999")
-        UserProfile.objects.create(user=self.manager, full_name="Demo Manager", role="manager")
+        UserProfile.objects.create(
+            user=self.manager,
+            full_name="Demo Manager",
+            role="manager",
+            is_email_verified=True,
+        )
+
+        self.workspace = Workspace.objects.create(name="Member 2 Store", owner=self.manager)
+        WorkspaceMembership.objects.create(workspace=self.workspace, user=self.manager, role="manager")
+        WorkspaceMembership.objects.create(workspace=self.workspace, user=self.cashier, role="cashier")
 
         self.beverages = Category.objects.create(name="Beverages", description="Hot and cold drinks")
         self.bakery = Category.objects.create(name="Bakery", description="Baked goods")
 
         self.in_stock_item = Product.objects.create(
+            workspace=self.workspace,
             sku="SKU-301",
             barcode="6291000003015",
             name="Mineral Water (500ml)",
@@ -36,6 +51,7 @@ class Member2InventoryTests(APITestCase):
             low_stock_threshold=5,
         )
         self.low_stock_item = Product.objects.create(
+            workspace=self.workspace,
             sku="SKU-302",
             barcode="6291000003022",
             name="Cold Brew Bottle",
@@ -45,6 +61,7 @@ class Member2InventoryTests(APITestCase):
             low_stock_threshold=5,
         )
         self.sold_out_item = Product.objects.create(
+            workspace=self.workspace,
             sku="SKU-303",
             barcode="",
             name="Sourdough Loaf",
