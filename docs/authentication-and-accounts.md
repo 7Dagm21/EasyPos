@@ -11,7 +11,7 @@ The Authentication and Accounts module (`backend/apps/accounts/` and `frontend/s
 
 ## 3. Workspace, Data Isolation & RBAC
 - **`Workspace` & `WorkspaceMembership`:** Each user belongs to a private workspace with a role (`owner`, `manager`, or `cashier`).
-- **Data Isolation:** `Product` (`inventory`), `Sale` (`sales`), and `reconciliation` queries are scoped on the server using `get_user_workspace(request.user)`. `Product` enforces `UniqueConstraint(fields=["workspace", "sku"])`.
+- **Data Isolation:** `Product`, `Category`, and `StockMovement` (`inventory`), `Sale` (`sales`), and `reconciliation` queries are scoped on the server using `get_user_workspace(request.user)`. Product SKUs and barcodes, and category names, are unique per workspace.
 - **RBAC Matrix:**
   - **Owner:** Full workspace settings, member management (`manager`/`cashier`), inventory, sales, reconciliation.
   - **Manager:** Inventory (`GET`/`POST`/`PATCH`), sales, reconciliation, and adding/managing `cashier` members. Cannot edit workspace settings or assign `owner`/`manager`.

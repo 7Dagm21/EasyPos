@@ -14,12 +14,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Project overview and setup documentation in `README.md`.
 
 ### Fixed
+- Stock adjustments, stock history, and low-stock alerts are limited to the user's own store; previously they could read and change other stores' data.
+- Cashiers can no longer adjust stock or rename and delete categories.
+- Adding a product with an SKU that already exists returns a clear error instead of a server error.
 - Row action menus opened off-screen because `Button` did not forward refs under React 18.
 - Login rejects redirect targets that start with `//`.
 - Email verification no longer fails with a server error on PostgreSQL.
 - Upgrading a database created before workspaces no longer crashes `seed_data` on a duplicate barcode: existing products, sales, and staff move into one shared workspace, and accounts that predate email verification stay able to sign in.
 
 ### Changed
+- Each store has its own categories, and barcodes are unique per store instead of across all stores. Existing categories are copied to the stores that use them.
 - Reorganized the frontend into feature folders under `frontend/src/routes/`, each with its own API, schema, type, query, and component layers, and replaced `src/api/client.ts` with `src/lib/api-client.ts`.
 - Split the inventory page into `/products` (catalog and categories) and `/inventory` (stock levels, adjustments, and history).
 - Moved the sign-in check to the root route so new routes are protected by default, and added Zod validation for forms and search params.

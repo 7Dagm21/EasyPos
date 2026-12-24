@@ -45,8 +45,8 @@ class EasyPOSAPITests(APITestCase):
         )
         self.workspace = Workspace.objects.create(owner=self.cashier, name="Cashier1 Workspace")
 
-        self.beverages = Category.objects.create(name="Beverages")
-        self.dairy = Category.objects.create(name="Dairy")
+        self.beverages = Category.objects.create(workspace=self.workspace, name="Beverages")
+        self.dairy = Category.objects.create(workspace=self.workspace, name="Dairy")
 
         self.coffee = Product.objects.create(
             workspace=self.workspace,
@@ -603,7 +603,7 @@ class EasyPOSAPITests(APITestCase):
                 "workspace": self.workspace.id,
                 "sku": "SKU-101",
                 "name": "Owner B Coffee",
-                "category_id": Category.objects.get_or_create(name="Beverages")[0].id,
+                "category_id": Category.objects.get_or_create(workspace=ws_b, name="Beverages")[0].id,
                 "unit_price": "200.00",
                 "stock": 10,
             },

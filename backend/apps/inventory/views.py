@@ -1,6 +1,6 @@
 """DRF ViewSets and API views for EasyPOS catalog and inventory."""
 
-from django.db.models import Count, F, ProtectedError, Q
+from django.db.models import Count, F, Q, RestrictedError
 from django.shortcuts import get_object_or_404
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
@@ -9,8 +9,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts.models import WorkspaceMembership
-from apps.accounts.permissions import get_user_workspace, require_workspace_roles
+from apps.accounts.permissions import IsWorkspaceManagerOrReadOnly, get_user_workspace
 from apps.inventory.models import Category, Product, StockMovement
 from apps.inventory.serializers import (
     CategorySerializer,
@@ -25,14 +24,11 @@ class CategoryViewSet(viewsets.ModelViewSet):
     """Manage product categories with active product and low-stock counts."""
 
     serializer_class = CategorySerializer
-    permission_classes = [IsAuthenticated]
-
-    def create(self, request, *args, **kwargs):
-        require_workspace_roles(request.user, ("owner", "manager"))
-        return super().create(request, *args, **kwargs)
+    permission_classes = [IsAuthenticated, IsWorkspaceManagerOrReadOnly]
 
     def get_queryset(self):
-        return Category.objects.annotate(
+        workspace = get_user_workspace(self.request.user)
+        return Category.objects.filter(workspace=workspace).annotate(
             product_count=Count("products", filter=Q(products__is_active=True), distinct=True),
             low_stock_count=Count(
                 "products",
@@ -44,11 +40,14 @@ class CategoryViewSet(viewsets.ModelViewSet):
             ),
         ).order_by("name")
 
+    def perform_create(self, serializer):
+        serializer.save(workspace=get_user_workspace(self.request.user))
+
     def destroy(self, request, *args, **kwargs):
         instance = self.get_object()
         try:
             self.perform_destroy(instance)
-        except ProtectedError:
+        except RestrictedError:
             return Response(
                 {"detail": f"Cannot delete category '{instance.name}' because products are assigned to it."},
                 status=status.HTTP_409_CONFLICT,
@@ -60,13 +59,9 @@ class ProductViewSet(viewsets.ModelViewSet):
     """CRUD and search endpoints for catalog products keyed by SKU."""
 
     serializer_class = ProductSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, IsWorkspaceManagerOrReadOnly]
     lookup_field = "sku"
     lookup_value_regex = "[^/]+"
-
-    def create(self, request, *args, **kwargs):
-        require_workspace_roles(request.user, ("owner", "manager"))
-        return super().create(request, *args, **kwargs)
 
     def get_queryset(self):
         workspace = get_user_workspace(self.request.user)
@@ -132,24 +127,9 @@ class ProductViewSet(viewsets.ModelViewSet):
         return super().list(request, *args, **kwargs)
 
     def perform_create(self, serializer):
-        membership = require_workspace_roles(
-            self.request.user,
-            (WorkspaceMembership.ROLE_OWNER, WorkspaceMembership.ROLE_MANAGER),
-        )
-        serializer.save(workspace=membership.workspace)
-
-    def perform_update(self, serializer):
-        require_workspace_roles(
-            self.request.user,
-            (WorkspaceMembership.ROLE_OWNER, WorkspaceMembership.ROLE_MANAGER),
-        )
-        serializer.save()
+        serializer.save(workspace=get_user_workspace(self.request.user))
 
     def perform_destroy(self, instance: Product) -> None:
-        require_workspace_roles(
-            self.request.user,
-            (WorkspaceMembership.ROLE_OWNER, WorkspaceMembership.ROLE_MANAGER),
-        )
         instance.is_active = False
         instance.save(update_fields=["is_active", "updated_at"])
 
@@ -162,14 +142,12 @@ class StockMovementViewSet(
 ):
     """List stock history and record atomic receiving, restock, or correction movements."""
 
-    permission_classes = [IsAuthenticated]
-
-    def create(self, request, *args, **kwargs):
-        require_workspace_roles(request.user, ("owner", "manager"))
-        return super().create(request, *args, **kwargs)
+    permission_classes = [IsAuthenticated, IsWorkspaceManagerOrReadOnly]
 
     def get_queryset(self):
-        queryset = StockMovement.objects.select_related("product", "performed_by")
+        queryset = StockMovement.objects.select_related("product", "performed_by").filter(
+            product__workspace=get_user_workspace(self.request.user)
+        )
         sku = self.request.query_params.get("sku", "").strip().upper()
         if sku:
             queryset = queryset.filter(product__sku=sku)
@@ -217,7 +195,9 @@ class InventoryAlertsView(APIView):
 
     @extend_schema(responses=InventoryAlertsResponseSerializer)
     def get(self, request):
-        active_products = Product.objects.select_related("category").filter(is_active=True)
+        active_products = Product.objects.select_related("category").filter(
+            workspace=get_user_workspace(request.user), is_active=True
+        )
         sold_out_qs = active_products.filter(stock=0).order_by("sku")
         low_stock_qs = active_products.filter(
             stock__gt=0,

@@ -118,6 +118,49 @@ class LegacyUpgradeTests(TransactionTestCase):
         self.assertIsNone(product.workspace_id)
         self.assertEqual(apps.get_model("sales", "Sale").objects.get().workspace_id, workspace.id)
 
+    def test_shared_categories_are_split_and_merge_back(self) -> None:
+        old = self.migrate(BEFORE_FIX)
+        Category = old.get_model("inventory", "Category")
+        Product = old.get_model("inventory", "Product")
+        stores = []
+        for name in ("a", "b"):
+            owner = self.add_user(old, name, "manager")
+            stores.append(
+                old.get_model("accounts", "Workspace").objects.create(owner=owner, name=name).id
+            )
+        shared = Category.objects.create(name="Shared", slug="shared", description="Kept")
+        only_b = Category.objects.create(name="Only B", slug="only-b")
+        Category.objects.create(name="Unused", slug="unused")
+        for store, category in ((0, shared), (1, shared), (1, only_b)):
+            Product.objects.create(
+                workspace_id=stores[store],
+                sku=category.slug,
+                name="Item",
+                category=category,
+                unit_price=Decimal("1.00"),
+            )
+
+        apps = self.migrate_to_latest()
+        rows = apps.get_model("inventory", "Category").objects.values_list("workspace_id", "name")
+        self.assertCountEqual(
+            rows,
+            [
+                (stores[0], "Shared"),
+                (stores[0], "Unused"),
+                (stores[1], "Shared"),
+                (stores[1], "Only B"),
+                (stores[1], "Unused"),
+            ],
+        )
+        for product in apps.get_model("inventory", "Product").objects.select_related("category"):
+            self.assertEqual(product.category.workspace_id, product.workspace_id)
+            self.assertEqual(product.category.slug, product.sku)
+
+        apps = self.migrate(BEFORE_FIX)
+        names = apps.get_model("inventory", "Category").objects.values_list("name", flat=True)
+        self.assertCountEqual(names, ["Shared", "Only B", "Unused"])
+        self.assertEqual(apps.get_model("inventory", "Product").objects.count(), 3)
+
     def test_empty_database_creates_no_workspace(self) -> None:
         apps = self.migrate_to_latest()
         self.assertFalse(apps.get_model("accounts", "Workspace").objects.exists())

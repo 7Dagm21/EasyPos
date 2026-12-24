@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+
+# Build output & generated files
+/dist/
+/build/
+*.tsbuildinfo
+.vite/
+.tanstack/
+/src/routeTree.gen.ts
+
+# Tests & coverage
+/coverage/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+*.local
+
+# Logs
+*.log
+
+# Local design references
+.design/

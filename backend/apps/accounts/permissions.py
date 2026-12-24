@@ -1,7 +1,7 @@
 """Custom permissions, RBAC helpers, and workspace resolution for EasyPOS."""
 
 from rest_framework.exceptions import PermissionDenied
-from rest_framework.permissions import BasePermission
+from rest_framework.permissions import SAFE_METHODS, BasePermission
 
 from apps.accounts.models import Workspace, WorkspaceMembership
 
@@ -48,3 +48,15 @@ def require_workspace_roles(user, allowed_roles: tuple[str, ...]) -> WorkspaceMe
     if membership.role not in allowed_roles:
         raise PermissionDenied("You do not have the required workspace role for this action.")
     return membership
+
+
+class IsWorkspaceManagerOrReadOnly(BasePermission):
+    """Let every workspace member read, but only owners and managers write."""
+
+    def has_permission(self, request, view) -> bool:
+        if request.method not in SAFE_METHODS:
+            require_workspace_roles(
+                request.user,
+                (WorkspaceMembership.ROLE_OWNER, WorkspaceMembership.ROLE_MANAGER),
+            )
+        return True
