@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 - Row action menus opened off-screen because `Button` did not forward refs under React 18.
 - Login rejects redirect targets that start with `//`.
+- Email verification no longer fails with a server error on PostgreSQL.
 - Upgrading a database created before workspaces no longer crashes `seed_data` on a duplicate barcode: existing products, sales, and staff move into one shared workspace, and accounts that predate email verification stay able to sign in.
 
 ### Changed
