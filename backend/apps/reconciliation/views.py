@@ -17,7 +17,7 @@ from apps.sales.models import Sale
 @permission_classes([IsAuthenticated])
 def reconciliation_summary_view(request):
     """Return real-time daily sales and inventory valuation summary."""
-    active_products = Product.objects.filter(is_active=True)
+    active_products = Product.objects.select_related("category").filter(is_active=True)
     sku_count = active_products.count()
     total_units = active_products.aggregate(total=Sum("stock"))["total"] or 0
 

@@ -50,10 +50,10 @@ EasyPos/
 │   └── requirements/                      # Software Requirements Specification (SRS)
 ├── frontend/
 │   ├── src/
-│   │   ├── api/                           # Native fetch client & TanStack Query options
-│   │   ├── components/ui/                 # shadcn/ui components
-│   │   ├── lib/                           # UI utility helpers
-│   │   ├── routes/                        # TanStack Router file-based routes
+│   │   ├── auth/                          # Session storage & AuthContext
+│   │   ├── components/                    # Shared components (ui/ holds shadcn/ui)
+│   │   ├── lib/                           # Fetch client, query keys & shared helpers
+│   │   ├── routes/                        # One folder per feature: route, API, schema, queries, UI
 │   │   ├── index.css                      # Tailwind CSS v4 entrypoint
 │   │   └── main.tsx
 │   ├── tests/                             # Frontend tests

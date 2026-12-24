@@ -1,0 +1,143 @@
+import { clearStoredSession, getStoredSession, setStoredSession } from "@/auth/storage";
+
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "/api").replace(/\/$/, "");
+
+export class ApiError extends Error {
+  status: number;
+  data: unknown;
+
+  constructor(message: string, status: number, data?: unknown) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.data = data;
+  }
+}
+
+interface ApiFetchOptions extends RequestInit {
+  skipAuth?: boolean;
+  _retry?: boolean;
+}
+
+let refreshPromise: Promise<string | null> | null = null;
+
+function extractErrorMessage(payload: unknown, status: number): string {
+  if (payload && typeof payload === "object") {
+    const record = payload as Record<string, unknown>;
+    if (typeof record.detail === "string" && record.detail.trim()) {
+      return record.detail;
+    }
+    for (const [field, value] of Object.entries(record)) {
+      if (Array.isArray(value) && value.length > 0 && typeof value[0] === "string") {
+        return `${field}: ${value[0]}`;
+      }
+      if (typeof value === "string" && value.trim()) {
+        return `${field}: ${value}`;
+      }
+    }
+  }
+  return `Request failed with status ${status}`;
+}
+
+async function parseResponseBody(response: Response): Promise<unknown> {
+  if (response.status === 204) {
+    return null;
+  }
+  const contentType = response.headers.get("content-type") || "";
+  if (contentType.includes("application/json")) {
+    return response.json().catch(() => null);
+  }
+  return response.text().catch(() => null);
+}
+
+async function refreshAccessToken(): Promise<string | null> {
+  if (refreshPromise) {
+    return refreshPromise;
+  }
+
+  refreshPromise = (async () => {
+    const current = getStoredSession();
+    if (!current?.refresh) {
+      clearStoredSession();
+      return null;
+    }
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/auth/jwt/refresh/`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refresh: current.refresh }),
+      });
+
+      if (!response.ok) {
+        clearStoredSession();
+        return null;
+      }
+
+      const data = (await response.json()) as { access?: string; refresh?: string };
+      if (!data.access) {
+        clearStoredSession();
+        return null;
+      }
+
+      setStoredSession({
+        ...current,
+        access: data.access,
+        refresh: data.refresh || current.refresh,
+      });
+      return data.access;
+    } catch {
+      clearStoredSession();
+      return null;
+    } finally {
+      refreshPromise = null;
+    }
+  })();
+
+  return refreshPromise;
+}
+
+export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): Promise<T> {
+  const { skipAuth = false, _retry = false, ...init } = options;
+  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+  const url = `${API_BASE_URL}${normalizedPath}`;
+
+  const headers = new Headers(init.headers);
+  if (init.body && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
+
+  if (!skipAuth) {
+    const session = getStoredSession();
+    if (session?.access && !headers.has("Authorization")) {
+      headers.set("Authorization", `Bearer ${session.access}`);
+    }
+  }
+
+  const response = await fetch(url, { ...init, headers });
+
+  if (
+    response.status === 401 &&
+    !skipAuth &&
+    !_retry &&
+    !normalizedPath.startsWith("/auth/jwt/")
+  ) {
+    const refreshedAccess = await refreshAccessToken();
+    if (refreshedAccess) {
+      headers.set("Authorization", `Bearer ${refreshedAccess}`);
+      return apiFetch<T>(normalizedPath, {
+        ...init,
+        headers,
+        skipAuth,
+        _retry: true,
+      });
+    }
+  }
+
+  const payload = await parseResponseBody(response);
+  if (!response.ok) {
+    throw new ApiError(extractErrorMessage(payload, response.status), response.status, payload);
+  }
+
+  return payload as T;
+}
