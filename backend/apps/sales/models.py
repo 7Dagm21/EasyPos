@@ -1,9 +1,45 @@
 """Database models for EasyPOS sales and receipts."""
 
+from datetime import timedelta
+from decimal import Decimal
+
 from django.conf import settings
 from django.db import models
+from django.db.models import Count, Q, Sum
+from django.db.models.functions import TruncDate
+from django.utils import timezone
 
 from apps.inventory.models import Product
+
+
+class SaleManager(models.Manager):
+    def daily_totals(self, workspace, days: int) -> list[dict]:
+        """Sales and money taken on each of the last `days` days, including today.
+
+        `revenue` is also split by payment method.
+        """
+        today = timezone.localdate()
+        first = today - timedelta(days=days - 1)
+        zero = Decimal("0.00")
+        methods = [method for method, _ in self.model.PAYMENT_CHOICES]
+        rows = (
+            self.filter(workspace=workspace, created_at__date__gte=first)
+            .order_by()  # The default ordering would split the days into single sales.
+            .annotate(date=TruncDate("created_at"))
+            .values("date")
+            .annotate(
+                sales_count=Count("id"),
+                revenue=Sum("total"),
+                **{
+                    method: Sum("total", filter=Q(payment_method=method), default=zero)
+                    for method in methods
+                },
+            )
+        )
+        by_date = {row["date"]: row for row in rows}
+        empty = {"sales_count": 0, "revenue": zero, **dict.fromkeys(methods, zero)}
+        dates = (first + timedelta(days=offset) for offset in range(days))
+        return [by_date.get(date, {"date": date, **empty}) for date in dates]
 
 
 class Sale(models.Model):
@@ -35,6 +71,8 @@ class Sale(models.Model):
     currency = models.CharField(max_length=8, default="ETB")
     payment_method = models.CharField(max_length=20, choices=PAYMENT_CHOICES, default=PAYMENT_CASH)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = SaleManager()
 
     class Meta:
         ordering = ["-created_at"]

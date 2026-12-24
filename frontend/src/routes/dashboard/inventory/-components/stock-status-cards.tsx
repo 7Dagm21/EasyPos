@@ -1,111 +1,69 @@
-import { AlertTriangle, CheckCircle2, Package, PackageX } from "lucide-react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { cn } from "cn";
+import { AlertTriangle, CheckCircle2, type LucideIcon, Package, PackageX } from "lucide-react";
 import type { StockStatus } from "@/lib/stock-status";
-import { cn } from "@/lib/utils";
-import type { InventoryAlertsResponse } from "../-type";
+import type { Product } from "@/routes/dashboard/products/-type";
+
+const OPTIONS: readonly {
+  status?: StockStatus;
+  label: string;
+  icon: LucideIcon;
+  iconClass: string;
+}[] = [
+  { label: "All products", icon: Package, iconClass: "bg-primary/10 text-primary" },
+  {
+    status: "in_stock",
+    label: "In stock",
+    icon: CheckCircle2,
+    iconClass: "bg-success/10 text-success",
+  },
+  {
+    status: "low_stock",
+    label: "Low stock",
+    icon: AlertTriangle,
+    iconClass: "bg-warning/10 text-warning",
+  },
+  {
+    status: "sold_out",
+    label: "Sold out",
+    icon: PackageX,
+    iconClass: "bg-destructive/10 text-destructive",
+  },
+];
 
 interface StockStatusCardsProps {
-  counts: InventoryAlertsResponse["counts"];
-  status?: StockStatus;
-  onStatusChange: (status: StockStatus | undefined) => void;
+  products: Product[];
+  value?: StockStatus;
+  onChange: (status: StockStatus | undefined) => void;
 }
 
-export function StockStatusCards({ counts, status, onStatusChange }: StockStatusCardsProps) {
+/** How many products have each status. Choosing one filters the table. */
+export function StockStatusCards({ products, value, onChange }: StockStatusCardsProps) {
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      <Card
-        size="sm"
-        className={cn(
-          "cursor-pointer transition-all hover:ring-foreground/25",
-          !status && "ring-primary/40",
-        )}
-        onClick={() => onStatusChange(undefined)}
-      >
-        <CardHeader className="pb-1">
-          <CardDescription className="flex items-center justify-between">
-            <span>Active Products</span>
-            <span className="flex size-7 items-center justify-center rounded-md bg-primary/10 text-primary">
-              <Package className="size-3.5" />
+    <div role="group" aria-label="Filter by stock" className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+      {OPTIONS.map(({ status, label, icon: Icon, iconClass }) => (
+        <button
+          key={label}
+          type="button"
+          aria-pressed={status === value}
+          onClick={() => onChange(status)}
+          className="flex items-center gap-3 rounded-xl bg-card p-3 text-left ring-1 ring-foreground/10 outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-accent aria-pressed:ring-2 aria-pressed:ring-primary sm:p-4"
+        >
+          <span
+            className={cn("hidden size-9 items-center justify-center rounded-lg sm:flex", iconClass)}
+            aria-hidden="true"
+          >
+            <Icon className="size-4.5" />
+          </span>
+          <span>
+            <span className="block text-sm text-muted-foreground">{label}</span>
+            <span className="block text-xl font-semibold">
+              {status
+                ? products.filter(({ stock_status }) => stock_status === status).length
+                : products.length}
             </span>
-          </CardDescription>
-          <CardTitle className="text-2xl tabular-nums">{counts.total_active}</CardTitle>
-        </CardHeader>
-        <CardContent className="text-xs text-muted-foreground">
-          Tracked in active inventory
-        </CardContent>
-      </Card>
-
-      <Card
-        size="sm"
-        className={cn(
-          "cursor-pointer transition-all hover:ring-success/40",
-          status === "in_stock" && "ring-success/50",
-        )}
-        onClick={() =>
-          onStatusChange(status === "in_stock" ? undefined : "in_stock")
-        }
-      >
-        <CardHeader className="pb-1">
-          <CardDescription className="flex items-center justify-between">
-            <span>In Stock</span>
-            <span className="flex size-7 items-center justify-center rounded-md bg-success/10 text-success">
-              <CheckCircle2 className="size-3.5" />
-            </span>
-          </CardDescription>
-          <CardTitle className="text-2xl text-success tabular-nums">
-            {counts.in_stock}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="text-xs text-muted-foreground">Above reorder threshold</CardContent>
-      </Card>
-
-      <Card
-        size="sm"
-        className={cn(
-          "cursor-pointer transition-all hover:ring-warning/40",
-          status === "low_stock" && "ring-warning/60",
-        )}
-        onClick={() =>
-          onStatusChange(status === "low_stock" ? undefined : "low_stock")
-        }
-      >
-        <CardHeader className="pb-1">
-          <CardDescription className="flex items-center justify-between">
-            <span>Low Stock Alerts</span>
-            <span className="flex size-7 items-center justify-center rounded-md bg-warning/10 text-warning">
-              <AlertTriangle className="size-3.5" />
-            </span>
-          </CardDescription>
-          <CardTitle className="text-2xl text-warning tabular-nums">
-            {counts.low_stock}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="text-xs text-muted-foreground">At or below alert threshold</CardContent>
-      </Card>
-
-      <Card
-        size="sm"
-        className={cn(
-          "cursor-pointer transition-all hover:ring-destructive/40",
-          status === "sold_out" && "ring-destructive/60",
-        )}
-        onClick={() =>
-          onStatusChange(status === "sold_out" ? undefined : "sold_out")
-        }
-      >
-        <CardHeader className="pb-1">
-          <CardDescription className="flex items-center justify-between">
-            <span>Sold Out</span>
-            <span className="flex size-7 items-center justify-center rounded-md bg-destructive/10 text-destructive">
-              <PackageX className="size-3.5" />
-            </span>
-          </CardDescription>
-          <CardTitle className="text-2xl text-destructive tabular-nums">
-            {counts.sold_out}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="text-xs text-muted-foreground">Zero units remaining</CardContent>
-      </Card>
+          </span>
+        </button>
+      ))}
     </div>
   );
 }

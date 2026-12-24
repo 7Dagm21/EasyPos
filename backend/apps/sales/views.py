@@ -11,8 +11,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from apps.accounts.permissions import get_user_workspace
-from apps.inventory.models import Product
-from apps.inventory.services import deduct_stock_for_sale
+from apps.inventory.models import Product, StockMovement
 from apps.sales.models import Sale, SaleItem
 from apps.sales.serializers import CheckoutInputSerializer, SaleSerializer
 
@@ -85,11 +84,8 @@ def checkout_view(request):
             payment_method=payment_method,
         )
 
-        deduct_stock_for_sale(
-            locked_products=locked_products,
-            requested_totals=requested_totals,
-            user=request.user,
-            receipt_number=sale.receipt_number,
+        StockMovement.objects.record_sale(
+            locked_products, requested_totals, request.user, sale.receipt_number
         )
 
         sale_items: list[SaleItem] = []

@@ -6,7 +6,13 @@ import { type ReactNode, useEffect, useRef } from "react";
 import { useAuth } from "@/auth/AuthContext";
 import { UserHandle } from "@/components/user-handle";
 import { inventoryAlertsQueryOptions } from "@/routes/dashboard/inventory/-queries";
-import { NAV_GROUPS, type NavGroup, SETTINGS_GROUPS, visibleGroups } from "./navigation";
+import {
+  findPage,
+  NAV_GROUPS,
+  type NavGroup,
+  SETTINGS_GROUPS,
+  visibleGroups,
+} from "./navigation";
 
 const TAB_CLASS =
   "flex h-10 shrink-0 items-center gap-3 rounded-lg px-3 text-[0.9375rem] font-medium outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-[current=page]:bg-accent aria-[current=page]:text-accent-foreground";
@@ -25,6 +31,7 @@ interface SidebarTabsProps {
 function SidebarTabs({ label, groups, className, badges, children }: SidebarTabsProps) {
   const { user } = useAuth();
   const pathname = useLocation({ select: (location) => location.pathname });
+  const currentPage = findPage(pathname);
   const navRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -66,7 +73,13 @@ function SidebarTabs({ label, groups, className, badges, children }: SidebarTabs
           <div key={group.label} className="flex shrink-0 gap-1 md:flex-col">
             <p className="hidden px-3 pt-1.5 text-sm text-muted-foreground md:block">{group.label}</p>
             {group.pages.map(({ to, label: pageLabel, icon: Icon }) => (
-              <Link key={to} to={to} className={TAB_CLASS}>
+              <Link
+                key={to}
+                to={to}
+                // Otherwise Products would also be highlighted on the archived products page.
+                activeOptions={{ exact: to !== currentPage?.to }}
+                className={TAB_CLASS}
+              >
                 <Icon className="size-4.5 shrink-0" aria-hidden="true" />
                 {pageLabel}
                 {badges?.[to]}

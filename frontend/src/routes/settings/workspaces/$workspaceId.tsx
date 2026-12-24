@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
+import { BackLink } from "@/components/back-link";
 import { ErrorState } from "@/components/error-state";
 import { FormStatus } from "@/components/form-status";
 import { PageHeader } from "@/components/page-header";
@@ -9,7 +10,6 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api-client";
 import { formatDate } from "@/lib/utils";
-import { BackLink } from "../-components/back-link";
 import { StoreForm } from "../-components/store-form";
 import { WorkspaceMembers } from "../-components/workspace-members";
 import { useOpenWorkspace, workspaceQueryOptions } from "../-queries";

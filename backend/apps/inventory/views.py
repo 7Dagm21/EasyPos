@@ -1,18 +1,21 @@
-"""DRF ViewSets and API views for EasyPOS catalog and inventory."""
+"""DRF ViewSets for EasyPOS catalog and inventory."""
 
 from django.db.models import Count, F, Q, RestrictedError
 from django.shortcuts import get_object_or_404
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import mixins, status, viewsets
+from rest_framework.decorators import action
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
-from rest_framework.views import APIView
 
 from apps.accounts.permissions import IsWorkspaceManagerOrReadOnly, get_user_workspace
 from apps.inventory.models import Category, Product, StockMovement
 from apps.inventory.serializers import (
+    BestSellerSerializer,
     CategorySerializer,
+    DailyStockSerializer,
     InventoryAlertsResponseSerializer,
     ProductSerializer,
     StockMovementCreateSerializer,
@@ -49,7 +52,10 @@ class CategoryViewSet(viewsets.ModelViewSet):
             self.perform_destroy(instance)
         except RestrictedError:
             return Response(
-                {"detail": f"Cannot delete category '{instance.name}' because products are assigned to it."},
+                {
+                    "detail": f"Can't delete {instance.name} because products use it. "
+                    "Archived products count too."
+                },
                 status=status.HTTP_409_CONFLICT,
             )
         return Response(status=status.HTTP_204_NO_CONTENT)
@@ -73,7 +79,7 @@ class ProductViewSet(viewsets.ModelViewSet):
                 "yes",
             )
             if not include_inactive:
-                queryset = queryset.filter(is_active=True)
+                queryset = queryset.active()
 
             search = self.request.query_params.get("search", "").strip()
             if search:
@@ -94,12 +100,8 @@ class ProductViewSet(viewsets.ModelViewSet):
                     )
 
             stock_status = self.request.query_params.get("stock_status", "").strip().lower()
-            if stock_status == "sold_out":
-                queryset = queryset.filter(stock=0)
-            elif stock_status == "low_stock":
-                queryset = queryset.filter(stock__gt=0, stock__lte=F("low_stock_threshold"))
-            elif stock_status == "in_stock":
-                queryset = queryset.filter(stock__gt=F("low_stock_threshold"))
+            if stock_status in Product.StockStatus.values:
+                queryset = queryset.with_stock_status(stock_status)
 
         return queryset.order_by("sku")
 
@@ -134,6 +136,10 @@ class ProductViewSet(viewsets.ModelViewSet):
         instance.save(update_fields=["is_active", "updated_at"])
 
 
+class StockMovementPagination(PageNumberPagination):
+    page_size = 20
+
+
 class StockMovementViewSet(
     mixins.ListModelMixin,
     mixins.CreateModelMixin,
@@ -143,6 +149,9 @@ class StockMovementViewSet(
     """List stock history and record atomic receiving, restock, or correction movements."""
 
     permission_classes = [IsAuthenticated, IsWorkspaceManagerOrReadOnly]
+    pagination_class = StockMovementPagination
+    CHART_DAYS = 14
+    BEST_SELLER_COUNT = 5
 
     def get_queryset(self):
         queryset = StockMovement.objects.select_related("product", "performed_by").filter(
@@ -154,6 +163,13 @@ class StockMovementViewSet(
         movement_type = self.request.query_params.get("movement_type", "").strip().lower()
         if movement_type:
             queryset = queryset.filter(movement_type=movement_type)
+        search = self.request.query_params.get("search", "").strip()
+        if search:
+            queryset = queryset.filter(
+                Q(product__sku__icontains=search)
+                | Q(product__name__icontains=search)
+                | Q(reference__icontains=search)
+            )
         return queryset
 
     def get_serializer_class(self):
@@ -164,6 +180,7 @@ class StockMovementViewSet(
     @extend_schema(
         parameters=[
             OpenApiParameter("sku", OpenApiTypes.STR, OpenApiParameter.QUERY, description="Filter movements by exact SKU"),
+            OpenApiParameter("search", OpenApiTypes.STR, OpenApiParameter.QUERY, description="Filter by SKU, product name, or reference"),
             OpenApiParameter(
                 "movement_type",
                 OpenApiTypes.STR,
@@ -187,36 +204,62 @@ class StockMovementViewSet(
         output = StockMovementSerializer(movement)
         return Response(output.data, status=status.HTTP_201_CREATED)
 
+    @extend_schema(
+        responses=DailyStockSerializer(many=True),
+        filters=False,
+        parameters=[
+            OpenApiParameter("sku", OpenApiTypes.STR, OpenApiParameter.QUERY, description="Only this product"),
+        ],
+    )
+    @action(detail=False, pagination_class=None)
+    def daily(self, request):
+        """Units added and removed on each of the last 14 days."""
+        totals = StockMovement.objects.daily_totals(
+            get_user_workspace(request.user),
+            days=self.CHART_DAYS,
+            sku=request.query_params.get("sku", "").strip().upper(),
+        )
+        return Response(DailyStockSerializer(totals, many=True).data)
 
-class InventoryAlertsView(APIView):
-    """Return active stock status summary counts and sold-out / low-stock product lists."""
+    @extend_schema(responses=BestSellerSerializer(many=True), filters=False)
+    @action(detail=False, pagination_class=None, url_path="best-sellers")
+    def best_sellers(self, request):
+        """The products that sold the most units in the last 14 days."""
+        products = StockMovement.objects.best_sellers(
+            get_user_workspace(request.user), days=self.CHART_DAYS, limit=self.BEST_SELLER_COUNT
+        )
+        return Response(BestSellerSerializer(products, many=True).data)
+
+
+class InventoryAlertsViewSet(viewsets.ViewSet):
+    """Count active products by stock status, and list those to restock."""
 
     permission_classes = [IsAuthenticated]
 
     @extend_schema(responses=InventoryAlertsResponseSerializer)
-    def get(self, request):
-        active_products = Product.objects.select_related("category").filter(
-            workspace=get_user_workspace(request.user), is_active=True
+    def list(self, request):
+        products = (
+            Product.objects.active()
+            .select_related("category")
+            .filter(workspace=get_user_workspace(request.user))
         )
-        sold_out_qs = active_products.filter(stock=0).order_by("sku")
-        low_stock_qs = active_products.filter(
-            stock__gt=0,
-            stock__lte=F("low_stock_threshold"),
-        ).order_by("stock", "sku")
-        in_stock_count = active_products.filter(stock__gt=F("low_stock_threshold")).count()
-        sold_out_products = list(sold_out_qs)
-        low_stock_products = list(low_stock_qs)
-
+        sold_out = products.with_stock_status(Product.StockStatus.SOLD_OUT)
+        low_stock = products.with_stock_status(Product.StockStatus.LOW_STOCK).order_by(
+            "stock", "sku"
+        )
+        in_stock_count = products.with_stock_status(Product.StockStatus.IN_STOCK).count()
+        counts = {
+            "total_active": in_stock_count + len(low_stock) + len(sold_out),
+            "in_stock": in_stock_count,
+            "low_stock": len(low_stock),
+            "sold_out": len(sold_out),
+        }
         return Response(
-            {
-                "counts": {
-                    "total_active": in_stock_count + len(low_stock_products) + len(sold_out_products),
-                    "in_stock": in_stock_count,
-                    "low_stock": len(low_stock_products),
-                    "sold_out": len(sold_out_products),
-                },
-                "sold_out_products": ProductSerializer(sold_out_products, many=True).data,
-                "low_stock_products": ProductSerializer(low_stock_products, many=True).data,
-            },
-            status=status.HTTP_200_OK,
+            InventoryAlertsResponseSerializer(
+                {
+                    "counts": counts,
+                    "sold_out_products": sold_out,
+                    "low_stock_products": low_stock,
+                }
+            ).data
         )

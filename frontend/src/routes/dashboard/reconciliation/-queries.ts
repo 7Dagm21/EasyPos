@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/query-keys";
-import { fetchReconciliationSummary, fetchSales } from "./-api";
+import { fetchDailySales, fetchReconciliationSummary, fetchSales } from "./-api";
 
 export const salesQueryOptions = () =>
   queryOptions({
@@ -13,5 +13,13 @@ export const reconciliationSummaryQueryOptions = () =>
   queryOptions({
     queryKey: [...queryKeys.reconciliation, "summary"],
     queryFn: fetchReconciliationSummary,
+    staleTime: 15_000,
+  });
+
+/** The last 14 days. */
+export const dailySalesQueryOptions = () =>
+  queryOptions({
+    queryKey: [...queryKeys.reconciliation, "daily"],
+    queryFn: fetchDailySales,
     staleTime: 15_000,
   });

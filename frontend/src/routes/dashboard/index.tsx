@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { PackageCheck, ShoppingCart } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
+import { canManageStore } from "@/auth/roles";
 import { EmptyState } from "@/components/empty-state";
 import { ErrorState } from "@/components/error-state";
 import { PageHeader } from "@/components/page-header";
@@ -19,6 +20,7 @@ import { inventoryAlertsQueryOptions } from "@/routes/dashboard/inventory/-queri
 import { reconciliationSummaryQueryOptions } from "@/routes/dashboard/reconciliation/-queries";
 import { LowStockTable } from "./-components/low-stock-table";
 import { MetricCards } from "./-components/metric-cards";
+import { OverviewCharts } from "./-components/overview-charts";
 
 export const Route = createFileRoute("/dashboard/")({
   component: OverviewPage,
@@ -26,7 +28,7 @@ export const Route = createFileRoute("/dashboard/")({
 
 function OverviewPage() {
   const { user } = useAuth();
-  const isManager = user?.role === "owner" || user?.role === "manager";
+  const isManager = canManageStore(user);
 
   return (
     <div className="space-y-6">
@@ -45,7 +47,12 @@ function OverviewPage() {
       </PageHeader>
 
       {/* Sales totals are for owners and managers; the API rejects cashiers. */}
-      {isManager && <SalesSummary />}
+      {isManager && (
+        <>
+          <SalesSummary />
+          <OverviewCharts />
+        </>
+      )}
       <RestockCard />
     </div>
   );

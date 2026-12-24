@@ -1,9 +1,11 @@
 """Integration tests for the product catalog and inventory."""
 
+from datetime import timedelta
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.test import override_settings
+from django.utils import timezone
 from rest_framework.test import APITestCase
 
 from apps.accounts.models import UserProfile, Workspace, WorkspaceMembership
@@ -253,8 +255,87 @@ class InventoryTests(APITestCase):
 
         history_res = self.client.get("/api/inventory/stock-movements/?sku=SKU-303")
         self.assertEqual(history_res.status_code, 200)
-        self.assertEqual(len(history_res.data), 1)
-        self.assertEqual(history_res.data[0]["reference"], "PO-1001")
+        self.assertEqual(history_res.data["count"], 1)
+        self.assertEqual(history_res.data["results"][0]["reference"], "PO-1001")
+
+    def _move(self, **data):
+        return self.client.post(
+            "/api/inventory/stock-movements/", {"sku": "SKU-301", **data}, format="json"
+        )
+
+    def test_correction_needs_a_reason_and_an_amount(self) -> None:
+        self.client.force_authenticate(self.manager)
+        self.assertIn("reason", self._move(movement_type="correction", new_stock=3).data)
+        self.assertIn("new_stock", self._move(movement_type="correction", reason="Count").data)
+        self.assertIn("quantity", self._move(movement_type="receiving", new_stock=3).data)
+        unchanged = self._move(movement_type="correction", new_stock=20, reason="Count")
+        self.assertEqual(unchanged.status_code, 400)
+        self.assertFalse(StockMovement.objects.exists())
+
+        # Counting nothing on the shelf is a valid correction.
+        emptied = self._move(movement_type="correction", new_stock=0, reason="Count")
+        self.assertEqual((emptied.status_code, emptied.data["stock_after"]), (201, 0))
+
+    def test_history_is_searchable_and_paginated(self) -> None:
+        self.client.force_authenticate(self.manager)
+        for number in range(21):
+            self._move(movement_type="restock", quantity=1, reference=f"PO-{number:02}")
+
+        url = "/api/inventory/stock-movements/"
+        first = self.client.get(url).data
+        self.assertEqual((first["count"], len(first["results"])), (21, 20))
+        self.assertEqual(len(self.client.get(f"{url}?page=2").data["results"]), 1)
+        for search, count in (("po-07", 1), ("mineral", 21), ("sourdough", 0)):
+            self.assertEqual(self.client.get(f"{url}?search={search}").data["count"], count, search)
+
+    def test_daily_totals_group_each_day(self) -> None:
+        self.client.force_authenticate(self.manager)
+        self._move(movement_type="receiving", quantity=10)
+        self._move(movement_type="restock", quantity=5)
+        self._move(movement_type="correction", quantity_delta=-4, reason="Broken")
+        old = self._move(movement_type="receiving", quantity=7).data["id"]
+        now = timezone.now()
+        StockMovement.objects.filter(pk=old).update(created_at=now - timedelta(days=3))
+        too_old = self._move(movement_type="receiving", quantity=9).data["id"]
+        StockMovement.objects.filter(pk=too_old).update(created_at=now - timedelta(days=14))
+
+        StockMovement.objects.record_initial(self.low_stock_item, self.manager, "Not counted")
+
+        days = self.client.get("/api/inventory/stock-movements/daily/").data
+        self.assertEqual(len(days), 14)
+        self.assertEqual((days[-1]["units_in"], days[-1]["units_out"]), (15, 4))
+        self.assertEqual((days[-4]["units_in"], days[-4]["units_out"]), (7, 0))
+        self.assertEqual(sum(day["units_in"] for day in days), 22)
+
+        def total(sku):
+            url = f"/api/inventory/stock-movements/daily/?sku={sku}"
+            return sum(day["units_in"] for day in self.client.get(url).data)
+
+        self.assertEqual((total("sku-301"), total("SKU-302")), (22, 0))
+
+    def test_best_sellers_count_recent_sales_of_the_store(self) -> None:
+        def sell(product, quantity):
+            StockMovement.objects.record_sale(
+                {product.sku: product}, {product.sku: quantity}, self.cashier, "R-1"
+            )
+
+        sell(self.low_stock_item, 3)
+        sell(self.in_stock_item, 1)
+        sell(self.in_stock_item, 4)
+        old = StockMovement.objects.latest("id")
+        sell(self.in_stock_item, 6)
+        StockMovement.objects.filter(pk=old.pk).update(
+            created_at=timezone.now() - timedelta(days=14)
+        )
+        self.client.force_authenticate(self.manager)
+        url = "/api/inventory/stock-movements/best-sellers/"
+        sellers = [(row["name"], row["units_sold"]) for row in self.client.get(url).data]
+        self.assertEqual(sellers, [("Mineral Water (500ml)", 7), ("Cold Brew Bottle", 3)])
+
+        other = User.objects.create_user(username="other_owner")
+        Workspace.objects.create_with_owner(other, "Other")
+        self.client.force_authenticate(other)
+        self.assertEqual(self.client.get(url).data, [])
 
 
 @override_settings(ALLOWED_HOSTS=["testserver", "localhost", "127.0.0.1"])
@@ -316,7 +397,10 @@ class InventoryIsolationTests(APITestCase):
         movement_id = self.receive().data["id"]
 
         self.client.force_authenticate(self.owner_a)
-        self.assertEqual(self.client.get("/api/inventory/stock-movements/?sku=SKU-1").data, [])
+        history = self.client.get("/api/inventory/stock-movements/?sku=SKU-1").data
+        self.assertEqual(history["results"], [])
+        days = self.client.get("/api/inventory/stock-movements/daily/").data
+        self.assertEqual(sum(day["units_in"] for day in days), 0)
         detail = self.client.get(f"/api/inventory/stock-movements/{movement_id}/")
         self.assertEqual(detail.status_code, 404)
         alerts = self.client.get("/api/inventory/alerts/").data

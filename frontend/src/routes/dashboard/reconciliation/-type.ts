@@ -1,4 +1,12 @@
+import type { PaymentMethod } from "@/routes/dashboard/checkout/-type";
 import type { Product } from "@/routes/dashboard/products/-type";
+
+/** One day's sales. `revenue` is the sum of the payment methods. */
+export interface DailySales extends Record<PaymentMethod, number> {
+  date: string;
+  sales_count: number;
+  revenue: number;
+}
 
 export interface ReconciliationSummary {
   date: string;

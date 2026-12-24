@@ -3,6 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Package } from "lucide-react";
 import { useState } from "react";
 import { useAuth } from "@/auth/AuthContext";
+import { canManageStore } from "@/auth/roles";
 import { EmptyState } from "@/components/empty-state";
 import { ErrorState } from "@/components/error-state";
 import { FilterChips } from "@/components/filter-chips";
@@ -10,6 +11,7 @@ import { PageHeader } from "@/components/page-header";
 import { SearchInput } from "@/components/search-input";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { matchesProduct } from "@/lib/product-search";
 import { productsQueryOptions } from "@/routes/dashboard/products/-queries";
 import type { Product } from "@/routes/dashboard/products/-type";
 import { ProductCard } from "./-home/product-card";
@@ -49,12 +51,6 @@ function HomePage() {
   );
 }
 
-function matches(product: Product, search: string): boolean {
-  return [product.name, product.sku, product.barcode, product.category.name].some((text) =>
-    text.toLowerCase().includes(search),
-  );
-}
-
 /** Every product is already loaded, so filtering here is instant. */
 function ProductList({ products }: { products: Product[] }) {
   const [search, setSearch] = useState("");
@@ -64,10 +60,9 @@ function ProductList({ products }: { products: Product[] }) {
     .sort((a, b) => a.name.localeCompare(b.name));
   // The chosen category can disappear when products are reloaded.
   const activeId = categories.some(({ id }) => id === categoryId) ? categoryId : null;
-  const text = search.trim().toLowerCase();
   const visible = products.filter(
     (product) =>
-      (activeId === null || product.category.id === activeId) && matches(product, text),
+      (activeId === null || product.category.id === activeId) && matchesProduct(product, search),
   );
 
   return (
@@ -115,7 +110,7 @@ function ProductList({ products }: { products: Product[] }) {
 
 function NoProducts() {
   const { user } = useAuth();
-  const canAdd = user?.role === "owner" || user?.role === "manager";
+  const canAdd = canManageStore(user);
   return (
     <EmptyState
       icon={Package}
@@ -124,7 +119,7 @@ function NoProducts() {
     >
       {canAdd && (
         <Button asChild className="mt-2">
-          <Link to="/dashboard/products">Add products</Link>
+          <Link to="/dashboard/products/new">Add products</Link>
         </Button>
       )}
     </EmptyState>

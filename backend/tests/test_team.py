@@ -8,6 +8,7 @@ from django.core import mail
 from django.core.management import CommandError, call_command
 from django.utils import timezone
 
+from apps.accounts.management.commands.seed_data import SEED_PRODUCTS
 from apps.accounts.models import Workspace, WorkspaceMembership
 from apps.inventory.models import Product
 from apps.sales.models import Sale
@@ -53,8 +54,8 @@ class StoreTests(AccountTestCase):
 
         for _ in range(2):
             call_command("seed_data", username="owner", stdout=StringIO())
-            self.assertEqual(Product.objects.filter(workspace=self.store).count(), 9)
-        self.assertEqual(Product.objects.count(), 9)
+            self.assertEqual(Product.objects.filter(workspace=self.store).count(), len(SEED_PRODUCTS))
+        self.assertEqual(Product.objects.count(), len(SEED_PRODUCTS))
         self.assertEqual(User.objects.count(), 1)  # No demo accounts.
 
 
@@ -75,7 +76,7 @@ class SeveralStoresTests(AccountTestCase):
     def test_manager_creates_a_store_and_adds_members(self) -> None:
         call_command("seed_data", username="owner", stdout=StringIO())
         self.login("manager")
-        self.assertEqual(len(self.products()), 9)
+        self.assertEqual(len(self.products()), len(SEED_PRODUCTS))
         new = self.open_new_store()
         user = self.send("get", "profile/", status=200).data
         self.assertEqual((user["role"], user["workspace"]["id"]), ("owner", new))
@@ -87,7 +88,7 @@ class SeveralStoresTests(AccountTestCase):
 
         user = self.send("post", f"workspaces/{self.store.id}/open/", status=200).data
         self.assertEqual((user["role"], user["workspace"]["id"]), ("manager", self.store.id))
-        self.assertEqual(len(self.products()), 9)
+        self.assertEqual(len(self.products()), len(SEED_PRODUCTS))
         stores = self.send("get", "workspaces/", status=200).data
         self.assertEqual(
             [(s["name"], s["role"], s["is_open"]) for s in stores],

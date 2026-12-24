@@ -1,9 +1,14 @@
 """Database models for EasyPOS product catalog and inventory."""
 
+from datetime import timedelta
+
 from django.conf import settings
-from django.db import models
-from django.db.models import Q
+from django.db import models, transaction
+from django.db.models import F, Q, Sum
+from django.db.models.functions import TruncDate
+from django.utils import timezone
 from django.utils.text import slugify
+from rest_framework.exceptions import ValidationError
 
 
 class Category(models.Model):
@@ -58,8 +63,27 @@ class Category(models.Model):
         super().save(*args, **kwargs)
 
 
+class ProductQuerySet(models.QuerySet["Product"]):
+    def active(self) -> "ProductQuerySet":
+        """Products on sale, without archived ones."""
+        return self.filter(is_active=True)
+
+    def with_stock_status(self, status: str) -> "ProductQuerySet":
+        """Same rules as `Product.stock_status`."""
+        if status == Product.StockStatus.SOLD_OUT:
+            return self.filter(stock=0)
+        if status == Product.StockStatus.LOW_STOCK:
+            return self.filter(stock__gt=0, stock__lte=F("low_stock_threshold"))
+        return self.filter(stock__gt=F("low_stock_threshold"))
+
+
 class Product(models.Model):
     """Represents a sellable retail item tracked in a workspace's inventory."""
+
+    class StockStatus(models.TextChoices):
+        IN_STOCK = "in_stock", "In stock"
+        LOW_STOCK = "low_stock", "Low stock"
+        SOLD_OUT = "sold_out", "Sold out"
 
     workspace = models.ForeignKey(
         "accounts.Workspace",
@@ -71,6 +95,7 @@ class Product(models.Model):
     sku = models.CharField(max_length=32, db_index=True)
     barcode = models.CharField(max_length=64, blank=True, default="", db_index=True)
     name = models.CharField(max_length=255)
+    description = models.CharField(max_length=1000, blank=True, default="")
     category = models.ForeignKey(
         Category,
         on_delete=models.RESTRICT,
@@ -82,6 +107,8 @@ class Product(models.Model):
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    objects = ProductQuerySet.as_manager()
 
     class Meta:
         ordering = ["sku"]
@@ -101,13 +128,137 @@ class Product(models.Model):
         return f"{self.sku} - {self.name}"
 
     @property
-    def stock_status(self) -> str:
+    def stock_status(self) -> "Product.StockStatus":
         """Return canonical inventory availability status."""
         if self.stock == 0:
-            return "sold_out"
+            return self.StockStatus.SOLD_OUT
         if self.stock <= self.low_stock_threshold:
-            return "low_stock"
-        return "in_stock"
+            return self.StockStatus.LOW_STOCK
+        return self.StockStatus.IN_STOCK
+
+
+class StockMovementManager(models.Manager["StockMovement"]):
+    """The only way stock changes: each method updates the product and records why."""
+
+    def _change(self, product: Product, delta: int, **details) -> "StockMovement":
+        """Save the new stock level and return its movement, not saved yet.
+
+        The product row must be locked, or have just been created.
+        """
+        before = product.stock
+        product.stock = before + delta
+        product.save(update_fields=["stock", "updated_at"])
+        return self.model(
+            product=product,
+            quantity_delta=delta,
+            stock_before=before,
+            stock_after=product.stock,
+            **details,
+        )
+
+    def record_initial(self, product: Product, user, reason: str) -> "StockMovement | None":
+        """Record the stock a new product was created with."""
+        if product.stock == 0:
+            return None
+        return self.create(
+            product=product,
+            movement_type=self.model.MovementType.INITIAL,
+            quantity_delta=product.stock,
+            stock_before=0,
+            stock_after=product.stock,
+            reason=reason,
+            performed_by=user,
+        )
+
+    @transaction.atomic
+    def adjust(
+        self,
+        workspace,
+        sku: str,
+        user,
+        *,
+        delta: int | None = None,
+        new_stock: int | None = None,
+        **details,
+    ) -> "StockMovement":
+        """Add or remove `delta` units, or set the stock to a counted number."""
+        product = (
+            Product.objects.active()
+            .select_for_update()
+            .filter(workspace=workspace, sku=sku)
+            .first()
+        )
+        if product is None:
+            raise ValidationError({"sku": f"There is no active product with SKU {sku}."})
+        if new_stock is not None:
+            delta = new_stock - product.stock
+        if not delta:
+            raise ValidationError({"detail": f"The stock is already {product.stock}."})
+        if product.stock + delta < 0:
+            raise ValidationError(
+                {"detail": f"Only {product.stock} in stock, so {-delta} can't be removed."}
+            )
+        movement = self._change(product, delta, performed_by=user, **details)
+        movement.save()
+        return movement
+
+    def record_sale(
+        self, products: dict[str, Product], quantities: dict[str, int], user, receipt_number: str
+    ) -> None:
+        """Take sold units off products locked by the caller, both given by SKU."""
+        self.bulk_create(
+            self._change(
+                products[sku],
+                -quantity,
+                movement_type=self.model.MovementType.SALE,
+                reason="POS checkout sale",
+                reference=receipt_number,
+                performed_by=user,
+            )
+            for sku, quantity in quantities.items()
+        )
+
+    def best_sellers(self, workspace, days: int, limit: int) -> list[dict]:
+        """The active products that sold the most units over `days`, including today."""
+        first = timezone.localdate() - timedelta(days=days - 1)
+        return list(
+            self.filter(
+                product__workspace=workspace,
+                product__is_active=True,
+                movement_type=self.model.MovementType.SALE,
+                created_at__date__gte=first,
+            )
+            .order_by()
+            .values("product_id", name=F("product__name"))
+            .annotate(units_sold=-Sum("quantity_delta"))
+            .order_by("-units_sold", "name")[:limit]
+        )
+
+    def daily_totals(self, workspace, days: int, sku: str = "") -> list[dict]:
+        """Units added and removed on each of the last `days` days, including today.
+
+        Covers the whole store, or one product when `sku` is given.
+
+        Opening stock is left out: adding a catalog would dwarf the everyday changes.
+        """
+        today = timezone.localdate()
+        first = today - timedelta(days=days - 1)
+        movements = self.filter(product__workspace=workspace, created_at__date__gte=first)
+        if sku:
+            movements = movements.filter(product__sku=sku)
+        rows = (
+            movements.exclude(movement_type=self.model.MovementType.INITIAL)
+            .order_by()  # The default ordering would split the days into single movements.
+            .annotate(date=TruncDate("created_at"))
+            .values("date")
+            .annotate(
+                units_in=Sum("quantity_delta", filter=Q(quantity_delta__gt=0), default=0),
+                units_out=-Sum("quantity_delta", filter=Q(quantity_delta__lt=0), default=0),
+            )
+        )
+        by_date = {row["date"]: row for row in rows}
+        dates = (first + timedelta(days=offset) for offset in range(days))
+        return [by_date.get(date, {"date": date, "units_in": 0, "units_out": 0}) for date in dates]
 
 
 class StockMovement(models.Model):
@@ -143,6 +294,8 @@ class StockMovement(models.Model):
         related_name="stock_movements",
     )
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    objects = StockMovementManager()
 
     class Meta:
         ordering = ["-created_at", "-id"]

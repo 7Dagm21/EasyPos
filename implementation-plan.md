@@ -26,8 +26,8 @@ Browser ──► Nginx (:80) / Vite Dev (:5173)
 
 | Module | Area | Status | Next step |
 | :--- | :--- | :--- | :--- |
-| **1** | Authentication & accounts | Merged (PR #4, #5); rebuilt in step 3 | Review step 3 |
-| **2** | Product catalog & inventory | Merged (PR #3); access-control defects fixed in step 1 | Restyle the pages |
+| **1** | Authentication & accounts | Merged (PR #4, #5); rebuilt in step 3 (PR #8) | Done |
+| **2** | Product catalog & inventory | Merged (PR #3); access-control defects fixed in step 1; pages rebuilt in step 4 | Review step 4 |
 | **3** | Point of sale & checkout | Core flow works | Barcode entry, optional customer name |
 | **4** | Receipts & reports | Only a 50-row sales list and today's totals exist | Receipt search/details, print, reports, CSV |
 | **5** | Dashboard, shifts & integration | New layout and role-aware navigation merged (PR #7) | Shifts, help page, integration tests |
@@ -43,8 +43,8 @@ One developer builds everything, so work top to bottom. Each step belongs to one
 | :---: | :---: | :--- | :--- | :--- | :--- |
 | **1** | 2 | `inventory-security` | Fix access control; give each store its own categories and barcodes | 6.2 | Merged (PR #6) |
 | **2** | 5 | `app-layout` | Theme, shared components, top bar, sidebar, footer, profile menu | 5.3–5.5 | Merged (PR #7) |
-| **3** | 1 | `account-and-settings` | Rebuild authentication; settings pages; restyle sign-in pages; no demo accounts | 5.6, 5.7, 6.1 | Ready for review |
-| **4** | 2 | `products-and-inventory` | Restyle products and inventory; hide edit actions from cashiers; move `apps/inventory/services.py` into models and managers | 5.7, 6.2 | |
+| **3** | 1 | `account-and-settings` | Rebuild authentication; settings pages; restyle sign-in pages; no demo accounts | 5.6, 5.7, 6.1 | Merged (PR #8) |
+| **4** | 2 | `products-and-inventory` | Restyle products and inventory; hide edit actions from cashiers; move `apps/inventory/services.py` into models and managers; stock charts | 5.7, 6.2 | Ready for review |
 | **5** | 3 | `checkout` | Restyle point of sale; barcode entry; optional customer name | 5.7, 6.3 | |
 | **6** | 4 | `receipts` | Receipt search, details, and print | 6.4 | |
 | **7** | 5 | `shifts` | Open and close a cash drawer | 6.5 | |
@@ -78,7 +78,7 @@ EasyPOS is a small-to-medium university project: a complete, working point-of-sa
 | Record | Exists today | Planned change | Module |
 | :--- | :--- | :--- | :--- |
 | Workspace | `Workspace`, `WorkspaceMembership.role` (`owner`, `manager`, `cashier`) | None | 1 |
-| Product / SKU | `sku` and `barcode` (unique per workspace), `unit_price`, `is_active` | None | 2 |
+| Product / SKU | `sku` and `barcode` (unique per workspace), `description`, `unit_price`, `is_active` | None | 2 |
 | Category | `workspace`, `name`, `slug` (unique per workspace) | None | 2 |
 | Stock quantity | `Product.stock`, `low_stock_threshold`, `StockMovement` | None | 2 |
 | Sale | `workspace`, `receipt_number`, `cashier`, `total`, `currency`, `payment_method`, `created_at` | Add `customer_name` (optional text; blank means walk-in) and `shift` (nullable) | 3, 5 |
@@ -91,8 +91,8 @@ Only completed sales are saved, so every saved sale is paid. Receipts show "Paid
 ### Rules
 1. **Workspace scoping:** every query for store data filters by `get_user_workspace(request.user)`. Another store's record returns `404`, or a validation error when named in a request body.
 2. **Roles are enforced on the server** with `require_workspace_roles()`. Hiding a button is only a convenience.
-3. **Checkout deducts stock one way:** lock the products with `select_for_update()`, validate every line, create the `Sale`, then call `deduct_stock_for_sale()`, all inside one `transaction.atomic()`. Any failure leaves both stock and sales unchanged.
-4. **Stock changes only through the services** in `apps/inventory/services.py`, and each one writes a `StockMovement`. Sale movements store the receipt number in `reference`.
+3. **Checkout deducts stock one way:** lock the products with `select_for_update()`, validate every line, create the `Sale`, then call `StockMovement.objects.record_sale()`, all inside one `transaction.atomic()`. Any failure leaves both stock and sales unchanged.
+4. **Stock changes only through `StockMovement.objects`** (`adjust()` and `record_sale()`), and each one writes a `StockMovement`. Sale movements store the receipt number in `reference`.
 5. **Receipts and reports read `Sale` and `SaleItem`.** Never recalculate past sales from current product prices.
 6. **Day boundaries use the store's timezone.** `TIME_ZONE` is `UTC` today, so "today" starts at 03:00 in Addis Ababa. Change it to `Africa/Addis_Ababa` with the reports work.
 
@@ -249,7 +249,11 @@ These pages replace `profile.tsx` and `workspace.tsx`. Their API calls moved fro
 - [x] **Cashiers could rename and delete categories.**
 
 **Then:**
-- [ ] Restyle the products and inventory pages (section 5.7), hiding edit actions from cashiers.
+- [x] Restyle the products and inventory pages (section 5.7), hiding edit actions from cashiers.
+- [x] Replace `services.py` with managers, and serve every inventory endpoint from a ViewSet.
+- [x] Charts for owners and managers. Inventory: units in and out per day, and stock value by category. Products: best sellers, and products by category. Overview: daily sales, stock in and out, and sales by payment method.
+- [x] Pages to view, add, and edit a product, pages for categories and archived products, and product descriptions.
+- [x] Search and page through the stock history.
 - [x] Scope categories and barcodes per workspace, with a data migration for existing rows.
 - [x] Add regression tests for two stores sharing a SKU, and for cashier writes to stock and categories.
 

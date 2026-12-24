@@ -1,6 +1,6 @@
 import { apiFetch } from "@/lib/api-client";
 import type { Sale } from "@/routes/dashboard/checkout/-type";
-import type { ReconciliationSummary } from "./-type";
+import type { DailySales, ReconciliationSummary } from "./-type";
 
 export async function fetchSales(): Promise<Sale[]> {
   const data = await apiFetch<{ sales: Sale[] }>("/sales/");
@@ -9,4 +9,8 @@ export async function fetchSales(): Promise<Sale[]> {
 
 export function fetchReconciliationSummary(): Promise<ReconciliationSummary> {
   return apiFetch<ReconciliationSummary>("/reconciliation/summary/");
+}
+
+export function fetchDailySales(): Promise<DailySales[]> {
+  return apiFetch<DailySales[]>("/reconciliation/daily/");
 }
