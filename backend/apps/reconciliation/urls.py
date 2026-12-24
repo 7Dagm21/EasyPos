@@ -1,7 +1,8 @@
-from django.urls import path
+from rest_framework.routers import SimpleRouter
 
-from apps.reconciliation.views import reconciliation_summary_view
+from apps.reconciliation.views import ReconciliationViewSet
 
-urlpatterns = [
-    path("summary/", reconciliation_summary_view, name="reconciliation-summary"),
-]
+router = SimpleRouter()
+router.register("", ReconciliationViewSet, basename="reconciliation")
+
+urlpatterns = router.urls

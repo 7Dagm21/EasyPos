@@ -38,6 +38,16 @@ class IsWorkspaceManagerOrReadOnly(BasePermission):
         return True
 
 
+class IsWorkspaceManager(BasePermission):
+    """Only owners and managers, such as for sales totals."""
+
+    def has_permission(self, request, view) -> bool:
+        require_workspace_roles(
+            request.user, (WorkspaceMembership.ROLE_OWNER, WorkspaceMembership.ROLE_MANAGER)
+        )
+        return True
+
+
 class WorkspacePermission(BasePermission):
     """Everyone sees and opens their stores. What else they can do depends on their role in each."""
 

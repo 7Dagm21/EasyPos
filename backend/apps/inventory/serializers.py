@@ -8,7 +8,9 @@ from rest_framework import serializers
 
 from apps.accounts.permissions import get_user_workspace
 from apps.inventory.models import Category, Product, StockMovement
-from apps.inventory.services import apply_stock_adjustment, get_stock_status_label
+
+# Far above any real shelf, and small enough that totals always fit the database column.
+MAX_UNITS = 1_000_000
 
 
 class CategorySummarySerializer(serializers.ModelSerializer):
@@ -77,9 +79,9 @@ class ProductSerializer(serializers.ModelSerializer):
         min_value=Decimal("0.01"),
         coerce_to_string=False,
     )
-    stock = serializers.IntegerField(min_value=0, default=0)
+    stock = serializers.IntegerField(min_value=0, max_value=MAX_UNITS, default=0)
     stock_status = serializers.CharField(read_only=True)
-    stock_status_label = serializers.SerializerMethodField()
+    stock_status_label = serializers.CharField(source="stock_status.label", read_only=True)
 
     class Meta:
         model = Product
@@ -88,6 +90,7 @@ class ProductSerializer(serializers.ModelSerializer):
             "sku",
             "barcode",
             "name",
+            "description",
             "category",
             "category_id",
             "unit_price",
@@ -106,9 +109,6 @@ class ProductSerializer(serializers.ModelSerializer):
             fields["sku"].read_only = True
             fields["stock"].read_only = True
         return fields
-
-    def get_stock_status_label(self, obj: Product) -> str:
-        return get_stock_status_label(obj.stock_status)
 
     def validate_sku(self, value: str) -> str:
         normalized = value.strip().upper()
@@ -148,21 +148,16 @@ class ProductSerializer(serializers.ModelSerializer):
         user = request.user if request and request.user.is_authenticated else None
         with transaction.atomic():
             product = super().create(validated_data)
-            if product.stock > 0:
-                StockMovement.objects.create(
-                    product=product,
-                    movement_type=StockMovement.MovementType.INITIAL,
-                    quantity_delta=product.stock,
-                    stock_before=0,
-                    stock_after=product.stock,
-                    reason="Initial catalog stock",
-                    performed_by=user,
-                )
+            StockMovement.objects.record_initial(product, user, "Initial catalog stock")
         return product
 
 
 class StockMovementCreateSerializer(serializers.Serializer):
-    """Validates and executes an atomic stock adjustment."""
+    """Records a stock change made by hand.
+
+    Receiving and restock add `quantity`. A correction either sets `new_stock` or changes the
+    stock by `quantity_delta`, and needs a reason.
+    """
 
     sku = serializers.CharField(max_length=32)
     movement_type = serializers.ChoiceField(
@@ -172,25 +167,41 @@ class StockMovementCreateSerializer(serializers.Serializer):
             StockMovement.MovementType.CORRECTION,
         ]
     )
-    quantity = serializers.IntegerField(min_value=1, required=False, allow_null=True)
-    new_stock = serializers.IntegerField(min_value=0, required=False, allow_null=True)
-    quantity_delta = serializers.IntegerField(required=False, allow_null=True)
+    quantity = serializers.IntegerField(
+        min_value=1, max_value=MAX_UNITS, required=False, allow_null=True
+    )
+    new_stock = serializers.IntegerField(
+        min_value=0, max_value=MAX_UNITS, required=False, allow_null=True
+    )
+    quantity_delta = serializers.IntegerField(
+        min_value=-MAX_UNITS, max_value=MAX_UNITS, required=False, allow_null=True
+    )
     reason = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
     reference = serializers.CharField(max_length=64, required=False, allow_blank=True, default="")
 
+    def validate_sku(self, value: str) -> str:
+        return value.upper()
+
+    def validate(self, attrs: dict) -> dict:
+        """Reduce the three ways of giving an amount to `delta` or `new_stock`."""
+        quantity = attrs.pop("quantity", None)
+        delta = attrs.pop("quantity_delta", None)
+        if attrs["movement_type"] != StockMovement.MovementType.CORRECTION:
+            if quantity is None:
+                raise serializers.ValidationError({"quantity": "Enter how many units to add."})
+            attrs.pop("new_stock", None)
+            return {**attrs, "delta": quantity}
+        if attrs.get("new_stock") is None and delta is None:
+            raise serializers.ValidationError(
+                {"new_stock": "Enter the counted stock or the difference."}
+            )
+        if not attrs["reason"]:
+            raise serializers.ValidationError({"reason": "Enter a reason for the correction."})
+        return {**attrs, "delta": delta}
+
     def create(self, validated_data: dict) -> StockMovement:
         user = self.context["request"].user
-        return apply_stock_adjustment(
-            workspace=get_user_workspace(user),
-            sku=validated_data["sku"],
-            movement_type=validated_data["movement_type"],
-            user=user,
-            quantity=validated_data.get("quantity"),
-            new_stock=validated_data.get("new_stock"),
-            quantity_delta=validated_data.get("quantity_delta"),
-            reason=validated_data.get("reason", ""),
-            reference=validated_data.get("reference", ""),
-        )
+        return StockMovement.objects.adjust(get_user_workspace(user), user=user, **validated_data)
 
 
 class StockMovementSerializer(serializers.ModelSerializer):
@@ -219,6 +230,22 @@ class StockMovementSerializer(serializers.ModelSerializer):
             "performed_by_username",
             "created_at",
         ]
+
+
+class DailyStockSerializer(serializers.Serializer):
+    """Units added and removed on one day."""
+
+    date = serializers.DateField()
+    units_in = serializers.IntegerField()
+    units_out = serializers.IntegerField()
+
+
+class BestSellerSerializer(serializers.Serializer):
+    """A product and how many units of it were sold."""
+
+    product_id = serializers.IntegerField()
+    name = serializers.CharField()
+    units_sold = serializers.IntegerField()
 
 
 class InventoryAlertCountsSerializer(serializers.Serializer):
