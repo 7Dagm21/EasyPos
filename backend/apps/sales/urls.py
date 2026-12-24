@@ -1,8 +1,8 @@
-from django.urls import path
+from rest_framework.routers import SimpleRouter
 
-from apps.sales.views import checkout_view, sale_list_view
+from apps.sales.views import SaleViewSet
 
-urlpatterns = [
-    path("", sale_list_view, name="sales-list"),
-    path("checkout/", checkout_view, name="sales-checkout"),
-]
+router = SimpleRouter()
+router.register("", SaleViewSet, basename="sales")
+
+urlpatterns = router.urls

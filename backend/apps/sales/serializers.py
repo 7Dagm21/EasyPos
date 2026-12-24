@@ -12,7 +12,7 @@ class CheckoutItemInputSerializer(serializers.Serializer):
     quantity = serializers.IntegerField(min_value=1)
 
 
-class CheckoutInputSerializer(serializers.Serializer):
+class CheckoutSerializer(serializers.Serializer):
     """Validates a POS checkout submission."""
 
     items = CheckoutItemInputSerializer(many=True, allow_empty=False)
@@ -20,6 +20,15 @@ class CheckoutInputSerializer(serializers.Serializer):
         choices=[Sale.PAYMENT_CASH, Sale.PAYMENT_CARD, Sale.PAYMENT_MOBILE],
         default=Sale.PAYMENT_CASH,
     )
+    customer_name = serializers.CharField(max_length=100, allow_blank=True, default="")
+
+    def validate_items(self, items) -> dict[str, int]:
+        """Units per SKU, so a product listed twice is checked against its stock once."""
+        quantities: dict[str, int] = {}
+        for item in items:
+            sku = item["sku"].upper()
+            quantities[sku] = quantities.get(sku, 0) + item["quantity"]
+        return quantities
 
 
 class SaleItemSerializer(serializers.ModelSerializer):
@@ -47,6 +56,7 @@ class SaleSerializer(serializers.ModelSerializer):
             "id",
             "receipt_number",
             "cashier_username",
+            "customer_name",
             "payment_method",
             "total",
             "currency",

@@ -1,18 +1,68 @@
 """Database models for EasyPOS sales and receipts."""
 
+import uuid
 from datetime import timedelta
 from decimal import Decimal
 
 from django.conf import settings
-from django.db import models
+from django.db import models, transaction
 from django.db.models import Count, Q, Sum
 from django.db.models.functions import TruncDate
 from django.utils import timezone
+from rest_framework.exceptions import ValidationError
 
-from apps.inventory.models import Product
+from apps.inventory.models import Product, StockMovement
+
+
+def new_receipt_number() -> str:
+    return f"EPOS-{timezone.now():%Y%m%d%H%M%S}-{uuid.uuid4().hex[:6].upper()}"
 
 
 class SaleManager(models.Manager):
+    @transaction.atomic
+    def checkout(self, workspace, cashier, quantities: dict[str, int], **details) -> "Sale":
+        """Sell units, given by SKU, at today's prices. When any line fails, nothing is saved."""
+        # Always locked in the same order, so two checkouts can't wait for each other.
+        products = {
+            product.sku: product
+            for product in Product.objects.active()
+            .select_for_update()
+            .filter(workspace=workspace, sku__in=quantities)
+            .order_by("pk")
+        }
+        for sku, quantity in quantities.items():
+            product = products.get(sku)
+            if product is None:
+                raise ValidationError({"detail": f"There is no product on sale with SKU {sku}."})
+            if product.stock < quantity:
+                raise ValidationError(
+                    {"detail": f"Only {product.stock} of {product.name} in stock, not {quantity}."}
+                )
+
+        sale = self.model(
+            workspace=workspace,
+            cashier=cashier,
+            receipt_number=new_receipt_number(),
+            **details,
+        )
+        items = [
+            SaleItem(
+                sale=sale,
+                product=products[sku],
+                sku=sku,
+                product_name=products[sku].name,
+                quantity=quantity,
+                unit_price=products[sku].unit_price,
+                subtotal=products[sku].unit_price * quantity,
+            )
+            for sku, quantity in quantities.items()
+        ]
+        sale.total = sum(item.subtotal for item in items)
+        sale.save()
+        SaleItem.objects.bulk_create(items)
+        StockMovement.objects.record_sale(products, quantities, cashier, sale.receipt_number)
+        return sale
+
     def daily_totals(self, workspace, days: int) -> list[dict]:
         """Sales and money taken on each of the last `days` days, including today.
 
@@ -66,6 +116,9 @@ class Sale(models.Model):
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="sales",
+    )
+    customer_name = models.CharField(
+        max_length=100, blank=True, default="", help_text="Blank for a walk-in customer."
     )
     total = models.DecimalField(max_digits=12, decimal_places=2)
     currency = models.CharField(max_length=8, default="ETB")

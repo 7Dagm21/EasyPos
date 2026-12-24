@@ -1,37 +1,63 @@
-import { ReceiptText } from "lucide-react";
+import { CircleCheck } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { formatMoney } from "@/lib/utils";
+import { paymentLabel } from "@/lib/payment-methods";
+import { formatDateTime, formatMoney } from "@/lib/utils";
 import type { Sale } from "../-type";
 
-export function ReceiptCard({ sale }: { sale: Sale }) {
+interface ReceiptCardProps {
+  sale: Sale;
+  onNewSale: () => void;
+}
+
+/** Takes the place of the cart after a sale, until the next one starts. */
+export function ReceiptCard({ sale, onNewSale }: ReceiptCardProps) {
+  const facts = [
+    ["Date", formatDateTime(sale.created_at)],
+    ["Cashier", sale.cashier_username],
+    ["Customer", sale.customer_name || "Walk-in"],
+    ["Paid with", paymentLabel(sale.payment_method)],
+  ];
+
   return (
-    <Card className="border-primary/40 bg-muted/20">
-      <CardHeader className="pb-2">
-        <CardTitle className="flex items-center gap-2 text-base">
-          <ReceiptText className="h-4 w-4" />
-          Receipt Issued
+    <Card>
+      <CardHeader>
+        <CardTitle role="status" className="flex items-center gap-2">
+          <CircleCheck className="size-5 text-success" aria-hidden="true" />
+          Sale complete
         </CardTitle>
-        <CardDescription className="font-mono text-xs">{sale.receipt_number}</CardDescription>
+        <CardDescription className="break-words">{sale.receipt_number}</CardDescription>
       </CardHeader>
-      <CardContent className="space-y-2 text-xs">
-        <div className="flex justify-between text-muted-foreground">
-          <span>Cashier: {sale.cashier_username}</span>
-          <span className="uppercase">{sale.payment_method}</span>
-        </div>
-        <div className="divide-y border-y py-1">
-          {sale.items.map((item) => (
-            <div key={item.sku} className="flex justify-between py-1">
-              <span>
-                {item.name} x{item.quantity}
-              </span>
-              <span>{formatMoney(item.subtotal, sale.currency)}</span>
+      <CardContent className="space-y-4">
+        <dl className="space-y-1">
+          {facts.map(([label, value]) => (
+            <div key={label} className="flex justify-between gap-3">
+              <dt className="text-muted-foreground">{label}</dt>
+              <dd className="min-w-0 text-right break-words">{value}</dd>
             </div>
           ))}
+        </dl>
+        <ul className="space-y-2 border-y py-3">
+          {sale.items.map((item) => (
+            <li key={item.sku} className="flex justify-between gap-3">
+              <span className="min-w-0 break-words">
+                {item.quantity} × {item.name}
+              </span>
+              <span className="shrink-0 tabular-nums">
+                {formatMoney(item.subtotal, sale.currency)}
+              </span>
+            </li>
+          ))}
+        </ul>
+        <div className="flex items-baseline justify-between gap-2">
+          <span className="font-medium">Paid</span>
+          <span className="text-xl font-semibold tabular-nums">
+            {formatMoney(sale.total, sale.currency)}
+          </span>
         </div>
-        <div className="flex justify-between text-sm font-semibold">
-          <span>Paid</span>
-          <span>{formatMoney(sale.total, sale.currency)}</span>
-        </div>
+        <Button size="lg" className="h-12 w-full text-base" onClick={onNewSale}>
+          New sale
+        </Button>
       </CardContent>
     </Card>
   );

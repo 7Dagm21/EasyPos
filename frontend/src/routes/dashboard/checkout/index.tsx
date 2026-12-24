@@ -1,114 +1,85 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { Search } from "lucide-react";
-import { useState } from "react";
+import { ShoppingCart } from "lucide-react";
+import { useRef, useState } from "react";
+import { ErrorState } from "@/components/error-state";
 import { PageHeader } from "@/components/page-header";
-import { Pagination } from "@/components/pagination";
-import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { usePages } from "@/lib/use-pages";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { formatMoney } from "@/lib/utils";
 import { productsQueryOptions } from "@/routes/dashboard/products/-queries";
 import { CartPanel } from "./-components/cart-panel";
-import { ProductGrid } from "./-components/product-grid";
+import { ProductPicker } from "./-components/product-picker";
 import { ReceiptCard } from "./-components/receipt-card";
 import { useCheckout } from "./-queries";
-import { checkoutSchema } from "./-schema";
-import type { PaymentMethod, Sale } from "./-type";
+import type { Sale } from "./-type";
 import { useCart } from "./-use-cart";
 
 export const Route = createFileRoute("/dashboard/checkout/")({
-  loader: ({ context: { queryClient } }) =>
-    queryClient.query({ ...productsQueryOptions(), staleTime: "static" }).catch(() => []),
   component: CheckoutPage,
 });
 
-const PAGE_SIZE = 10;
-
 function CheckoutPage() {
-  const [search, setSearch] = useState("");
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cash");
-  const [lastReceipt, setLastReceipt] = useState<Sale | null>(null);
-  const [formError, setFormError] = useState<string | null>(null);
-  const cart = useCart();
-  const checkoutMutation = useCheckout();
-
-  const { data: products = [], isPending, error } = useQuery(productsQueryOptions({ search }));
-  const { visible, pagination, goToFirstPage } = usePages(products, PAGE_SIZE);
-
-  function handleSubmit(event: React.FormEvent) {
-    event.preventDefault();
-    const result = checkoutSchema.safeParse({
-      items: cart.lines.map((line) => ({ sku: line.product.sku, quantity: line.quantity })),
-      payment_method: paymentMethod,
-    });
-    if (!result.success) {
-      setFormError(result.error.issues[0].message);
-      return;
-    }
-    setFormError(null);
-    checkoutMutation.mutate(result.data, {
-      onSuccess: (sale) => {
-        setLastReceipt(sale);
-        cart.clearCart();
-      },
-    });
-  }
+  // Other cashiers are selling too, so keep prices and stock current while the page is open.
+  const { data: products, error, refetch } = useQuery({
+    ...productsQueryOptions(),
+    refetchInterval: 30_000,
+  });
+  const cart = useCart(products);
+  const checkout = useCheckout();
+  const [receipt, setReceipt] = useState<Sale | null>(null);
+  const cartRef = useRef<HTMLDivElement>(null);
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Point of sale" description="Add products to the cart, then take payment." />
-
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <div className="space-y-4 lg:col-span-2">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input
-              className="pl-9"
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                goToFirstPage();
-              }}
-              placeholder="Search products by SKU, name, or category..."
+      <PageHeader title="Point of sale (Checkout)" description="Scan or add products, then take payment." />
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="min-w-0">
+          {products ? (
+            <ProductPicker
+              // A new sale starts with an empty, focused search field.
+              key={receipt?.id}
+              products={products}
+              cart={cart}
+              disabled={checkout.isPending}
+              onAdd={(product) => cart.setQuantity(product, cart.quantityOf(product) + 1)}
             />
-          </div>
-
-          {error && <p className="text-sm text-destructive">{error.message}</p>}
-
-          {isPending ? (
-            <p className="text-sm text-muted-foreground">Loading catalog...</p>
-          ) : products.length === 0 ? (
-            <Card>
-              <CardContent className="pt-6 text-sm text-muted-foreground">
-                No active products match your search.
-              </CardContent>
-            </Card>
+          ) : error ? (
+            <ErrorState
+              title="Couldn't load products"
+              message={error.message}
+              onRetry={() => void refetch()}
+            />
           ) : (
-            <>
-              <ProductGrid
-                products={visible}
-                quantities={cart.quantities}
-                onAdd={cart.addToCart}
-              />
-              <Pagination label="Product pages" {...pagination} />
-            </>
+            <Skeleton className="h-96 rounded-xl" />
+          )}
+          {/* On phones the cart is below the products. */}
+          {cart.units > 0 && (
+            <Button
+              size="lg"
+              className="sticky bottom-4 mt-4 h-12 w-full justify-between text-base shadow-lg lg:hidden"
+              onClick={() => cartRef.current?.scrollIntoView({ behavior: "smooth" })}
+            >
+              <span className="flex items-center gap-2">
+                <ShoppingCart />
+                View cart ({cart.units})
+              </span>
+              <span className="tabular-nums">{formatMoney(cart.total)}</span>
+            </Button>
           )}
         </div>
-
-        <div className="space-y-4">
-          <CartPanel
-            lines={cart.lines}
-            total={cart.total}
-            paymentMethod={paymentMethod}
-            isPending={checkoutMutation.isPending}
-            errorMessage={formError ?? checkoutMutation.error?.message}
-            onQuantityChange={cart.updateQuantity}
-            onRemove={cart.removeFromCart}
-            onPaymentMethodChange={setPaymentMethod}
-            onSubmit={handleSubmit}
-          />
-
-          {lastReceipt && <ReceiptCard sale={lastReceipt} />}
+        <div ref={cartRef} className="scroll-mt-24 lg:sticky lg:top-24">
+          {receipt && cart.units === 0 ? (
+            <ReceiptCard sale={receipt} onNewSale={() => setReceipt(null)} />
+          ) : (
+            <CartPanel
+              cart={cart}
+              onCheckout={async (input) => {
+                setReceipt(await checkout.mutateAsync(input));
+                cart.clear();
+              }}
+            />
+          )}
         </div>
       </div>
     </div>

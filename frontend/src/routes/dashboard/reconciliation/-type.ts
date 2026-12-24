@@ -1,4 +1,4 @@
-import type { PaymentMethod } from "@/routes/dashboard/checkout/-type";
+import type { PaymentMethod } from "@/lib/payment-methods";
 import type { Product } from "@/routes/dashboard/products/-type";
 
 /** One day's sales. `revenue` is the sum of the payment methods. */

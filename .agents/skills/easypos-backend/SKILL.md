@@ -34,6 +34,7 @@ backend/
 
 ## 2. Database, Concurrency & Transaction Integrity
 1. **Atomic Checkout (`apps/sales`):**
+   - Sell only through `Sale.objects.checkout()`. Lock rows in `pk` order, so two checkouts can't deadlock.
    - Wrap multi-row inventory checks and stock decrements inside `with transaction.atomic():`.
    - Lock target rows with `Product.objects.select_for_update().filter(sku__in=..., is_active=True)` before checking `product.stock < requested_qty`.
    - Aggregate duplicate SKUs in a single cart before checking stock so combined quantities cannot exceed available stock.
