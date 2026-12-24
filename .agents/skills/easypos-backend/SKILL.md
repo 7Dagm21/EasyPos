@@ -14,7 +14,7 @@ backend/
 │   ├── wsgi.py          # Production Gunicorn WSGI entrypoint
 │   └── asgi.py          # ASGI entrypoint
 ├── apps/
-│   ├── accounts/        # UserProfile (cashier/manager roles), CustomUserSerializer for Djoser, seed_data
+│   ├── accounts/        # Sign-up, sign-in, email codes, stores, members and roles, seed_data
 │   ├── inventory/       # Product catalog, stock thresholds, SKU lookup & updates
 │   ├── sales/           # Sale & SaleItem models, atomic checkout, receipt queries
 │   └── reconciliation/  # Daily revenue/valuation metrics, low-stock alerts, shift reconciliation
@@ -48,15 +48,16 @@ backend/
 ---
 
 ## 3. Authentication, Permissions & Security
-1. **Djoser + SimpleJWT + DRF Defaults (`config/settings.py`):**
+1. **SimpleJWT + DRF Defaults (`config/settings.py`):**
    - `DEFAULT_AUTHENTICATION_CLASSES` uses `JWTAuthentication` first, followed by `SessionAuthentication` (for `/admin/` and browsable docs).
-   - `DEFAULT_PERMISSION_CLASSES` defaults to `IsAuthenticated`—every business endpoint is protected by default.
-   - Explicitly decorate custom public endpoints (`/api/health/`, `/api/schema/`, `/api/docs/`) with `@permission_classes([AllowAny])`. Djoser exposes `/api/auth/jwt/create/`, `/api/auth/jwt/refresh/`, `/api/auth/jwt/verify/`, and `/api/auth/users/me/`.
-2. **Djoser Serializer & POS Permissions (`DJOSER`):**
-   - Set `"TOKEN_MODEL": None` when using stateless SimpleJWT tokens.
-   - Configure `"SERIALIZERS": {"user": "apps.accounts.serializers.CustomUserSerializer", "current_user": "apps.accounts.serializers.CustomUserSerializer"}` so `/api/auth/users/me/` returns `full_name` and `role`.
-   - Restrict `user_create`, `user_delete`, and `user_list` in `DJOSER["PERMISSIONS"]` to `IsAdminUser` so unauthenticated self-registration is disabled.
-   - When adding role-restricted endpoints (Phase 2+), implement explicit DRF `BasePermission` classes (`IsManager`, `IsCashierOrManager`) checking `request.user.profile.role` (and `is_superuser`).
+   - `DEFAULT_PERMISSION_CLASSES` defaults to `IsAuthenticated`, so every endpoint is protected by default. Public endpoints set `AllowAny` explicitly.
+   - Access tokens last 30 minutes. `CHECK_REVOKE_TOKEN` rejects every token issued before a password change.
+   - Endpoints that check a password or code, or send email, need a class from `apps/accounts/throttles.py`.
+2. **ViewSets, Roles & Permissions:**
+   - Use one `views.py` per app with ViewSets, `@action`, and a router. Keep logic in models, managers, and serializers; no `services.py`.
+   - The role is stored only in `WorkspaceMembership.role`. Get it with `WorkspaceMembership.objects.for_user(user)`; it is `None` for someone without a store.
+   - Check roles with the permission classes and helpers in `apps/accounts/permissions.py`, and scope querysets with `get_user_workspace(request.user)`.
+   - Raise an `OTPError` for a wrong code only after the transaction commits, or the attempt count is rolled back.
 3. **Environment, Secrets & Reverse Proxy:**
    - Load configuration from `backend/.env` locally via `load_dotenv(BASE_DIR / ".env")` and support Docker Secrets via `get_env_or_secret("<NAME>")` (`<NAME>_FILE` → `/run/secrets/...`).
    - Support SQLite by default when `DATABASE_ENGINE` is unset (for fast local tests/CI) and PostgreSQL when `DATABASE_ENGINE=django.db.backends.postgresql`.
@@ -69,7 +70,7 @@ backend/
 - Write integration tests with `rest_framework.test.APITestCase` in `backend/tests/` verifying:
   - Unauthenticated requests receive `401 Unauthorized`.
   - Valid payloads return expected status codes (`200`/`201`) and JSON shapes.
-  - Failure cases (bad PIN, empty cart, insufficient stock) roll back atomically without mutating DB state.
+  - Failure cases (bad password, empty cart, insufficient stock) roll back atomically without mutating DB state.
 - **Verification Commands:**
   ```bash
   backend/.venv/bin/python backend/manage.py check

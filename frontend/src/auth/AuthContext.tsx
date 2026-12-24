@@ -39,18 +39,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function logout(): Promise<void> {
     const current = getStoredSession();
-    try {
-      if (current?.refresh) {
-        await apiFetch<{ message: string }>("/auth/logout/", {
-          method: "POST",
-          body: JSON.stringify({ refresh: current.refresh }),
-          _retry: true,
-        });
-      }
-    } catch {
-      // Always clear local session even if backend logout fails
-    } finally {
-      clearStoredSession();
+    clearStoredSession();
+    if (current) {
+      // Signing out always works on this device, even when the server can't be reached.
+      await apiFetch<void>("/auth/logout/", {
+        method: "POST",
+        body: JSON.stringify({ refresh: current.refresh }),
+        skipAuth: true,
+      }).catch(() => undefined);
     }
   }
 

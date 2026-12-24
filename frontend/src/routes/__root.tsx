@@ -16,7 +16,6 @@ export interface RouterContext {
 const PUBLIC_PATHS = new Set([
   "/login",
   "/register",
-  "/verify-otp",
   "/forgot-password",
   "/reset-password",
 ]);
@@ -35,7 +34,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
       throw redirect({ to: "/login", search: { redirect: location.href } });
     }
     if (!canOpenPath(pathname, context.auth.user?.role)) {
-      throw redirect({ to: "/" });
+      throw redirect({ to: "/dashboard" });
     }
   },
   component: RootLayout,

@@ -2,16 +2,55 @@ import { clearStoredSession, getStoredSession, setStoredSession } from "@/auth/s
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "/api").replace(/\/$/, "");
 
+const UNREACHABLE = "Can't reach the server. Check your connection and try again.";
+
 export class ApiError extends Error {
+  /** 0 when the server could not be reached. */
   status: number;
   data: unknown;
+  /** First message for each field the server rejected. */
+  fieldErrors: Record<string, string>;
 
-  constructor(message: string, status: number, data?: unknown) {
-    super(message);
+  constructor(status: number, data?: unknown) {
+    const { message, fieldErrors } = readErrors(data);
+    super(status === 0 ? UNREACHABLE : (message ?? `Request failed with status ${status}`));
     this.name = "ApiError";
     this.status = status;
     this.data = data;
+    this.fieldErrors = fieldErrors;
   }
+}
+
+function firstMessage(value: unknown): string | undefined {
+  const first: unknown = Array.isArray(value) ? value[0] : value;
+  return typeof first === "string" && first.trim() ? first : undefined;
+}
+
+/** Read DRF errors: `{detail: "..."}` or `{field: ["..."]}`. */
+function readErrors(data: unknown) {
+  const fieldErrors: Record<string, string> = {};
+  if (!data || typeof data !== "object") {
+    return { message: undefined, fieldErrors };
+  }
+  const { detail, ...fields } = data as Record<string, unknown>;
+  const message = firstMessage(detail);
+  if (message) {
+    return { message, fieldErrors };
+  }
+  for (const [field, value] of Object.entries(fields)) {
+    const error = firstMessage(value);
+    if (error) {
+      fieldErrors[field] = error;
+    }
+  }
+  const [first] = Object.entries(fieldErrors);
+  return { message: first && `${fieldLabel(first[0])}: ${first[1]}`, fieldErrors };
+}
+
+/** "unit_price" becomes "Unit price". */
+function fieldLabel(field: string): string {
+  const words = field.replace(/_/g, " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 interface ApiFetchOptions extends RequestInit {
@@ -21,22 +60,16 @@ interface ApiFetchOptions extends RequestInit {
 
 let refreshPromise: Promise<string | null> | null = null;
 
-function extractErrorMessage(payload: unknown, status: number): string {
-  if (payload && typeof payload === "object") {
-    const record = payload as Record<string, unknown>;
-    if (typeof record.detail === "string" && record.detail.trim()) {
-      return record.detail;
+/** `fetch` rejects with a browser-specific message when the network fails. */
+async function request(url: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, init);
+  } catch (error) {
+    if (init.signal?.aborted) {
+      throw error;
     }
-    for (const [field, value] of Object.entries(record)) {
-      if (Array.isArray(value) && value.length > 0 && typeof value[0] === "string") {
-        return `${field}: ${value[0]}`;
-      }
-      if (typeof value === "string" && value.trim()) {
-        return `${field}: ${value}`;
-      }
-    }
+    throw new ApiError(0);
   }
-  return `Request failed with status ${status}`;
 }
 
 async function parseResponseBody(response: Response): Promise<unknown> {
@@ -50,50 +83,44 @@ async function parseResponseBody(response: Response): Promise<unknown> {
   return response.text().catch(() => null);
 }
 
-async function refreshAccessToken(): Promise<string | null> {
-  if (refreshPromise) {
-    return refreshPromise;
+/**
+ * Get a new access token, or null after ending a session the server no longer accepts. Throws
+ * when the server can't answer, so a dropped connection never signs anyone out.
+ */
+async function requestNewAccessToken(): Promise<string | null> {
+  const current = getStoredSession();
+  if (!current) {
+    return null;
+  }
+  const response = await request(`${API_BASE_URL}/auth/jwt/refresh/`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ refresh: current.refresh }),
+  });
+  const data = await parseResponseBody(response);
+  if (!response.ok && response.status !== 401) {
+    throw new ApiError(response.status, data);
   }
 
-  refreshPromise = (async () => {
-    const current = getStoredSession();
-    if (!current?.refresh) {
-      clearStoredSession();
-      return null;
-    }
+  const latest = getStoredSession();
+  if (latest?.refresh !== current.refresh) {
+    // Signed out, or signed in again, while waiting.
+    return latest?.access ?? null;
+  }
+  if (!response.ok) {
+    clearStoredSession();
+    return null;
+  }
+  const { access } = data as { access: string };
+  setStoredSession({ ...latest, access });
+  return access;
+}
 
-    try {
-      const response = await fetch(`${API_BASE_URL}/auth/jwt/refresh/`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ refresh: current.refresh }),
-      });
-
-      if (!response.ok) {
-        clearStoredSession();
-        return null;
-      }
-
-      const data = (await response.json()) as { access?: string; refresh?: string };
-      if (!data.access) {
-        clearStoredSession();
-        return null;
-      }
-
-      setStoredSession({
-        ...current,
-        access: data.access,
-        refresh: data.refresh || current.refresh,
-      });
-      return data.access;
-    } catch {
-      clearStoredSession();
-      return null;
-    } finally {
-      refreshPromise = null;
-    }
-  })();
-
+/** Requests that fail at the same time share one refresh. */
+function refreshAccessToken(): Promise<string | null> {
+  refreshPromise ??= requestNewAccessToken().finally(() => {
+    refreshPromise = null;
+  });
   return refreshPromise;
 }
 
@@ -114,13 +141,12 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
     }
   }
 
-  const response = await fetch(url, { ...init, headers });
+  const response = await request(url, { ...init, headers });
 
   if (
     response.status === 401 &&
     !skipAuth &&
-    !_retry &&
-    !normalizedPath.startsWith("/auth/jwt/")
+    !_retry
   ) {
     const refreshedAccess = await refreshAccessToken();
     if (refreshedAccess) {
@@ -136,98 +162,8 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
 
   const payload = await parseResponseBody(response);
   if (!response.ok) {
-    throw new ApiError(extractErrorMessage(payload, response.status), response.status, payload);
+    throw new ApiError(response.status, payload);
   }
 
   return payload as T;
-}
-
-// --- Registration, email verification, and password reset API helpers ---
-
-export interface RegisterInput {
-  full_name: string;
-  username: string;
-  email: string;
-  password: string;
-  password_confirm: string;
-}
-
-export interface RegisterResponse {
-  message: string;
-  /** Sent only by local development servers. */
-  dev_otp?: string;
-  user: {
-    id: number;
-    username: string;
-    email?: string;
-    full_name: string;
-    role: string;
-    is_email_verified?: boolean;
-  };
-}
-
-export function registerRequest(payload: RegisterInput): Promise<RegisterResponse> {
-  return apiFetch<RegisterResponse>("/auth/register/", {
-    method: "POST",
-    body: JSON.stringify(payload),
-    skipAuth: true,
-  });
-}
-
-export interface VerifyOtpInput {
-  email: string;
-  otp: string;
-}
-
-export interface OtpActionResponse {
-  message: string;
-  /** Sent only by local development servers. */
-  dev_otp?: string;
-  user?: {
-    id: number;
-    username: string;
-    email?: string;
-    full_name: string;
-    role: string;
-    is_email_verified?: boolean;
-  };
-}
-
-export function verifyOtpRequest(payload: VerifyOtpInput): Promise<OtpActionResponse> {
-  return apiFetch<OtpActionResponse>("/auth/verify-otp/", {
-    method: "POST",
-    body: JSON.stringify(payload),
-    skipAuth: true,
-  });
-}
-
-export function resendOtpRequest(email: string): Promise<OtpActionResponse> {
-  return apiFetch<OtpActionResponse>("/auth/resend-otp/", {
-    method: "POST",
-    body: JSON.stringify({ email }),
-    skipAuth: true,
-  });
-}
-
-export function forgotPasswordRequest(email: string): Promise<{ message: string }> {
-  return apiFetch<{ message: string }>("/auth/forgot-password/", {
-    method: "POST",
-    body: JSON.stringify({ email }),
-    skipAuth: true,
-  });
-}
-
-export interface ResetPasswordInput {
-  uid: string;
-  token: string;
-  new_password: string;
-  new_password_confirm: string;
-}
-
-export function resetPasswordRequest(payload: ResetPasswordInput): Promise<{ message: string }> {
-  return apiFetch<{ message: string }>("/auth/reset-password/", {
-    method: "POST",
-    body: JSON.stringify(payload),
-    skipAuth: true,
-  });
 }

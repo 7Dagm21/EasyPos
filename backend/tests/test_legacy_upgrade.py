@@ -78,7 +78,7 @@ class LegacyUpgradeTests(TransactionTestCase):
         profiles = apps.get_model("accounts", "UserProfile").objects
         self.assertFalse(profiles.filter(is_email_verified=False).exists())
 
-        call_command("seed_data", stdout=StringIO())
+        call_command("seed_data", username="manager1", stdout=StringIO())
         products = apps.get_model("inventory", "Product").objects
         self.assertEqual(products.filter(sku="SKU-109").count(), 1)
         self.assertEqual(products.values("workspace").distinct().count(), 1)

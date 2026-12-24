@@ -6,15 +6,32 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Security
+- Changing or resetting a password signs out every other device. Removing a member ends their sessions.
+- Sign-in, codes, and password reset emails are limited to slow down guessing and unwanted email.
+- Access tokens last 30 minutes instead of 8 hours.
+- Changing your email needs your password. Members' passwords follow the same rules as everyone else's, instead of a 4-character minimum.
+
 ### Added
-- Account settings, opened from the profile menu, with their own tabs: Profile, Security, Store details, and Team. They replace `/profile` and `/workspace`. Removing a member asks for confirmation.
-- Local Docker development shows the email verification code on `/verify-otp` (`OTP_SHOW_IN_RESPONSE`, off by default).
+- Sign in with your username, email, or phone number, and choose in Security which of them work.
+- Optional sign-in codes sent by text message, off by default. They need a phone number, added in Profile, and an SMS gateway (`SMS_GATEWAY_URL`, `SMS_GATEWAY_TOKEN`).
+- Signing out asks for confirmation.
+- Owners and managers can create more stores, switch between them, and add members to each. The Workspaces page lists your stores, and each has a page with its details and members.
+- An Overview tab in the settings (`/settings/overview`) with workspaces, members, active members, and sales across all the stores you own or manage.
+- Members are added on their own page (`/settings/team/new`).
+- Owners and managers can edit the name, email, and phone number of the people they manage.
+- A page to create a store, for people who don't belong to one.
+- Account settings, opened from the profile menu, with their own tabs: Profile, Security, Workspaces, and Team. They replace `/profile` and `/workspace`. Removing a member asks for confirmation.
+- Local Docker development shows emailed and texted codes on the page (`OTP_SHOW_IN_RESPONSE`, off by default).
 - Initial repository directory scaffolding (`/docs`, `/backend`, `/frontend`, `/deploy`, `/releases`) and `.github/workflows/ci.yml` directory checks.
 - Dependency manifests for backend (`backend/requirements.txt`) and frontend (`frontend/package.json`).
 - Repository configuration templates: `.gitignore`, `backend/.env.example`, `frontend/.env.example`, and `.github/ISSUE_TEMPLATE/change_request.md`.
 - Project overview and setup documentation in `README.md`.
 
 ### Fixed
+- A cashier or manager who verified a changed email no longer becomes the owner of a new, empty store.
+- A new email replaces the old one only after its code is confirmed, so a typo no longer blocks signing in.
+- Losing the connection while the session renews no longer signs you out. Signing out also reaches other open tabs.
 - Changing your email can be confirmed from the Profile page. The old link sent signed-in users back to the overview, which left them unable to sign in later.
 - Stock adjustments, stock history, and low-stock alerts are limited to the user's own store; previously they could read and change other stores' data.
 - Cashiers can no longer adjust stock or rename and delete categories.
@@ -25,6 +42,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Upgrading a database created before workspaces no longer crashes `seed_data` on a duplicate barcode: existing products, sales, and staff move into one shared workspace, and accounts that predate email verification stay able to sign in.
 
 ### Changed
+- Signing up no longer needs a code from an email: the new owner is signed in right away. `verify-otp/` and `resend-otp/` are removed.
+- Pages for running the store moved under `/dashboard` (`/dashboard/checkout`, `/dashboard/reconciliation`, `/dashboard/products`, `/dashboard/inventory`), opened from a Dashboard tab in the top bar. The overview is now `/dashboard`. The home page only shows the store's products, with search and categories.
+- Team settings: search, role filters, and pages of 10, a page for each member (`/settings/team/<id>`), and an owner-only Roles tab (`/settings/roles`) describing what each role can do. Every member can now read the store details; only the owner edits them. `/api/auth/workspaces/` replaces `/api/auth/workspace/`.
+- `GET /api/auth/workspace/members/<id>/` lets owners and managers view anyone in their store, including themselves and the owner. Changing and removing members is still restricted by role.
+- Deactivate and activate members: `POST /api/auth/workspace/members/<id>/deactivate/` and `/activate/`. A deactivated person is signed out and can't sign in, but keeps their account and role. Members now also show their last sign-in.
+- Member history: `GET /api/auth/workspace/members/<id>/history/` lists sign-ins, password changes, role changes, and deactivations, with who made them. It is stored in Django's admin log and visible to whoever manages the member.
+- New sign-in, sign-up, and password pages. Errors appear beside the field they belong to.
+- Accounts API rebuilt on DRF ViewSets. Djoser and its unused endpoints (`/api/auth/users/`, `/api/auth/jwt/verify/`) are removed; use `GET /api/auth/profile/` instead of `/api/auth/users/me/`. `GET /api/auth/workspace/members/` returns a plain list.
+- The role is stored only on the store membership; `UserProfile.role` is removed.
+- `seed_data` no longer creates demo accounts or runs when the development container starts. `seed_data --username <name>` adds sample products to that person's store.
 - New design: top bar with the logo and a profile menu; a sidebar with your profile link and grouped page links; a footer; a white and light gray theme with teal accents, and shared page components, including a `Container` that centers content and a `UserHandle` that shows a person's avatar, name, and email. Sign-in pages use their own centered layout.
 - Navigation and pages follow the user's role. Cashiers no longer see an error on the overview, and are redirected from pages meant for owners and managers.
 - The server status label is replaced by a banner that appears only when the server can't be reached.

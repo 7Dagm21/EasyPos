@@ -1,9 +1,11 @@
 import {
   Boxes,
+  ChartColumn,
   KeyRound,
   type LucideIcon,
   Package,
   ReceiptText,
+  ShieldCheck,
   ShoppingCart,
   Store,
   UserRound,
@@ -11,18 +13,22 @@ import {
 } from "lucide-react";
 import type { UserRole } from "@/auth/storage";
 
+const MEMBERS: readonly UserRole[] = ["owner", "manager", "cashier"];
 const MANAGERS: readonly UserRole[] = ["owner", "manager"];
+const OWNER: readonly UserRole[] = ["owner"];
 
 export interface NavPage {
   to:
-    | "/checkout"
-    | "/reconciliation"
-    | "/products"
-    | "/inventory"
+    | "/dashboard/checkout"
+    | "/dashboard/reconciliation"
+    | "/dashboard/products"
+    | "/dashboard/inventory"
     | "/settings/profile"
     | "/settings/security"
-    | "/settings/store"
-    | "/settings/team";
+    | "/settings/overview"
+    | "/settings/workspaces"
+    | "/settings/team"
+    | "/settings/roles";
   label: string;
   icon: LucideIcon;
   /** Roles that may open the page. Omit to allow everyone. */
@@ -36,27 +42,37 @@ export interface NavGroup {
 
 /**
  * NAV_GROUPS and SETTINGS_GROUPS are the only lists of pages and their roles, used by the sidebars
- * and the route guard. Home is not listed: the logo links to it and everyone may open it.
+ * and the route guard. The product home (/) and the overview (/dashboard) are open to everyone, so
+ * the header and the sidebar link to them directly.
  */
 export const NAV_GROUPS: readonly NavGroup[] = [
   {
     label: "Sell",
     pages: [
-      { to: "/checkout", label: "Point of sale", icon: ShoppingCart },
-      { to: "/reconciliation", label: "Daily sales", icon: ReceiptText, roles: MANAGERS },
+      { to: "/dashboard/checkout", label: "Point of sale", icon: ShoppingCart },
+      { to: "/dashboard/reconciliation", label: "Daily sales", icon: ReceiptText, roles: MANAGERS },
     ],
   },
   {
     label: "Stock",
     pages: [
-      { to: "/products", label: "Products", icon: Package },
-      { to: "/inventory", label: "Inventory", icon: Boxes },
+      { to: "/dashboard/products", label: "Products", icon: Package },
+      { to: "/dashboard/inventory", label: "Inventory", icon: Boxes },
     ],
   },
 ];
 
-/** Account settings, opened from the profile menu. */
+/** Account settings, opened from the profile menu on the first page the user may see. */
 export const SETTINGS_GROUPS: readonly NavGroup[] = [
+  {
+    label: "Your stores",
+    pages: [
+      { to: "/settings/overview", label: "Overview", icon: ChartColumn, roles: MANAGERS },
+      { to: "/settings/workspaces", label: "Workspaces", icon: Store, roles: MEMBERS },
+      { to: "/settings/team", label: "Team", icon: UsersRound, roles: MANAGERS },
+      { to: "/settings/roles", label: "Roles", icon: ShieldCheck, roles: OWNER },
+    ],
+  },
   {
     label: "Your account",
     pages: [
@@ -64,22 +80,15 @@ export const SETTINGS_GROUPS: readonly NavGroup[] = [
       { to: "/settings/security", label: "Security", icon: KeyRound },
     ],
   },
-  {
-    label: "Your store",
-    pages: [
-      { to: "/settings/store", label: "Store details", icon: Store, roles: ["owner"] },
-      { to: "/settings/team", label: "Team", icon: UsersRound, roles: MANAGERS },
-    ],
-  },
 ];
 
-function isAllowed(page: NavPage, role: UserRole | undefined): boolean {
-  return !page.roles || (role !== undefined && page.roles.includes(role));
+function isAllowed(page: NavPage, role: UserRole | null | undefined): boolean {
+  return !page.roles || (role != null && page.roles.includes(role));
 }
 
 export function visibleGroups(
   groups: readonly NavGroup[],
-  role: UserRole | undefined,
+  role: UserRole | null | undefined,
 ): NavGroup[] {
   return groups.map((group) => ({
     ...group,
@@ -87,7 +96,7 @@ export function visibleGroups(
   })).filter((group) => group.pages.length > 0);
 }
 
-export function canOpenPath(pathname: string, role: UserRole | undefined): boolean {
+export function canOpenPath(pathname: string, role: UserRole | null | undefined): boolean {
   const page = [...NAV_GROUPS, ...SETTINGS_GROUPS]
     .flatMap((group) => group.pages)
     .find(({ to }) => pathname === to || pathname.startsWith(`${to}/`));

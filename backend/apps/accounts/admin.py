@@ -1,10 +1,22 @@
 from django.contrib import admin
 
-from apps.accounts.models import UserProfile
+from apps.accounts.models import UserProfile, Workspace, WorkspaceMembership
 
 
 @admin.register(UserProfile)
 class UserProfileAdmin(admin.ModelAdmin):
-    list_display = ("user", "full_name", "role")
-    list_filter = ("role",)
-    search_fields = ("user__username", "full_name")
+    list_display = ("user", "full_name", "phone", "otp_enabled")
+    list_filter = ("otp_enabled",)
+    search_fields = ("user__username", "user__email", "full_name", "phone")
+
+
+class MembershipInline(admin.TabularInline):
+    model = WorkspaceMembership
+    extra = 0
+
+
+@admin.register(Workspace)
+class WorkspaceAdmin(admin.ModelAdmin):
+    list_display = ("name", "owner", "created_at")
+    search_fields = ("name", "owner__username")
+    inlines = [MembershipInline]

@@ -1,65 +1,42 @@
-import { type FormEvent, useState } from "react";
-import { z } from "zod";
 import { FormField } from "@/components/form-field";
+import { FormStatus } from "@/components/form-status";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { useForm } from "@/lib/use-form";
 import { useUpdateStore } from "../-queries";
 import { storeSchema } from "../-schema";
-import type { Store } from "../-type";
-import { FormStatus } from "./form-status";
+import type { Workspace } from "../-type";
 
-export function StoreForm({ store }: { store: Store }) {
-  const [values, setValues] = useState({ name: store.name, description: store.description });
-  const [errors, setErrors] = useState<{ name?: string[]; description?: string[] }>({});
-  const update = useUpdateStore();
-
+export function StoreForm({ store }: { store: Workspace }) {
+  const update = useUpdateStore(store.id);
+  const form = useForm({
+    schema: storeSchema,
+    initialValues: { name: store.name, description: store.description },
+    onSubmit: (input) => update.mutateAsync(input),
+  });
   const isChanged =
-    values.name.trim() !== store.name || values.description.trim() !== store.description;
-
-  function change(field: keyof typeof values, value: string) {
-    setValues((current) => ({ ...current, [field]: value }));
-    setErrors((current) => ({ ...current, [field]: undefined }));
-    update.reset();
-  }
-
-  function handleSubmit(event: FormEvent) {
-    event.preventDefault();
-    const result = storeSchema.safeParse(values);
-    if (!result.success) {
-      setErrors(z.flattenError(result.error).fieldErrors);
-      return;
-    }
-    setErrors({});
-    update.mutate(result.data, {
-      onSuccess: (saved) => setValues({ name: saved.name, description: saved.description }),
-    });
-  }
+    form.values.name.trim() !== store.name ||
+    form.values.description.trim() !== store.description;
 
   return (
     <Card>
       <CardContent>
-        <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+        <form onSubmit={form.handleSubmit} className="space-y-5" noValidate>
           <FormField
-            id="store_name"
+            {...form.field("name")}
             label="Store name"
-            value={values.name}
-            onChange={(event) => change("name", event.target.value)}
-            error={errors.name?.[0]}
             autoComplete="organization"
           />
           <FormField
-            id="store_description"
+            {...form.field("description")}
             label="Description (optional)"
-            value={values.description}
-            onChange={(event) => change("description", event.target.value)}
-            error={errors.description?.[0]}
           />
           <FormStatus
-            error={update.error?.message}
-            success={update.isSuccess && "Store details are saved."}
+            error={form.formError}
+            success={form.isSaved && "Store details are saved."}
           />
-          <Button type="submit" disabled={!isChanged || update.isPending}>
-            {update.isPending ? "Saving..." : "Save changes"}
+          <Button type="submit" disabled={!isChanged || form.isSubmitting}>
+            {form.isSubmitting ? "Saving..." : "Save changes"}
           </Button>
         </form>
       </CardContent>

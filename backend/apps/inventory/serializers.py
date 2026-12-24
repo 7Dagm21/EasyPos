@@ -1,6 +1,7 @@
 """Serializers for EasyPOS product categories, catalog products, and stock movements."""
 
 from decimal import Decimal
+from typing import cast
 
 from django.db import transaction
 from rest_framework import serializers
@@ -46,7 +47,7 @@ class CategorySerializer(serializers.ModelSerializer):
         workspace = get_user_workspace(self.context["request"].user)
         qs = Category.objects.filter(workspace=workspace, name__iexact=normalized)
         if self.instance is not None:
-            qs = qs.exclude(pk=self.instance.pk)
+            qs = qs.exclude(pk=cast(Category, self.instance).pk)
         if qs.exists():
             raise serializers.ValidationError("A category with this name already exists.")
         return normalized
@@ -130,7 +131,7 @@ class ProductSerializer(serializers.ModelSerializer):
             workspace = get_user_workspace(self.context["request"].user)
             qs = Product.objects.filter(workspace=workspace, barcode=normalized)
             if self.instance is not None:
-                qs = qs.exclude(pk=self.instance.pk)
+                qs = qs.exclude(pk=cast(Product, self.instance).pk)
             if qs.exists():
                 raise serializers.ValidationError("A product with this barcode already exists.")
         return normalized

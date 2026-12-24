@@ -2,12 +2,14 @@ import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "@tanstack/react-router";
 import { WifiOff } from "lucide-react";
 import type { ReactNode } from "react";
+import { useAuth } from "@/auth/AuthContext";
 import { Brand } from "@/components/brand";
 import { Container } from "@/components/container";
 import { healthQueryOptions } from "@/lib/health";
-import { storeQueryOptions } from "@/routes/settings/-queries";
+import { profileQueryOptions, useSessionSync } from "@/routes/settings/-queries";
 import { AppHeader } from "./app-header";
-import { AppSidebar, SettingsSidebar } from "./app-sidebar";
+import { DashboardSidebar, SettingsSidebar } from "./app-sidebar";
+import { CreateStore } from "./create-store";
 
 function OfflineBanner() {
   const { isError } = useQuery({
@@ -30,22 +32,26 @@ function OfflineBanner() {
 }
 
 function AppFooter() {
-  const { data: store } = useQuery(storeQueryOptions());
+  const { data: profile } = useQuery(profileQueryOptions());
   return (
     <footer className="border-t bg-card text-sm text-muted-foreground">
       <Container className="flex flex-wrap justify-between gap-x-6 gap-y-1 py-4">
-        <span>{store?.name}</span>
+        <span>{profile?.workspace?.name}</span>
         <span>EasyPOS {new Date().getFullYear()}</span>
       </Container>
     </footer>
   );
 }
 
-/** Header, sidebar, page, and footer for every signed-in page. Settings pages have their own sidebar. */
+/** Header, page, and footer for every signed-in page. The dashboard and settings add a sidebar. */
 export function AppLayout({ children }: { children: ReactNode }) {
-  const isSettings = useLocation({
-    select: ({ pathname }) => pathname === "/settings" || pathname.startsWith("/settings/"),
-  });
+  const area = useLocation({ select: ({ pathname }) => pathname.split("/")[1] });
+  const isSettings = area === "settings";
+  const { user } = useAuth();
+  useSessionSync();
+
+  // Every other page needs a store, so don't open it for someone removed from theirs.
+  const needsStore = !user?.role && !isSettings;
   return (
     <div className="flex min-h-svh flex-col">
       <AppHeader />
@@ -54,8 +60,9 @@ export function AppLayout({ children }: { children: ReactNode }) {
         size={isSettings ? "narrow" : "default"}
         className="flex flex-1 flex-col gap-6 py-6 md:flex-row lg:gap-8 lg:py-8"
       >
-        {isSettings ? <SettingsSidebar /> : <AppSidebar />}
-        <main className="min-w-0 flex-1">{children}</main>
+        {isSettings && <SettingsSidebar />}
+        {area === "dashboard" && !needsStore && <DashboardSidebar />}
+        <main className="min-w-0 flex-1">{needsStore ? <CreateStore /> : children}</main>
       </Container>
       <AppFooter />
     </div>

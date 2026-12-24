@@ -6,3 +6,15 @@ export function formatMoney(amount: number, currency = "ETB"): string {
     maximumFractionDigits: 2,
   })} ${currency}`;
 }
+
+export function formatDate(iso: string, month: "long" | "short" = "long"): string {
+  return new Date(iso).toLocaleDateString("en-US", {
+    year: "numeric",
+    month,
+    day: "numeric",
+  });
+}
+
+export function formatDateTime(iso: string): string {
+  return new Date(iso).toLocaleString("en-US", { dateStyle: "long", timeStyle: "short" });
+}

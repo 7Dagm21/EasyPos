@@ -5,7 +5,8 @@ export interface AuthUser {
   username: string;
   email?: string;
   full_name: string;
-  role: UserRole;
+  /** Null for someone who doesn't belong to a store. */
+  role: UserRole | null;
 }
 
 export interface AuthSession {
@@ -58,8 +59,16 @@ export function clearStoredSession(): void {
 }
 
 export function subscribeAuthSession(listener: AuthListener): () => void {
+  // The storage event reports changes made in other tabs, such as signing out.
+  function handleStorage(event: StorageEvent) {
+    if (event.key === AUTH_STORAGE_KEY || event.key === null) {
+      listener(getStoredSession());
+    }
+  }
   listeners.add(listener);
+  window.addEventListener("storage", handleStorage);
   return () => {
     listeners.delete(listener);
+    window.removeEventListener("storage", handleStorage);
   };
 }

@@ -44,7 +44,6 @@ INSTALLED_APPS = [
     "rest_framework",
     "rest_framework_simplejwt",
     "rest_framework_simplejwt.token_blacklist",
-    "djoser",
     "corsheaders",
     "drf_spectacular",
     # EasyPOS apps
@@ -103,7 +102,7 @@ else:
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.sqlite3",
-            "NAME": BASE_DIR / "db.sqlite3",
+            "NAME": str(BASE_DIR / "db.sqlite3"),
         }
     }
 
@@ -187,26 +186,25 @@ REST_FRAMEWORK = {
         "rest_framework.permissions.IsAuthenticated",
     ],
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    # Used by apps/accounts/throttles.py; other endpoints are not limited.
+    "DEFAULT_THROTTLE_RATES": {
+        "login": "10/min",
+        "password_reset": "5/hour",
+        "auth_public": "60/min",
+        "auth_account": "10/min",
+    },
+    # Trust only the address added by our own Nginx, not ones the client puts in the header.
+    "NUM_PROXIES": 1,
 }
 
 SIMPLE_JWT = {
     "AUTH_HEADER_TYPES": ("Bearer",),
-    "ACCESS_TOKEN_LIFETIME": timedelta(hours=8),
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=30),
     "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
-}
-
-DJOSER = {
-    "TOKEN_MODEL": None,
-    "HIDE_USERS": True,
-    "SERIALIZERS": {
-        "user": "apps.accounts.serializers.CustomUserSerializer",
-        "current_user": "apps.accounts.serializers.CustomUserSerializer",
-    },
-    "PERMISSIONS": {
-        "user_create": ["rest_framework.permissions.IsAdminUser"],
-        "user_delete": ["rest_framework.permissions.IsAdminUser"],
-        "user_list": ["rest_framework.permissions.IsAdminUser"],
-    },
+    # Changing a password invalidates every token issued before it.
+    "CHECK_REVOKE_TOKEN": True,
+    "TOKEN_OBTAIN_SERIALIZER": "apps.accounts.serializers.LoginSerializer",
+    "TOKEN_REFRESH_SERIALIZER": "apps.accounts.serializers.RefreshSerializer",
 }
 
 SPECTACULAR_SETTINGS = {
@@ -231,10 +229,15 @@ DEFAULT_FROM_EMAIL = os.getenv(
     f"EasyPOS <{EMAIL_HOST_USER}>" if EMAIL_HOST_USER else "EasyPOS <noreply@easypos.local>",
 )
 
+# Text messages for sign-in codes. Each is POSTed as JSON: {"to": "+251...", "message": "..."}.
+SMS_GATEWAY_URL = os.getenv("SMS_GATEWAY_URL", "")
+SMS_GATEWAY_TOKEN = get_env_or_secret("SMS_GATEWAY_TOKEN", "")
+
 OTP_EXPIRY_MINUTES = int(os.getenv("OTP_EXPIRY_MINUTES", "5"))
 OTP_RESEND_COOLDOWN_SECONDS = int(os.getenv("OTP_RESEND_COOLDOWN_SECONDS", "60"))
 OTP_MAX_ATTEMPTS = int(os.getenv("OTP_MAX_ATTEMPTS", "5"))
-# Development only: return the OTP in API responses. Ignored unless DEBUG and console email are on.
+# Development only: return codes in API responses. Ignored without DEBUG, or once codes are
+# really delivered instead of printed to the console.
 OTP_SHOW_IN_RESPONSE = os.getenv("OTP_SHOW_IN_RESPONSE", "False").lower() in ("1", "true", "yes")
 PASSWORD_RESET_TIMEOUT = int(os.getenv("PASSWORD_RESET_TIMEOUT", "1800"))
 FRONTEND_BASE_URL = os.getenv("FRONTEND_BASE_URL", "http://localhost:5173").rstrip("/")
