@@ -23,6 +23,7 @@ All paths start with `/api/auth/`.
 | `otp/disable/` | POST | Turn sign-in codes off (needs the current password) |
 | `change-password/` | POST | Change the password; returns new tokens |
 | `workspaces/` | GET, POST | List the user's stores; create one, owned by the user, and open it |
+| `workspaces/overview/?days=1` | GET | People and sales across the stores the user owns or manages, for 1, 7, or 30 days |
 | `workspaces/<id>/` | GET, PATCH | One store's details; only its owner edits them |
 | `workspaces/<id>/members/` | GET | The people in one of the user's stores (owner and managers) |
 | `workspaces/<id>/open/` | POST | Switch to the store |

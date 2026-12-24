@@ -158,6 +158,7 @@ The top bar holds the logo, which links to the home page, the Dashboard tab, and
 | | Inventory, with a low-stock count | `/dashboard/inventory` | Everyone (cashiers read only) |
 | **Account settings** | Profile | `/settings/profile` | Everyone |
 | | Security | `/settings/security` | Everyone |
+| | Overview of all stores | `/settings/overview` | Owner, manager |
 | | Workspaces | `/settings/workspaces` | Everyone (only the owner edits a store) |
 | | Team | `/settings/team` | Owner, manager |
 | | Roles | `/settings/roles` | Owner |
@@ -193,6 +194,7 @@ The top bar holds the logo, which links to the home page, the Dashboard tab, and
 | :--- | :--- | :--- |
 | `/settings/profile` | Name, email, and phone number; a new email replaces the old one once its code is confirmed | Exists |
 | `/settings/security` | Choose how to sign in, turn sign-in codes on or off, change password | Exists |
+| `/settings/overview` | Workspaces, members, and sales across all stores the user runs (stock stays on `/dashboard`) | Exists |
 | `/settings/workspaces` | List, switch, and create stores | Exists |
 | `/settings/workspaces/<id>` | One store: details, name and description form for its owner, members | Exists |
 | `/settings/team` | Search, filter, and page through members, add, change roles, deactivate, remove | Exists |

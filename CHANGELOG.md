@@ -17,6 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Optional sign-in codes sent by text message, off by default. They need a phone number, added in Profile, and an SMS gateway (`SMS_GATEWAY_URL`, `SMS_GATEWAY_TOKEN`).
 - Signing out asks for confirmation.
 - Owners and managers can create more stores, switch between them, and add members to each. The Workspaces page lists your stores, and each has a page with its details and members.
+- An Overview tab in the settings (`/settings/overview`) with workspaces, members, active members, and sales across all the stores you own or manage.
 - Members are added on their own page (`/settings/team/new`).
 - Owners and managers can edit the name, email, and phone number of the people they manage.
 - A page to create a store, for people who don't belong to one.
