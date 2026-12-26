@@ -60,7 +60,7 @@ export function EditMemberDialog({ member, onClose, onSaved }: EditMemberDialogP
             <Button type="button" variant="outline" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit" disabled={form.isSubmitting}>
+            <Button type="submit" isBusy={form.isSubmitting}>
               {form.isSubmitting ? "Saving..." : "Save details"}
             </Button>
           </DialogFooter>

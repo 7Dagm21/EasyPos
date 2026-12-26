@@ -32,11 +32,13 @@ class UploadedImageManager(models.Manager["UploadedImage"]):
         """
         if not settings.CLOUDINARY_URL:
             raise ImageUploadError("Image uploads aren't set up on this server yet.")
-        owner_id = workspace.pk if workspace else user.pk
+        path = f"media/images/{folder}/{workspace.pk if workspace else user.pk}"
         try:
             result = cloudinary.uploader.upload(
                 file,
-                folder=f"media/images/{folder}/{owner_id}",
+                folder=path,
+                # Where the console shows it. Without this, an account's default folder wins.
+                asset_folder=path,
                 public_id=uuid.uuid4().hex,
                 resource_type="image",
                 allowed_formats=list(self.FORMATS),
@@ -90,7 +92,7 @@ class UploadedImage(models.Model):
 
     CLOUDINARY_FIELDS = ("asset_id", "public_id", "version", "format", "width", "height", "bytes")
     DISPLAY = {"width": 1200, "height": 1200, "crop": "limit"}
-    THUMBNAIL = {"width": 400, "height": 400, "crop": "fill", "gravity": "auto"}
+    THUMBNAIL = {"width": 400, "height": 400, "crop": "limit"}  # Whole, never cut off.
 
     asset_id = models.CharField(
         max_length=64, unique=True, help_text="Cloudinary's own ID. It never changes."

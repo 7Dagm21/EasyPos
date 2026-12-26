@@ -92,6 +92,8 @@ class UploadTests(ImageTestCase):
         self.assertEqual((saved.workspace, photo.workspace), (self.store, None))
         self.assertTrue(product["url"].startswith("https://res.cloudinary.com/demo/image/upload/"))
         self.assertIn(f"/v1766780000/{saved.public_id}", product["thumbnail_url"])
+        folders = {upload.call_args.kwargs[name] for name in ("folder", "asset_folder")}
+        self.assertEqual(folders, {f"media/images/profiles/{self.owner.pk}"})
         self.assertEqual(upload.call_args.kwargs["allowed_formats"], ["jpg", "png", "webp"])
 
     def test_cloudinarys_details_are_saved(self) -> None:

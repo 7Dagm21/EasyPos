@@ -1,14 +1,13 @@
 import { cn } from "cn";
 import type { ComponentProps } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import type { StoredImage } from "@/lib/images";
 
 /** The fields every user-like API object has: the session user, a profile, or a team member. */
 export interface UserIdentity {
   username: string;
   full_name?: string;
   email?: string;
-  photo?: StoredImage | null;
+  photo?: { thumbnail_url: string } | null;
 }
 
 type AvatarSize = ComponentProps<typeof Avatar>["size"];
@@ -26,12 +25,13 @@ function initials(name: string): string {
 interface UserAvatarProps {
   user: UserIdentity;
   size?: AvatarSize;
+  className?: string;
 }
 
 /** The photo, or initials without one. Hidden from screen readers, so show or label the name next to it. */
-export function UserAvatar({ user, size }: UserAvatarProps) {
+export function UserAvatar({ user, size, className }: UserAvatarProps) {
   return (
-    <Avatar size={size} aria-hidden="true">
+    <Avatar size={size} className={className} aria-hidden="true">
       {user.photo && <AvatarImage src={user.photo.thumbnail_url} alt="" />}
       <AvatarFallback className="bg-primary font-medium text-primary-foreground">
         {initials(displayName(user))}
@@ -43,7 +43,6 @@ export function UserAvatar({ user, size }: UserAvatarProps) {
 interface UserHandleProps extends UserAvatarProps {
   /** Short text after the name, such as "(you)". */
   note?: string;
-  className?: string;
 }
 
 /** Avatar, name, and email. Shows the username when the account has no email. */

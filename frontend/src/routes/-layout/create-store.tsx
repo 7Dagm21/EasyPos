@@ -28,7 +28,7 @@ export function CreateStore() {
         <form onSubmit={form.handleSubmit} className="space-y-4" noValidate>
           <FormField {...form.field("name")} label="Store name" autoComplete="organization" />
           <FormStatus error={form.formError} />
-          <Button type="submit" disabled={form.isSubmitting}>
+          <Button type="submit" isBusy={form.isSubmitting}>
             {form.isSubmitting ? "Creating..." : "Create store"}
           </Button>
         </form>

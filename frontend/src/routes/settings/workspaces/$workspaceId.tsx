@@ -61,7 +61,7 @@ function WorkspaceDetails({ workspace }: { workspace: Workspace }) {
         {workspace.is_open ? (
           <Badge variant="secondary">Current</Badge>
         ) : (
-          <Button disabled={open.isPending} onClick={() => open.mutate(workspace.id)}>
+          <Button isBusy={open.isPending} onClick={() => open.mutate(workspace.id)}>
             Switch to this store
           </Button>
         )}

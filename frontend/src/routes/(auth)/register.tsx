@@ -67,7 +67,7 @@ function RegisterPage() {
           autoComplete="new-password"
         />
         <FormStatus error={form.formError} />
-        <Button type="submit" className="w-full" disabled={form.isSubmitting}>
+        <Button type="submit" className="w-full" isBusy={form.isSubmitting}>
           {form.isSubmitting ? "Creating account..." : "Create account"}
         </Button>
       </form>

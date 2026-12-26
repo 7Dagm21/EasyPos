@@ -40,7 +40,7 @@ export function RemoveMemberDialog({ member, onClose, onRemoved }: RemoveMemberD
           </Button>
           <Button
             variant="destructive"
-            disabled={remove.isPending}
+            isBusy={remove.isPending}
             onClick={() => remove.mutate(member.id, { onSuccess: onRemoved })}
           >
             {remove.isPending ? "Removing..." : "Remove member"}

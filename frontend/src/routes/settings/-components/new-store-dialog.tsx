@@ -46,7 +46,7 @@ export function NewStoreDialog({ onClose, onCreated }: NewStoreDialogProps) {
             <Button type="button" variant="outline" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit" disabled={form.isSubmitting}>
+            <Button type="submit" isBusy={form.isSubmitting}>
               {form.isSubmitting ? "Creating..." : "Create store"}
             </Button>
           </DialogFooter>

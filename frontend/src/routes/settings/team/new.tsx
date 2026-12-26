@@ -83,7 +83,7 @@ function NewMemberPage() {
               <Button variant="outline" asChild>
                 <Link to="/settings/team">Cancel</Link>
               </Button>
-              <Button type="submit" disabled={form.isSubmitting}>
+              <Button type="submit" isBusy={form.isSubmitting}>
                 {form.isSubmitting ? "Adding..." : title}
               </Button>
             </div>

@@ -42,7 +42,7 @@ export function DeactivateMemberDialog({ member, onClose, onDone }: DeactivateMe
           </Button>
           <Button
             variant={isDeactivating ? "destructive" : "default"}
-            disabled={setActive.isPending}
+            isBusy={setActive.isPending}
             onClick={() =>
               setActive.mutate({ id: member.id, isActive: !isDeactivating }, { onSuccess: onDone })
             }

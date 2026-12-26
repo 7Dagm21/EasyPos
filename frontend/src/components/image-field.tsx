@@ -1,81 +1,36 @@
 import { ImagePlus, X } from "lucide-react";
-import { type ChangeEvent, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
-import { ApiError } from "@/lib/api-client";
-import {
-  IMAGE_TYPES,
-  type ImageFolder,
-  imageProblem,
-  type StoredImage,
-  uploadImage,
-} from "@/lib/images";
+import { useImagePicker } from "@/components/use-image-picker";
+import type { FormImage } from "@/lib/images";
 
 interface ImageFieldProps {
   id: string;
   label: string;
   hint: string;
-  folder: ImageFolder;
   /** The most pictures that can be added. */
   max?: number;
-  images: StoredImage[];
-  onChange: (images: StoredImage[]) => void;
-  /** Block saving until this is false, or the new pictures are left out. */
-  onUploadingChange: (isUploading: boolean) => void;
+  images: FormImage[];
+  onChange: (images: FormImage[]) => void;
+  /** While the form is being saved. */
+  disabled: boolean;
 }
 
-/** Uploads pictures as soon as they are chosen, and shows them with a button to remove each. */
+/** Crops and previews pictures as they are chosen. The form uploads them when it is saved. */
 export function ImageField({
   id,
   label,
   hint,
-  folder,
   max = 1,
   images,
   onChange,
-  onUploadingChange,
+  disabled,
 }: ImageFieldProps) {
-  const input = useRef<HTMLInputElement>(null);
-  const [uploadCount, setUploadCount] = useState(0);
-  const [error, setError] = useState<string>();
-  const isUploading = uploadCount > 0;
   const room = max - images.length;
-
-  async function handleFiles(event: ChangeEvent<HTMLInputElement>) {
-    const chosen = Array.from(event.target.files ?? []);
-    event.target.value = ""; // So the same file can be chosen again after an error.
-    if (chosen.length === 0) {
-      return;
-    }
-    const problem =
-      chosen.length > room
-        ? `You can add ${room} more.`
-        : chosen.map(imageProblem).find((message) => message !== undefined);
-    setError(problem);
-    if (problem) {
-      return;
-    }
-
-    setUploadCount(chosen.length);
-    onUploadingChange(true);
-    const results = await Promise.allSettled(chosen.map((file) => uploadImage(file, folder)));
-    const uploaded = results.flatMap((result) =>
-      result.status === "fulfilled" ? [result.value] : [],
-    );
-    const failed = results.find((result) => result.status === "rejected");
-    if (uploaded.length > 0) {
-      onChange([...images, ...uploaded]);
-    }
-    if (failed) {
-      const { reason } = failed as PromiseRejectedResult;
-      setError(
-        (reason instanceof ApiError && reason.fieldErrors.file) ||
-          (reason instanceof Error ? reason.message : "The image couldn't be uploaded."),
-      );
-    }
-    setUploadCount(0);
-    onUploadingChange(false);
-  }
+  const { picker, error, clearError, choose } = useImagePicker({
+    id,
+    room,
+    onAdd: (image) => onChange([...images, image]),
+  });
 
   return (
     <div role="group" aria-labelledby={`${id}-label`} className="space-y-1.5">
@@ -88,17 +43,22 @@ export function ImageField({
             <img
               src={image.thumbnail_url}
               alt={max > 1 ? `${label} ${index + 1}` : label}
-              className="size-24 rounded-lg border bg-muted object-cover"
+              className="size-32 rounded-lg border bg-white object-contain"
             />
+            {"file" in image && (
+              <span className="absolute bottom-1.5 left-1.5 rounded bg-background/90 px-1.5 py-0.5 text-xs font-medium">
+                Not saved yet
+              </span>
+            )}
             <Button
               type="button"
               variant="secondary"
               size="icon"
               className="absolute -top-2 -right-2 size-7 rounded-full border"
               aria-label={max > 1 ? `Remove picture ${index + 1}` : `Remove ${label.toLowerCase()}`}
-              disabled={isUploading}
+              disabled={disabled}
               onClick={() => {
-                setError(undefined);
+                clearError();
                 onChange(images.filter(({ id: imageId }) => imageId !== image.id));
               }}
             >
@@ -106,37 +66,27 @@ export function ImageField({
             </Button>
           </div>
         ))}
-        {Array.from({ length: uploadCount }, (_, index) => (
-          <Skeleton key={index} className="size-24 rounded-lg" />
-        ))}
-        {room > 0 && !isUploading && (
+        {room > 0 && (
           <Button
             type="button"
             variant="outline"
-            className="size-24 flex-col border-dashed whitespace-normal"
+            className="size-32 flex-col border-dashed whitespace-normal"
             aria-describedby={`${id}-message`}
-            onClick={() => input.current?.click()}
+            disabled={disabled}
+            onClick={choose}
           >
             <ImagePlus />
-            {max > 1 ? "Add pictures" : "Add picture"}
+            {max > 1 ? "Upload pictures" : "Upload picture"}
           </Button>
         )}
       </div>
-      <input
-        ref={input}
-        id={id}
-        type="file"
-        accept={IMAGE_TYPES.join()}
-        multiple={max > 1}
-        hidden
-        onChange={(event) => void handleFiles(event)}
-      />
+      {picker}
       <p
         id={`${id}-message`}
         role={error ? "alert" : undefined}
         className={error ? "text-sm text-destructive" : "text-sm text-muted-foreground"}
       >
-        {isUploading ? "Uploading..." : (error ?? hint)}
+        {error ?? hint}
       </p>
     </div>
   );

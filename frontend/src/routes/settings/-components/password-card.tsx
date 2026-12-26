@@ -48,7 +48,7 @@ export function PasswordCard() {
             error={form.formError}
             success={form.isSaved && "Password changed. Other devices are signed out."}
           />
-          <Button type="submit" disabled={form.isSubmitting}>
+          <Button type="submit" isBusy={form.isSubmitting}>
             {form.isSubmitting ? "Changing..." : "Change password"}
           </Button>
         </form>

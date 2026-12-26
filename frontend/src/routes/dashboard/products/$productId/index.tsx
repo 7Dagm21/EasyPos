@@ -74,7 +74,7 @@ function ProductDetails({ product }: { product: Product }) {
             <CardTitle>Details</CardTitle>
           </CardHeader>
           <CardContent className="space-y-5">
-            <ProductGallery product={product} />
+            <ProductGallery product={product} canManage={canManage} />
             <p className="break-words whitespace-pre-line text-muted-foreground">
               {product.description || "No description."}
             </p>

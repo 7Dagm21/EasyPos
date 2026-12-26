@@ -40,7 +40,7 @@ export function CategoryForm({ category, onSaved }: CategoryFormProps) {
             <Button variant="outline" asChild>
               <Link to="/dashboard/products/categories">Cancel</Link>
             </Button>
-            <Button type="submit" disabled={form.isSubmitting}>
+            <Button type="submit" isBusy={form.isSubmitting}>
               {form.isSubmitting ? "Saving..." : category ? "Save changes" : "Add category"}
             </Button>
           </div>

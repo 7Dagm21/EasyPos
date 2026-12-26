@@ -66,10 +66,11 @@ function ReportsPage() {
           </Link>
         </Button>
         <Button
-          disabled={Boolean(invalid) || !report?.sales_count || exportCsv.isPending}
+          disabled={Boolean(invalid) || !report?.sales_count}
+          isBusy={exportCsv.isPending}
           onClick={() => exportCsv.mutate(range)}
         >
-          <Download />
+          {!exportCsv.isPending && <Download />}
           {exportCsv.isPending ? "Exporting..." : "Export CSV"}
         </Button>
       </PageHeader>

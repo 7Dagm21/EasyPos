@@ -8,7 +8,7 @@ import { SelectField } from "@/components/select-field";
 import { TextareaField } from "@/components/textarea-field";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { imagesChanged, MAX_IMAGE_MB, type StoredImage } from "@/lib/images";
+import { type FormImage, imagesChanged, MAX_IMAGE_MB, uploadImages } from "@/lib/images";
 import { useForm } from "@/lib/use-form";
 import { useCreateProduct, useUpdateProduct } from "../-queries";
 import { productSchema } from "../-schema";
@@ -29,11 +29,8 @@ export function ProductForm({ product, categories, onSaved }: ProductFormProps) 
   const update = useUpdateProduct();
   const savedCover = product?.cover_image ? [product.cover_image] : [];
   const savedImages = product?.images ?? [];
-  const [cover, setCover] = useState<StoredImage[]>(savedCover);
-  const [images, setImages] = useState<StoredImage[]>(savedImages);
-  const [isCoverUploading, setIsCoverUploading] = useState(false);
-  const [isImageUploading, setIsImageUploading] = useState(false);
-  const isUploading = isCoverUploading || isImageUploading;
+  const [cover, setCover] = useState<FormImage[]>(savedCover);
+  const [images, setImages] = useState<FormImage[]>(savedImages);
   const form = useForm({
     schema: productSchema,
     initialValues: {
@@ -47,10 +44,14 @@ export function ProductForm({ product, categories, onSaved }: ProductFormProps) 
       low_stock_threshold: String(product?.low_stock_threshold ?? 5),
     },
     onSubmit: async (values) => {
+      const [coverIds, imageIds] = await Promise.all([
+        uploadImages(cover, "products", setCover),
+        uploadImages(images, "products", setImages),
+      ]);
       const input = {
         ...values,
-        ...(imagesChanged(savedCover, cover) && { cover_image_id: cover[0]?.id ?? null }),
-        ...(imagesChanged(savedImages, images) && { image_ids: images.map(({ id }) => id) }),
+        ...(imagesChanged(savedCover, cover) && { cover_image_id: coverIds[0] ?? null }),
+        ...(imagesChanged(savedImages, images) && { image_ids: imageIds }),
       };
       if (product) {
         const { sku: _sku, stock: _stock, ...details } = input;
@@ -71,20 +72,18 @@ export function ProductForm({ product, categories, onSaved }: ProductFormProps) 
             id="cover_image"
             label="Cover picture"
             hint={`Optional. Shown in lists and at the point of sale. JPG, PNG, or WebP, up to ${MAX_IMAGE_MB} MB.`}
-            folder="products"
             images={cover}
             onChange={setCover}
-            onUploadingChange={setIsCoverUploading}
+            disabled={form.isSubmitting}
           />
           <ImageField
             id="images"
             label="More pictures"
             hint={`Optional, up to ${MAX_IMAGES}, each up to ${MAX_IMAGE_MB} MB. Shown on the product's page.`}
-            folder="products"
             max={MAX_IMAGES}
             images={images}
             onChange={setImages}
-            onUploadingChange={setIsImageUploading}
+            disabled={form.isSubmitting}
           />
           <div className="space-y-2">
             <SelectField
@@ -160,7 +159,7 @@ export function ProductForm({ product, categories, onSaved }: ProductFormProps) 
                 <Link to="/dashboard/products">Cancel</Link>
               )}
             </Button>
-            <Button type="submit" disabled={form.isSubmitting || isUploading}>
+            <Button type="submit" isBusy={form.isSubmitting}>
               {form.isSubmitting ? "Saving..." : product ? "Save changes" : "Add product"}
             </Button>
           </div>

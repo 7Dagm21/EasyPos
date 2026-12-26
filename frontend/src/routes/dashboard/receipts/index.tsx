@@ -36,10 +36,11 @@ function ReceiptsPage() {
         {canManageStore(user) && (
           <Button
             title="Download every receipt that matches the search and dates"
-            disabled={!data?.count || exportCsv.isPending}
+            disabled={!data?.count}
+            isBusy={exportCsv.isPending}
             onClick={() => exportCsv.mutate(filters)}
           >
-            <Download />
+            {!exportCsv.isPending && <Download />}
             {exportCsv.isPending ? "Exporting..." : "Export CSV"}
           </Button>
         )}
