@@ -7,16 +7,24 @@ import { useUpdateStore } from "../-queries";
 import { storeSchema } from "../-schema";
 import type { Workspace } from "../-type";
 
+const FIELDS = ["name", "description", "phone", "email", "address"] as const;
+
+function detailsOf({ name, description, phone, email, address }: Workspace) {
+  return { name, description, phone, email, address };
+}
+
 export function StoreForm({ store }: { store: Workspace }) {
   const update = useUpdateStore(store.id);
   const form = useForm({
     schema: storeSchema,
-    initialValues: { name: store.name, description: store.description },
-    onSubmit: (input) => update.mutateAsync(input),
+    initialValues: detailsOf(store),
+    // The server can change the phone number, by adding the country code.
+    onSubmit: async (input): Promise<void> => {
+      form.reset(detailsOf(await update.mutateAsync(input)));
+    },
   });
-  const isChanged =
-    form.values.name.trim() !== store.name ||
-    form.values.description.trim() !== store.description;
+  const saved = detailsOf(store);
+  const isChanged = FIELDS.some((name) => form.values[name].trim() !== saved[name]);
 
   return (
     <Card>
@@ -31,6 +39,24 @@ export function StoreForm({ store }: { store: Workspace }) {
             {...form.field("description")}
             label="Description (optional)"
           />
+          <fieldset className="space-y-5 border-t pt-5">
+            <legend className="sr-only">Contact details</legend>
+            <div>
+              <p className="font-medium">Contact details</p>
+              <p className="text-sm text-muted-foreground">
+                Optional. Everyone can see them on your products&apos; pages.
+              </p>
+            </div>
+            <div className="grid gap-5 sm:grid-cols-2">
+              <FormField {...form.field("phone")} label="Phone" type="tel" placeholder="0911223344" />
+              <FormField {...form.field("email")} label="Email" type="email" />
+            </div>
+            <FormField
+              {...form.field("address")}
+              label="Address"
+              hint="Such as Bole Road, next to the bank, Addis Ababa."
+            />
+          </fieldset>
           <FormStatus
             error={form.formError}
             success={form.isSaved && "Store details are saved."}

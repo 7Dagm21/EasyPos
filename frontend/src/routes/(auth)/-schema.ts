@@ -36,7 +36,7 @@ export const resetPasswordSchema = z
 const REDIRECT_PATH = /^\/(?![/\\])/;
 
 export const loginSearchSchema = z.object({
-  redirect: z.string().regex(REDIRECT_PATH).default("/").catch("/"),
+  redirect: z.string().regex(REDIRECT_PATH).default("/dashboard").catch("/dashboard"),
 });
 
 export const resetSearchSchema = z.object({

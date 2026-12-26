@@ -11,6 +11,8 @@ import {
 } from "@/components/ui/dialog";
 import { cropArea, cropImage } from "@/lib/images";
 
+/** The picture fills the square, so there is never empty space around it. */
+const MIN_ZOOM = 1;
 const MAX_ZOOM = 4;
 
 interface CropDialogProps {
@@ -46,11 +48,6 @@ export function CropDialog({
     return () => URL.revokeObjectURL(next);
   }, [file]);
 
-  // At 1 the picture fills the square. Zoomed out fully, all of it is inside.
-  const minZoom = media
-    ? Math.min(media.width, media.height) / Math.max(media.width, media.height)
-    : 1;
-
   async function handleCrop() {
     if (!url || !media || !frame) {
       return;
@@ -69,7 +66,7 @@ export function CropDialog({
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>
-            Drag to move the picture. Zoom out to keep all of it.
+            Drag to move the picture, and zoom in to show less of it.
           </DialogDescription>
         </DialogHeader>
         <div className="relative aspect-square w-full overflow-hidden rounded-lg border">
@@ -83,13 +80,13 @@ export function CropDialog({
               crop={position}
               onCropChange={setPosition}
               zoom={zoom}
-              minZoom={minZoom}
+              minZoom={MIN_ZOOM}
               maxZoom={MAX_ZOOM}
               onZoomChange={setZoom}
               keyboardStep={8}
               onMediaLoaded={setMedia}
               setCropSize={setFrame}
-              // White, like the space around a picture that is zoomed out.
+              // White, like the saved picture where the original is transparent.
               style={{ containerStyle: { background: "white" } }}
               mediaProps={{ onError: onUnreadable }}
             />
@@ -99,7 +96,7 @@ export function CropDialog({
           Zoom
           <input
             type="range"
-            min={minZoom}
+            min={MIN_ZOOM}
             max={MAX_ZOOM}
             step={0.01}
             value={zoom}

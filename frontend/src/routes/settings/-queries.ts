@@ -107,7 +107,9 @@ export function useSessionSync() {
     if (loadedId.current !== undefined) {
       void queryClient.resetQueries({
         predicate: ({ queryKey: [root] }) =>
-          root !== queryKeys.profile[0] && root !== queryKeys.health[0],
+          root !== queryKeys.profile[0] &&
+          root !== queryKeys.health[0] &&
+          root !== queryKeys.catalog[0],
       });
     }
     loadedId.current = openId;
@@ -204,6 +206,7 @@ export function useUpdateStore(id: number) {
       queryClient.setQueryData(workspaceQueryOptions(String(id)).queryKey, store);
       void queryClient.invalidateQueries({ queryKey: queryKeys.workspaces, exact: true });
       void queryClient.invalidateQueries({ queryKey: queryKeys.profile });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.catalog });
     },
   });
 }

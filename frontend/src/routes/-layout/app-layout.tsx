@@ -3,13 +3,13 @@ import { Link, useLocation } from "@tanstack/react-router";
 import { WifiOff } from "lucide-react";
 import type { ReactNode } from "react";
 import { useAuth } from "@/auth/AuthContext";
-import { Brand } from "@/components/brand";
 import { Container } from "@/components/container";
 import { healthQueryOptions } from "@/lib/health";
 import { profileQueryOptions, useSessionSync } from "@/routes/settings/-queries";
 import { AppHeader } from "./app-header";
 import { DashboardSidebar, SettingsSidebar } from "./app-sidebar";
 import { CreateStore } from "./create-store";
+import { isCatalogPath } from "./navigation";
 
 function OfflineBanner() {
   const { isError } = useQuery({
@@ -50,13 +50,14 @@ function AppFooter() {
 
 /** Header, page, and footer for every signed-in page. The dashboard and settings add a sidebar. */
 export function AppLayout({ children }: { children: ReactNode }) {
-  const area = useLocation({ select: ({ pathname }) => pathname.split("/")[1] });
+  const pathname = useLocation({ select: (location) => location.pathname });
+  const area = pathname.split("/")[1];
   const isSettings = area === "settings";
   const { user } = useAuth();
   useSessionSync();
 
   // Every other page needs a store, so don't open it for someone removed from theirs.
-  const needsStore = !user?.role && !isSettings;
+  const needsStore = !user?.role && !isSettings && !isCatalogPath(pathname);
   return (
     <div className="flex min-h-svh flex-col">
       <AppHeader />
@@ -74,16 +75,18 @@ export function AppLayout({ children }: { children: ReactNode }) {
   );
 }
 
-/** Centered layout for sign-in, registration, and password pages. */
-export function AuthLayout({ children }: { children: ReactNode }) {
+/** The same header and footer for the sign-in pages, and the product pages while signed out. */
+export function PublicLayout({ children }: { children: ReactNode }) {
   return (
-    <main className="min-h-svh py-10">
-      <Container>
-        <div className="flex justify-center">
-          <Brand />
-        </div>
-        {children}
+    <div className="flex min-h-svh flex-col">
+      <AppHeader />
+      <OfflineBanner />
+      <Container className="flex-1 py-6 lg:py-8">
+        <main>{children}</main>
       </Container>
-    </main>
+      <footer className="border-t bg-card text-sm text-muted-foreground">
+        <Container className="py-4 text-right">EasyPOS {new Date().getFullYear()}</Container>
+      </footer>
+    </div>
   );
 }

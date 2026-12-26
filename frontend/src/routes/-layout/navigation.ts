@@ -47,6 +47,11 @@ export interface NavGroup {
   pages: readonly NavPage[];
 }
 
+/** The product pages, which anyone can open without signing in. */
+export function isCatalogPath(pathname: string): boolean {
+  return pathname === "/" || pathname.startsWith("/products/");
+}
+
 /**
  * NAV_GROUPS and SETTINGS_GROUPS are the only lists of pages and their roles, used by the sidebars
  * and the route guard. The product home (/), the overview (/dashboard), and the help page (/help) are

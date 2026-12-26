@@ -13,6 +13,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Changing your email needs your password. Members' passwords follow the same rules as everyone else's, instead of a 4-character minimum.
 
 ### Added
+- The EasyPOS logo, in the top bar. The same top bar is on every page, including the sign-in pages.
+- A public product catalog. Anyone can open the home page (`/`) without signing in, see every store's products on sale, search them, filter them by category and date added, and sort them by date, latest change, price, or name. Search in the top bar opens the search box from any page. Each product has a page (`/products/<id>`) with a slideshow of its pictures, its description, price, and availability, and the store that sells it with its contact details. Owners add those (phone, email, address) in the store's settings. The store's team can go from there to its checkout with the product in the cart; EasyPOS switches to that store if another one is open. The API (`GET /api/inventory/catalog/`) leaves out stock numbers, SKUs, and barcodes.
 - Pictures, stored on Cloudinary. Products have a cover and up to four more, shown in the lists, at the point of sale, and on the product's page. People can add a profile photo. Pictures can be up to 2 MB. They are cropped to a square and previewed when chosen, and uploaded when the form is saved. Every picture goes through one endpoint, `POST /api/uploads/`, into `media/images/products/` or `media/images/profiles/`. Cloudinary's details of each (asset ID, public ID, version, format, size) are kept in `UploadedImage`. Replaced pictures are deleted.
 - A chart of sales per day across all your stores on the settings overview.
 - Production can send real email: set `EMAIL_HOST_USER` and the `email_host_password` secret. Emails are printed until then.
@@ -59,6 +61,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Upgrading a database created before workspaces no longer crashes `seed_data` on a duplicate barcode: existing products, sales, and staff move into one shared workspace, and accounts that predate email verification stay able to sign in.
 
 ### Changed
+- Signing in and creating an account open the dashboard instead of the home page.
 - Buttons show a spinner next to their text while they save, send, or export.
 - Days start at midnight in Addis Ababa instead of 03:00 (`TIME_ZONE`), in sales totals, charts, and date filters.
 - `GET /api/sales/` returns pages of 20 (`count`, `results`) instead of the latest 50 in `sales`, and accepts `search`, `date_from`, and `date_to`.

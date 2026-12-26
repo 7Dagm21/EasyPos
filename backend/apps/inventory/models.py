@@ -74,6 +74,10 @@ class ProductQuerySet(models.QuerySet["Product"]):
         """Loads what `ProductSerializer` shows."""
         return self.select_related("category", "cover_image").prefetch_related("images__image")
 
+    def public(self) -> "ProductQuerySet":
+        """What anyone can see without signing in: products on sale, in every store."""
+        return self.active().filter(workspace__isnull=False)
+
     def with_stock_status(self, status: str) -> "ProductQuerySet":
         """Same rules as `Product.stock_status`."""
         if status == Product.StockStatus.SOLD_OUT:

@@ -365,6 +365,10 @@ class Workspace(models.Model):
     )
     name = models.CharField(max_length=150)
     description = models.TextField(blank=True, default="")
+    # Shown to everyone on the store's product pages.
+    phone = models.CharField(max_length=16, blank=True, default="")
+    email = models.EmailField(blank=True, default="")
+    address = models.CharField(max_length=255, blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

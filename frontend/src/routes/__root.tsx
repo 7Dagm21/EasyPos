@@ -4,15 +4,15 @@ import { createRootRouteWithContext, Outlet, redirect, useLocation } from "@tans
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 import type { AuthContextValue } from "@/auth/AuthContext";
 import { useAuth } from "@/auth/AuthContext";
-import { AppLayout, AuthLayout } from "./-layout/app-layout";
-import { canOpenPath } from "./-layout/navigation";
+import { AppLayout, PublicLayout } from "./-layout/app-layout";
+import { canOpenPath, isCatalogPath } from "./-layout/navigation";
 
 export interface RouterContext {
   queryClient: QueryClient;
   auth: AuthContextValue;
 }
 
-/** Routes reachable while signed out. Every other route requires a session. */
+/** Routes for signing in. Only these and the product pages are reachable while signed out. */
 const PUBLIC_PATHS = new Set([
   "/login",
   "/register",
@@ -27,7 +27,7 @@ function normalizePath(pathname: string): string {
 export const Route = createRootRouteWithContext<RouterContext>()({
   beforeLoad: ({ context, location }) => {
     const pathname = normalizePath(location.pathname);
-    if (PUBLIC_PATHS.has(pathname)) {
+    if (PUBLIC_PATHS.has(pathname) || isCatalogPath(pathname)) {
       return;
     }
     if (!context.auth.isAuthenticated) {
@@ -42,10 +42,8 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 
 function RootLayout() {
   const { isAuthenticated } = useAuth();
-  const isPublic = useLocation({
-    select: (location) => PUBLIC_PATHS.has(normalizePath(location.pathname)),
-  });
-  const Layout = isAuthenticated && !isPublic ? AppLayout : AuthLayout;
+  const pathname = useLocation({ select: (location) => normalizePath(location.pathname) });
+  const Layout = isAuthenticated && !PUBLIC_PATHS.has(pathname) ? AppLayout : PublicLayout;
 
   return (
     <>

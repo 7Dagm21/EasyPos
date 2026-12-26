@@ -25,6 +25,13 @@ export const passwordSchema = z
 export const storeSchema = z.object({
   name: z.string().trim().min(1, "Enter a store name.").max(150, "Use 150 characters or fewer."),
   description: z.string().trim(),
+  phone,
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .refine((value) => !value || z.email().safeParse(value).success, "Enter a valid email address."),
+  address: z.string().trim().max(255, "Use 255 characters or fewer."),
 });
 
 export const newStoreSchema = storeSchema.pick({ name: true });
