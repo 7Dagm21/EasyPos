@@ -77,7 +77,7 @@ class ReconciliationViewSet(viewsets.ViewSet):
         """Sales and money taken on each of the last 14 days."""
         today = timezone.localdate()
         totals = Sale.objects.daily_totals(
-            get_user_workspace(request.user), today - timedelta(days=self.CHART_DAYS - 1), today
+            [get_user_workspace(request.user)], today - timedelta(days=self.CHART_DAYS - 1), today
         )
         return Response(DailySalesSerializer(totals, many=True).data)
 

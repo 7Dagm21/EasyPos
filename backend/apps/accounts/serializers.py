@@ -682,12 +682,20 @@ class StoreTotalsSerializer(serializers.Serializer):
     revenue = serializers.FloatField()
 
 
+class StoreDailySalesSerializer(serializers.Serializer):
+    date = serializers.DateField()
+    revenue = serializers.FloatField()
+
+
 class OverviewSerializer(serializers.Serializer):
     workspace_count = serializers.IntegerField()
     member_count = serializers.IntegerField()
     active_member_count = serializers.IntegerField()
     sales_count = serializers.IntegerField()
     revenue = serializers.FloatField()
+    daily_sales = StoreDailySalesSerializer(
+        many=True, help_text="Each day of the period, and at least the last 7 days."
+    )
     stores = StoreTotalsSerializer(many=True)
 
 

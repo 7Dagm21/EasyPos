@@ -84,7 +84,7 @@ class SaleManager(models.Manager.from_queryset(SaleQuerySet)):
         StockMovement.objects.record_sale(products, quantities, cashier, sale.receipt_number)
         return sale
 
-    def daily_totals(self, workspace, first: date, last: date) -> list[dict]:
+    def daily_totals(self, workspaces, first: date, last: date) -> list[dict]:
         """Sales and money taken on each day from `first` to `last`, also without sales.
 
         `revenue` is also split by payment method.
@@ -92,7 +92,7 @@ class SaleManager(models.Manager.from_queryset(SaleQuerySet)):
         zero = Decimal("0.00")
         methods = [method for method, _ in self.model.PAYMENT_CHOICES]
         rows = (
-            self.filter(workspace=workspace)
+            self.filter(workspace__in=workspaces)
             .matching(date_from=first, date_to=last)
             .order_by()  # The default ordering would split the days into single sales.
             .annotate(day=TruncDate("created_at"))
@@ -123,7 +123,7 @@ class SaleManager(models.Manager.from_queryset(SaleQuerySet)):
 
     def report(self, workspace, first: date, last: date, best_seller_count: int) -> dict:
         """Totals for the days from `first` to `last`. They always add up to the daily totals."""
-        days = self.daily_totals(workspace, first, last)
+        days = self.daily_totals([workspace], first, last)
         revenue = sum((day["revenue"] for day in days), Decimal("0.00"))
         count = sum(day["sales_count"] for day in days)
         return {
