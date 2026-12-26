@@ -16,3 +16,18 @@ export function unitsField(emptyMessage: string) {
         .max(MAX_UNITS, "This number is too large."),
     );
 }
+
+/** An amount of money that may be 0. */
+export function moneyField(emptyMessage: string) {
+  return z
+    .string()
+    .trim()
+    .min(1, emptyMessage)
+    .pipe(
+      z.coerce
+        .number<string>("Enter an amount.")
+        .min(0, "This can't be negative.")
+        .max(99_999_999, "This amount is too large.")
+        .multipleOf(0.01, "Use at most 2 decimals."),
+    );
+}

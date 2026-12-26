@@ -29,7 +29,7 @@ frontend/
         ├── __root.tsx       # Layout and auth guard (PUBLIC_PATHS)
         ├── -layout/         # Header, sidebars, footer (centered with components/container.tsx); navigation.ts lists pages and roles
         ├── index.tsx        # Home: products only, no sidebar; its components live in -home/
-        ├── dashboard/       # /dashboard/*: overview, checkout, receipts, reconciliation, products, inventory
+        ├── dashboard/       # /dashboard/*: overview, checkout, receipts, shifts, reconciliation, products, inventory
         └── <feature>/       # (auth), settings, dashboard/<page>
             ├── index.tsx    # Route config and page composition
             ├── -api.ts      # apiFetch calls

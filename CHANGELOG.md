@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Changing your email needs your password. Members' passwords follow the same rules as everyone else's, instead of a 4-character minimum.
 
 ### Added
+- Shifts (`/dashboard/shifts`): enter the cash you start with, and count it again when you finish to see whether any is missing or extra. The page explains how it works. Sales belong to the cashier's open shift; selling still works without one. Cashiers see their own shifts, owners and managers see everyone's. The overview and point of sale show whether a shift is open.
 - Receipts (`/dashboard/receipts`): everyone in the store can search past sales by receipt number, customer, or cashier, filter them by date, open one (`GET /api/sales/<receipt_number>/`), and print it, also right after a sale. Prints fit an 80mm roll or ordinary paper.
 - Export receipts to a CSV file (`GET /api/sales/export/`), for owners and managers. It has every receipt that matches the search and dates.
 - Checkout: scan a barcode, or type it or a SKU and press Enter, to add a product; filter by category; and add an optional customer name, shown on the receipt.

@@ -21,6 +21,7 @@ import { reconciliationSummaryQueryOptions } from "@/routes/dashboard/reconcilia
 import { LowStockTable } from "./-components/low-stock-table";
 import { MetricCards } from "./-components/metric-cards";
 import { OverviewCharts } from "./-components/overview-charts";
+import { ShiftStatus } from "./-components/shift-status";
 
 export const Route = createFileRoute("/dashboard/")({
   component: OverviewPage,
@@ -46,6 +47,7 @@ function OverviewPage() {
         </Button>
       </PageHeader>
 
+      <ShiftStatus />
       {/* Sales totals are for owners and managers; the API rejects cashiers. */}
       {isManager && (
         <>

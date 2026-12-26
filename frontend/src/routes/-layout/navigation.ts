@@ -1,5 +1,6 @@
 import {
   Archive,
+  Banknote,
   Boxes,
   CalendarDays,
   ChartColumn,
@@ -24,6 +25,7 @@ export interface NavPage {
   to:
     | "/dashboard/checkout"
     | "/dashboard/receipts"
+    | "/dashboard/shifts"
     | "/dashboard/reconciliation"
     | "/dashboard/products"
     | "/dashboard/products/categories"
@@ -57,6 +59,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     pages: [
       { to: "/dashboard/checkout", label: "Point of sale", icon: ShoppingCart },
       { to: "/dashboard/receipts", label: "Receipts", icon: ReceiptText },
+      { to: "/dashboard/shifts", label: "Shifts", icon: Banknote },
       {
         to: "/dashboard/reconciliation",
         label: "Daily sales",

@@ -8,6 +8,7 @@ export const queryKeys = {
   inventory: ["inventory"],
   sales: ["sales"],
   reconciliation: ["reconciliation"],
+  shifts: ["shifts"],
   profile: ["profile"],
   workspaces: ["workspaces"],
   members: ["members"],

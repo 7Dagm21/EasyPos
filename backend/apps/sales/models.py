@@ -12,6 +12,7 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from apps.inventory.models import Product, StockMovement
+from apps.reconciliation.models import CashierShift
 
 
 def new_receipt_number() -> str:
@@ -39,6 +40,8 @@ class SaleManager(models.Manager.from_queryset(SaleQuerySet)):
     @transaction.atomic
     def checkout(self, workspace, cashier, quantities: dict[str, int], **details) -> "Sale":
         """Sell units, given by SKU, at today's prices. When any line fails, nothing is saved."""
+        # Locked, so the shift can't close without this sale. Selling also works without one.
+        shift = CashierShift.objects.open_for(workspace, cashier).select_for_update().first()
         # Always locked in the same order, so two checkouts can't wait for each other.
         products = {
             product.sku: product
@@ -59,6 +62,7 @@ class SaleManager(models.Manager.from_queryset(SaleQuerySet)):
         sale = self.model(
             workspace=workspace,
             cashier=cashier,
+            shift=shift,
             receipt_number=new_receipt_number(),
             **details,
         )
@@ -133,6 +137,14 @@ class Sale(models.Model):
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="sales",
+    )
+    shift = models.ForeignKey(
+        CashierShift,
+        on_delete=models.SET_NULL,
+        related_name="sales",
+        null=True,
+        blank=True,
+        help_text="Empty when the cashier had no open shift.",
     )
     customer_name = models.CharField(
         max_length=100, blank=True, default="", help_text="Blank for a walk-in customer."
