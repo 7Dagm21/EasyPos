@@ -32,9 +32,19 @@ services:
       POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
       POSTGRES_HOST: db
       POSTGRES_PORT: 5432
+      # Used for the links in emails.
+      FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:-http://localhost}
+      # Emails are only printed in the backend log until EMAIL_HOST_USER is set.
+      EMAIL_HOST: ${EMAIL_HOST:-smtp.gmail.com}
+      EMAIL_PORT: ${EMAIL_PORT:-587}
+      EMAIL_USE_TLS: ${EMAIL_USE_TLS:-True}
+      EMAIL_HOST_USER: ${EMAIL_HOST_USER:-}
+      EMAIL_HOST_PASSWORD_FILE: /run/secrets/email_host_password
+      DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:-}
     secrets:
       - postgres_password
       - django_secret_key
+      - email_host_password
     depends_on:
       db:
         condition: service_healthy
@@ -74,6 +84,9 @@ secrets:
     file: ./secrets/postgres_password.txt
   django_secret_key:
     file: ./secrets/django_secret_key.txt
+  # This file must exist, but can be empty to go without emails.
+  email_host_password:
+    file: ./secrets/email_host_password.txt
 
 volumes:
   postgres_data:

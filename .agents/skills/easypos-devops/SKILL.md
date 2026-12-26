@@ -29,7 +29,7 @@ docker-compose.yml (Production)              docker-compose.dev.yml (Local Dev)
 ## 2. Docker Secrets & Environment Hygiene
 - **Per-service env templates:** Store `backend/.env.example` and `frontend/.env.example` inside their respective directories; never store root `.env.example` or commit `.env` / `.env.*` files.
 - **Production Secrets (`docker-compose.yml`):**
-  - Mount file-backed secrets (`postgres_password`, `django_secret_key`) under `/run/secrets/*` and reference them via `POSTGRES_PASSWORD_FILE` and `DJANGO_SECRET_KEY_FILE`.
+  - Mount file-backed secrets (`postgres_password`, `django_secret_key`, `email_host_password`) under `/run/secrets/*` and reference them via `POSTGRES_PASSWORD_FILE` and `DJANGO_SECRET_KEY_FILE`.
   - **Postgres `_FILE` invariant:** Never pass both `POSTGRES_PASSWORD` and `POSTGRES_PASSWORD_FILE` to `postgres:16-alpine` (its `file_env()` entrypoint exits with an error if both are set).
   - **Never commit `secrets/`:** `secrets/` is gitignored and must only be provisioned locally or on the host server at runtime.
 
