@@ -5,7 +5,7 @@ Instructions and conventions for AI coding agents and developers working in **Ea
 ## 1. Repository Structure
 - `backend/`: Django 5.1 + DRF + SimpleJWT + WhiteNoise + Gunicorn API server
   - `backend/config/`: `settings.py`, `urls.py`, `wsgi.py`, `asgi.py`
-  - `backend/apps/`: `accounts`, `inventory`, `sales`, `reconciliation`
+  - `backend/apps/`: `accounts`, `inventory`, `sales`, `reconciliation`, `uploads` (the one image endpoint, on Cloudinary)
   - `backend/tests/`: Python `unittest` & DRF `APITestCase` suites
 - `frontend/`: React 18 + TypeScript + Vite 6 + TanStack Router + TanStack Query + Tailwind CSS v4 + shadcn/ui
   - `frontend/src/routes/<feature>/`: One folder per feature (`(auth)` for all signed-out pages, `settings`, and `dashboard/` with `checkout`, `receipts`, `shifts`, `reports`, `products`, `inventory`), holding its route and its layers

@@ -1,3 +1,5 @@
+import type { StoredImage } from "@/lib/images";
+
 export type UserRole = "owner" | "manager" | "cashier";
 
 export interface AuthUser {
@@ -5,6 +7,7 @@ export interface AuthUser {
   username: string;
   email?: string;
   full_name: string;
+  photo?: StoredImage | null;
   /** Null for someone who doesn't belong to a store. */
   role: UserRole | null;
 }

@@ -51,6 +51,7 @@ INSTALLED_APPS = [
     "apps.inventory",
     "apps.sales",
     "apps.reconciliation",
+    "apps.uploads",
 ]
 
 MIDDLEWARE = [
@@ -193,6 +194,7 @@ REST_FRAMEWORK = {
         "password_reset": "5/hour",
         "auth_public": "60/min",
         "auth_account": "10/min",
+        "uploads": "200/hour",
     },
     # Trust only the address added by our own Nginx, not ones the client puts in the header.
     "NUM_PROXIES": 1,
@@ -207,6 +209,13 @@ SIMPLE_JWT = {
     "TOKEN_OBTAIN_SERIALIZER": "apps.accounts.serializers.LoginSerializer",
     "TOKEN_REFRESH_SERIALIZER": "apps.accounts.serializers.RefreshSerializer",
 }
+
+# Product and profile pictures: cloudinary://<API key>:<API secret>@<cloud name>.
+# Without it the app works, but pictures can't be added or shown.
+CLOUDINARY_URL = get_env_or_secret("CLOUDINARY_URL", "")
+if CLOUDINARY_URL:
+    # The SDK reads only the environment, so a value from a Docker secret is copied there.
+    os.environ["CLOUDINARY_URL"] = CLOUDINARY_URL
 
 SPECTACULAR_SETTINGS = {
     "TITLE": "EasyPOS API",

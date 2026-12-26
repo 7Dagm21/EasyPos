@@ -37,6 +37,8 @@ from apps.accounts.models import (
     send_account_email,
 )
 from apps.accounts.permissions import get_user_membership
+from apps.uploads.models import UploadedImage
+from apps.uploads.serializers import ImageField
 
 User = get_user_model()
 
@@ -144,6 +146,7 @@ class UserSerializer(serializers.ModelSerializer):
     role = serializers.SerializerMethodField()
     is_email_verified = serializers.SerializerMethodField()
     pending_email = serializers.SerializerMethodField()
+    photo = ImageField(source="profile.photo", default=None)
     phone = serializers.CharField(source="profile.phone", default=None, read_only=True)
     otp_enabled = serializers.BooleanField(
         source="profile.otp_enabled", default=False, read_only=True
@@ -159,6 +162,7 @@ class UserSerializer(serializers.ModelSerializer):
             "username",
             "email",
             "full_name",
+            "photo",
             "role",
             "is_email_verified",
             "pending_email",
@@ -205,9 +209,26 @@ class UserSerializer(serializers.ModelSerializer):
 
 class ProfileUpdateSerializer(serializers.Serializer):
     full_name = serializers.CharField(max_length=150)
+    photo_id = serializers.PrimaryKeyRelatedField(
+        source="photo",
+        queryset=UploadedImage.objects.all(),
+        allow_null=True,
+        required=False,
+        help_text="From `/api/uploads/`. Leave out to keep the photo, or send null to remove it.",
+    )
 
+    def validate_photo_id(self, value: UploadedImage | None) -> UploadedImage | None:
+        own = UploadedImage.objects.for_profile(self.context["request"].user)
+        if value and not own.filter(pk=value.pk).exists():
+            raise serializers.ValidationError("Upload this picture again.")
+        return value
+
+    @transaction.atomic
     def update(self, user, validated_data: dict):
+        changes = {"photo": validated_data.pop("photo")} if "photo" in validated_data else {}
         user.profile, _ = UserProfile.objects.update_or_create(user=user, defaults=validated_data)
+        if changes:
+            user.profile.set_photo(changes["photo"])
         return user
 
 
@@ -703,6 +724,7 @@ class MemberSerializer(serializers.ModelSerializer):
     username = serializers.CharField(source="user.username", read_only=True)
     email = serializers.EmailField(source="user.email", read_only=True)
     full_name = serializers.SerializerMethodField()
+    photo = ImageField(source="user.profile.photo", default=None)
     phone = serializers.CharField(source="user.profile.phone", default=None, read_only=True)
     otp_enabled = serializers.BooleanField(
         source="user.profile.otp_enabled", default=False, read_only=True
@@ -717,6 +739,7 @@ class MemberSerializer(serializers.ModelSerializer):
             "username",
             "email",
             "full_name",
+            "photo",
             "phone",
             "otp_enabled",
             "role",

@@ -41,7 +41,7 @@ class ReconciliationViewSet(viewsets.ViewSet):
     def summary(self, request):
         """Today's sales and the value of the stock."""
         workspace = get_user_workspace(request.user)
-        active_products = Product.objects.select_related("category").filter(
+        active_products = Product.objects.with_details().filter(
             workspace=workspace, is_active=True
         )
         sku_count = active_products.count()

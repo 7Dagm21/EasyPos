@@ -1,5 +1,6 @@
 import type { z } from "zod";
 import type { UserRole } from "@/auth/storage";
+import type { StoredImage } from "@/lib/images";
 import type {
   emailSchema,
   memberDetailsSchema,
@@ -15,6 +16,7 @@ export interface Profile {
   username: string;
   email: string;
   full_name: string;
+  photo: StoredImage | null;
   /** Null, like the workspace, for someone who doesn't belong to a store. */
   role: UserRole | null;
   is_email_verified: boolean;
@@ -73,6 +75,7 @@ export interface Member {
   username: string;
   email: string;
   full_name: string;
+  photo: StoredImage | null;
   phone: string | null;
   otp_enabled: boolean;
   role: UserRole;
@@ -102,7 +105,10 @@ export interface MemberEvent {
 /** Roles that can be given to a member. A store has one owner. */
 export type MemberRole = Exclude<UserRole, "owner">;
 
-export type ProfileInput = z.output<typeof profileSchema>;
+export type ProfileInput = z.output<typeof profileSchema> & {
+  /** An uploaded picture, null to remove the photo, or left out to keep it. */
+  photo_id?: number | null;
+};
 export type EmailInput = z.output<typeof emailSchema>;
 export type StoreInput = z.output<typeof storeSchema>;
 export type PasswordInput = z.output<typeof passwordSchema>;

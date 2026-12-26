@@ -1,15 +1,21 @@
 import { Link } from "@tanstack/react-router";
 import { ExternalLink } from "lucide-react";
+import { useState } from "react";
 import { FormField } from "@/components/form-field";
 import { FormStatus } from "@/components/form-status";
+import { ImageField } from "@/components/image-field";
 import { SelectField } from "@/components/select-field";
 import { TextareaField } from "@/components/textarea-field";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { imagesChanged, MAX_IMAGE_MB, type StoredImage } from "@/lib/images";
 import { useForm } from "@/lib/use-form";
 import { useCreateProduct, useUpdateProduct } from "../-queries";
 import { productSchema } from "../-schema";
 import type { CategorySummary, Product } from "../-type";
+
+/** Pictures besides the cover, as the server allows. */
+const MAX_IMAGES = 4;
 
 interface ProductFormProps {
   /** Leave undefined to add a new product. */
@@ -21,6 +27,13 @@ interface ProductFormProps {
 export function ProductForm({ product, categories, onSaved }: ProductFormProps) {
   const create = useCreateProduct();
   const update = useUpdateProduct();
+  const savedCover = product?.cover_image ? [product.cover_image] : [];
+  const savedImages = product?.images ?? [];
+  const [cover, setCover] = useState<StoredImage[]>(savedCover);
+  const [images, setImages] = useState<StoredImage[]>(savedImages);
+  const [isCoverUploading, setIsCoverUploading] = useState(false);
+  const [isImageUploading, setIsImageUploading] = useState(false);
+  const isUploading = isCoverUploading || isImageUploading;
   const form = useForm({
     schema: productSchema,
     initialValues: {
@@ -33,7 +46,12 @@ export function ProductForm({ product, categories, onSaved }: ProductFormProps) 
       stock: String(product?.stock ?? 0),
       low_stock_threshold: String(product?.low_stock_threshold ?? 5),
     },
-    onSubmit: async (input) => {
+    onSubmit: async (values) => {
+      const input = {
+        ...values,
+        ...(imagesChanged(savedCover, cover) && { cover_image_id: cover[0]?.id ?? null }),
+        ...(imagesChanged(savedImages, images) && { image_ids: images.map(({ id }) => id) }),
+      };
       if (product) {
         const { sku: _sku, stock: _stock, ...details } = input;
         onSaved(await update.mutateAsync({ sku: product.sku, input: details }));
@@ -49,6 +67,25 @@ export function ProductForm({ product, categories, onSaved }: ProductFormProps) 
         <form onSubmit={form.handleSubmit} className="space-y-5" noValidate>
           <FormField {...form.field("name")} label="Name" autoComplete="off" />
           <TextareaField {...form.field("description")} label="Description (optional)" />
+          <ImageField
+            id="cover_image"
+            label="Cover picture"
+            hint={`Optional. Shown in lists and at the point of sale. JPG, PNG, or WebP, up to ${MAX_IMAGE_MB} MB.`}
+            folder="products"
+            images={cover}
+            onChange={setCover}
+            onUploadingChange={setIsCoverUploading}
+          />
+          <ImageField
+            id="images"
+            label="More pictures"
+            hint={`Optional, up to ${MAX_IMAGES}, each up to ${MAX_IMAGE_MB} MB. Shown on the product's page.`}
+            folder="products"
+            max={MAX_IMAGES}
+            images={images}
+            onChange={setImages}
+            onUploadingChange={setIsImageUploading}
+          />
           <div className="space-y-2">
             <SelectField
               id="category_id"
@@ -123,7 +160,7 @@ export function ProductForm({ product, categories, onSaved }: ProductFormProps) 
                 <Link to="/dashboard/products">Cancel</Link>
               )}
             </Button>
-            <Button type="submit" disabled={form.isSubmitting}>
+            <Button type="submit" disabled={form.isSubmitting || isUploading}>
               {form.isSubmitting ? "Saving..." : product ? "Save changes" : "Add product"}
             </Button>
           </div>

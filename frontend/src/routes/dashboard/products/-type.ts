@@ -1,9 +1,16 @@
 import type { z } from "zod";
+import type { StoredImage } from "@/lib/images";
 import type { StockStatus } from "@/lib/stock-status";
 import type { categorySchema, productSchema, productSearchSchema } from "./-schema";
 
 export type ProductSearch = z.infer<typeof productSearchSchema>;
-export type ProductCreateInput = z.infer<typeof productSchema>;
+/** Uploaded pictures by ID. Leave one out to keep what is saved. */
+interface ProductImagesInput {
+  /** Null to remove the cover. */
+  cover_image_id?: number | null;
+  image_ids?: number[];
+}
+export type ProductCreateInput = z.infer<typeof productSchema> & ProductImagesInput;
 export type ProductUpdateInput = Partial<Omit<ProductCreateInput, "sku" | "stock">> & {
   is_active?: boolean;
 };
@@ -30,6 +37,9 @@ export interface Product {
   barcode: string;
   name: string;
   description: string;
+  cover_image: StoredImage | null;
+  /** Up to 4 more pictures, without the cover. */
+  images: StoredImage[];
   category: CategorySummary;
   unit_price: number;
   stock: number;

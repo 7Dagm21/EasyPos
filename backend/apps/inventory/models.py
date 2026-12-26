@@ -10,6 +10,8 @@ from django.utils import timezone
 from django.utils.text import slugify
 from rest_framework.exceptions import ValidationError
 
+from apps.uploads.models import UploadedImage
+
 
 class Category(models.Model):
     """Product category for organizing a workspace's retail catalog."""
@@ -68,6 +70,10 @@ class ProductQuerySet(models.QuerySet["Product"]):
         """Products on sale, without archived ones."""
         return self.filter(is_active=True)
 
+    def with_details(self) -> "ProductQuerySet":
+        """Loads what `ProductSerializer` shows."""
+        return self.select_related("category", "cover_image").prefetch_related("images__image")
+
     def with_stock_status(self, status: str) -> "ProductQuerySet":
         """Same rules as `Product.stock_status`."""
         if status == Product.StockStatus.SOLD_OUT:
@@ -96,6 +102,9 @@ class Product(models.Model):
     barcode = models.CharField(max_length=64, blank=True, default="", db_index=True)
     name = models.CharField(max_length=255)
     description = models.CharField(max_length=1000, blank=True, default="")
+    cover_image = models.ForeignKey(
+        UploadedImage, on_delete=models.SET_NULL, related_name="cover_of", null=True, blank=True
+    )
     category = models.ForeignKey(
         Category,
         on_delete=models.RESTRICT,
@@ -135,6 +144,48 @@ class Product(models.Model):
         if self.stock <= self.low_stock_threshold:
             return self.StockStatus.LOW_STOCK
         return self.StockStatus.IN_STOCK
+
+    @transaction.atomic
+    def set_images(self, **changes) -> None:
+        """Replace the `cover_image`, the other `images`, or both. Anything left out stays."""
+        before = {self.cover_image_id, *self.images.values_list("image", flat=True)}
+        if "cover_image" in changes:
+            self.cover_image = changes["cover_image"]
+            self.save(update_fields=["cover_image", "updated_at"])
+        if "images" in changes:
+            self.images.all().delete()
+            ProductImage.objects.bulk_create(
+                ProductImage(product=self, image=image, position=position)
+                for position, image in enumerate(changes["images"])
+            )
+        after = {self.cover_image_id, *self.images.values_list("image", flat=True)}
+        UploadedImage.objects.delete_unused(before - after - {None})
+
+
+class ProductImage(models.Model):
+    """One more picture of a product, besides its cover."""
+
+    MAX_PER_PRODUCT = 4
+
+    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="images")
+    image = models.ForeignKey(
+        UploadedImage, on_delete=models.CASCADE, related_name="product_images"
+    )
+    position = models.PositiveSmallIntegerField(help_text="Counted from 0, in the order shown.")
+
+    class Meta:
+        ordering = ["position"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["product", "position"], name="unique_image_position_per_product"
+            ),
+            models.CheckConstraint(
+                condition=Q(position__lt=4), name="at_most_four_images_per_product"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.product} ({self.position + 1})"
 
 
 class StockMovementManager(models.Manager["StockMovement"]):

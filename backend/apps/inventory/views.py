@@ -71,7 +71,7 @@ class ProductViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         workspace = get_user_workspace(self.request.user)
-        queryset = Product.objects.select_related("category").filter(workspace=workspace)
+        queryset = Product.objects.with_details().filter(workspace=workspace)
         if self.action == "list":
             include_inactive = self.request.query_params.get("include_inactive", "").lower() in (
                 "1",
@@ -240,7 +240,7 @@ class InventoryAlertsViewSet(viewsets.ViewSet):
     def list(self, request):
         products = (
             Product.objects.active()
-            .select_related("category")
+            .with_details()
             .filter(workspace=get_user_workspace(request.user))
         )
         sold_out = products.with_stock_status(Product.StockStatus.SOLD_OUT)

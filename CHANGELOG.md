@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Changing your email needs your password. Members' passwords follow the same rules as everyone else's, instead of a 4-character minimum.
 
 ### Added
+- Pictures, stored on Cloudinary. Products have a cover and up to four more, shown in the lists, at the point of sale, and on the product's page. People can add a profile photo. Pictures can be up to 2 MB. Every picture goes through one endpoint, `POST /api/uploads/`, into `media/images/products/` or `media/images/profiles/`. Cloudinary's details of each (asset ID, public ID, version, format, size) are kept in `UploadedImage`. Replaced pictures are deleted.
 - A chart of sales per day across all your stores on the settings overview.
 - Production can send real email: set `EMAIL_HOST_USER` and the `email_host_password` secret. Emails are printed until then.
 - A help page (`/help`), linked in the footer, with the steps for common tasks. Owners and managers also see how to manage products, stock, reports, and the team.
@@ -44,6 +45,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 - Links in production emails open `FRONTEND_BASE_URL` instead of `localhost:5173`.
+- Editing a product while it is being sold no longer restores the units just sold.
 - A cashier or manager who verified a changed email no longer becomes the owner of a new, empty store.
 - A new email replaces the old one only after its code is confirmed, so a typo no longer blocks signing in.
 - Losing the connection while the session renews no longer signs you out. Signing out also reaches other open tabs.

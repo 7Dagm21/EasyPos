@@ -13,6 +13,7 @@ python-dotenv = "==1.0.1"
 drf-spectacular = "==0.27.2"
 gunicorn = "==23.0.0"
 whitenoise = "==6.8.2"
+cloudinary = "==1.49.0"
 
 [dev-packages]
 pytest = "==8.3.3"

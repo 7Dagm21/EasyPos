@@ -8,6 +8,7 @@ class UserProfileAdmin(admin.ModelAdmin):
     list_display = ("user", "full_name", "phone", "otp_enabled")
     list_filter = ("otp_enabled",)
     search_fields = ("user__username", "user__email", "full_name", "phone")
+    raw_id_fields = ("photo",)
 
 
 class MembershipInline(admin.TabularInline):

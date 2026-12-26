@@ -1,12 +1,14 @@
 import { cn } from "cn";
 import type { ComponentProps } from "react";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import type { StoredImage } from "@/lib/images";
 
 /** The fields every user-like API object has: the session user, a profile, or a team member. */
 export interface UserIdentity {
   username: string;
   full_name?: string;
   email?: string;
+  photo?: StoredImage | null;
 }
 
 type AvatarSize = ComponentProps<typeof Avatar>["size"];
@@ -26,10 +28,11 @@ interface UserAvatarProps {
   size?: AvatarSize;
 }
 
-/** Initials only. Hidden from screen readers, so show or label the name next to it. */
+/** The photo, or initials without one. Hidden from screen readers, so show or label the name next to it. */
 export function UserAvatar({ user, size }: UserAvatarProps) {
   return (
     <Avatar size={size} aria-hidden="true">
+      {user.photo && <AvatarImage src={user.photo.thumbnail_url} alt="" />}
       <AvatarFallback className="bg-primary font-medium text-primary-foreground">
         {initials(displayName(user))}
       </AvatarFallback>
