@@ -56,6 +56,8 @@ export interface StoresOverview {
   active_member_count: number;
   sales_count: number;
   revenue: number;
+  /** Each day of the period, and at least the last 7 days. */
+  daily_sales: { date: string; revenue: number }[];
   /** Highest revenue first. */
   stores: {
     id: number;

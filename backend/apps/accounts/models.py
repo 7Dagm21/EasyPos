@@ -284,6 +284,8 @@ class PhoneOTP(OneTimeCode):
 
 
 class WorkspaceManager(models.Manager["Workspace"]):
+    MIN_CHART_DAYS = 7
+
     @transaction.atomic
     def create_with_owner(self, owner, name: str, description: str = "") -> "Workspace":
         """Create a store with its owner as the first member."""
@@ -293,11 +295,14 @@ class WorkspaceManager(models.Manager["Workspace"]):
 
     def overview(self, user, days: int) -> dict:
         """People and sales in the stores the user owns or manages, over `days` including today."""
+        from apps.sales.models import Sale  # Sales import this app.
+
+        today = timezone.localdate()
         managed = WorkspaceMembership.objects.usable_by(user).exclude(
             role=WorkspaceMembership.ROLE_CASHIER
         )
         in_period = models.Q(
-            sales__created_at__date__gt=timezone.localdate() - timedelta(days=days)
+            sales__created_at__date__gt=today - timedelta(days=days)
         )
         stores = list(
             self.filter(pk__in=managed.values("workspace"))
@@ -320,6 +325,10 @@ class WorkspaceManager(models.Manager["Workspace"]):
             "active_member_count": len({user_id for _, user_id, active in members if active}),
             "sales_count": sum(store.sales_count for store in stores),
             "revenue": sum((store.revenue for store in stores), Decimal("0.00")),
+            # One day alone makes no chart, so today is shown with the days before it.
+            "daily_sales": Sale.objects.daily_totals(
+                stores, today - timedelta(days=max(days, self.MIN_CHART_DAYS) - 1), today
+            ),
             "stores": [
                 {
                     "id": store.pk,

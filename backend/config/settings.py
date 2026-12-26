@@ -215,19 +215,20 @@ SPECTACULAR_SETTINGS = {
 }
 
 # Email & OTP Verification Settings
+EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
+# Really sent once there is an account to send from. Until then, emails are printed.
 EMAIL_BACKEND = (
     os.getenv("EMAIL_BACKEND")
     or os.getenv("DJANGO_EMAIL_BACKEND")
-    or "django.core.mail.backends.console.EmailBackend"
+    or f"django.core.mail.backends.{'smtp' if EMAIL_HOST_USER else 'console'}.EmailBackend"
 )
+EMAIL_TIMEOUT = 10  # Seconds. Without a limit, an unreachable mail server hangs the request.
 EMAIL_HOST = os.getenv("EMAIL_HOST", "smtp.gmail.com")
 EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
 EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS", "True").lower() in ("1", "true", "yes")
-EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = get_env_or_secret("EMAIL_HOST_PASSWORD", "")
-DEFAULT_FROM_EMAIL = os.getenv(
-    "DEFAULT_FROM_EMAIL",
-    f"EasyPOS <{EMAIL_HOST_USER}>" if EMAIL_HOST_USER else "EasyPOS <noreply@easypos.local>",
+DEFAULT_FROM_EMAIL = (
+    os.getenv("DEFAULT_FROM_EMAIL") or f"EasyPOS <{EMAIL_HOST_USER or 'noreply@easypos.local'}>"
 )
 
 # Text messages for sign-in codes. Each is POSTed as JSON: {"to": "+251...", "message": "..."}.

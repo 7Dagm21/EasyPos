@@ -13,6 +13,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Changing your email needs your password. Members' passwords follow the same rules as everyone else's, instead of a 4-character minimum.
 
 ### Added
+- A chart of sales per day across all your stores on the settings overview.
+- Production can send real email: set `EMAIL_HOST_USER` and the `email_host_password` secret. Emails are printed until then.
+- A help page (`/help`), linked in the footer, with the steps for common tasks. Owners and managers also see how to manage products, stock, reports, and the team.
+- Frontend tests with Vitest (`npm test`), run in CI. They replace the Jest setup, which could not run.
 - Reports (`/dashboard/reports`), for owners and managers: total sales, transactions, average sale, sales per day, payment methods, and best sellers for up to a year, with a CSV export of the same days (`GET /api/reconciliation/reports/sales/`).
 - The overview lists the five latest sales, for everyone in the store.
 - Shifts (`/dashboard/shifts`): enter the cash you start with, and count it again when you finish to see whether any is missing or extra. The page explains how it works. Sales belong to the cashier's open shift; selling still works without one. Cashiers see their own shifts, owners and managers see everyone's. The overview and point of sale show whether a shift is open.
@@ -39,6 +43,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Project overview and setup documentation in `README.md`.
 
 ### Fixed
+- Links in production emails open `FRONTEND_BASE_URL` instead of `localhost:5173`.
 - A cashier or manager who verified a changed email no longer becomes the owner of a new, empty store.
 - A new email replaces the old one only after its code is confirmed, so a typo no longer blocks signing in.
 - Losing the connection while the session renews no longer signs you out. Signing out also reaches other open tabs.

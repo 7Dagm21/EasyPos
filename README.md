@@ -97,8 +97,11 @@ EasyPos/
    mkdir -p secrets
    printf '%s\n' 'replace-with-strong-postgres-password' > secrets/postgres_password.txt
    printf '%s\n' 'replace-with-strong-django-secret-key' > secrets/django_secret_key.txt
+   # For sending email. Leave it empty to go without.
+   printf '%s\n' 'your-email-app-password' > secrets/email_host_password.txt
    docker compose up --build
    ```
+   Set `EMAIL_HOST_USER` to the address to send from, and `FRONTEND_BASE_URL` to the site's address, in the shell or a root `.env` file.
 
 ### Option 2: Direct Local Setup (SQLite / Host Python & Node)
 1. Copy `backend/.env.example` to `backend/.env` and `frontend/.env.example` to `frontend/.env` if needed (never commit `.env`).

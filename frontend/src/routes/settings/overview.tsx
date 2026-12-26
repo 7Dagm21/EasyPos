@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Banknote, Receipt, ShoppingBag, Store, UserCheck, UsersRound } from "lucide-react";
 import { useState } from "react";
+import { DailySalesChart } from "@/components/daily-sales-chart";
 import { ErrorState } from "@/components/error-state";
 import { FilterChips } from "@/components/filter-chips";
 import { PageHeader } from "@/components/page-header";
@@ -38,6 +39,8 @@ function StoresOverviewPage() {
     refetch,
     isPlaceholderData,
   } = useQuery(storesOverviewQueryOptions(days));
+  // Today alone is a single point, so the server sends the week.
+  const chartDays = overview?.daily_sales.length;
   const inactiveCount = overview && overview.member_count - overview.active_member_count;
 
   return (
@@ -90,6 +93,12 @@ function StoresOverviewPage() {
                   }
                 />
               </div>
+              <DailySalesChart
+                days={overview?.daily_sales}
+                error={null}
+                onRetry={() => void refetch()}
+                period={`in the last ${chartDays} days, in all your stores`}
+              />
               {overview ? (
                 <StoreTotals stores={overview.stores} />
               ) : (

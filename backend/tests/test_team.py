@@ -207,6 +207,10 @@ class OverviewTests(AccountTestCase):
             [(s["name"], s["member_count"], s["sales_count"], s["revenue"]) for s in today["stores"]],
             [("Branch", 1, 1, 900.0), ("Corner Shop", 3, 2, 150.5)],
         )
+        # The chart always has a week or more, across the same stores.
+        chart = [day["revenue"] for day in today["daily_sales"]]
+        self.assertEqual(chart, [30.0, 0, 0, 0, 0, 0, 1050.5])
+        self.assertEqual(len(self.overview(30)["daily_sales"]), 30)
         self.assertEqual(self.overview(7)["revenue"], 1080.5)
         self.assertEqual(self.overview(30)["revenue"], 1087.5)
         self.send("get", "workspaces/overview/?days=5", status=400)

@@ -55,7 +55,7 @@ A user belongs to one or more stores through `WorkspaceMembership`, the only pla
 
 ## 4. Local development
 
-- **Email** is printed in the `runserver` output by default. Set the `EMAIL_*` variables to send it.
+- **Email** is printed in the `runserver` output by default. Set `EMAIL_HOST_USER` and `EMAIL_HOST_PASSWORD` to send it.
 - **Text messages** are printed in the `runserver` output until `SMS_GATEWAY_URL` and `SMS_GATEWAY_TOKEN` are set. Each message is then POSTed as `{"to": "+251...", "message": "..."}` with the token as a Bearer header. Without a gateway, sign-in codes can't be turned on in production.
 - **Codes on screen:** `docker-compose.dev.yml` sets `OTP_SHOW_IN_RESPONSE=True`. It is ignored unless `DJANGO_DEBUG=True` is on and codes are printed instead of delivered.
 - **Sample products:** sign up in the app, then run `python manage.py seed_data --username <your username>`.

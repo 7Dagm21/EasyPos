@@ -49,8 +49,8 @@ export interface NavGroup {
 
 /**
  * NAV_GROUPS and SETTINGS_GROUPS are the only lists of pages and their roles, used by the sidebars
- * and the route guard. The product home (/) and the overview (/dashboard) are open to everyone, so
- * the header and the sidebar link to them directly.
+ * and the route guard. The product home (/), the overview (/dashboard), and the help page (/help) are
+ * open to everyone, so the header, sidebar, and footer link to them directly.
  */
 export const NAV_GROUPS: readonly NavGroup[] = [
   {
