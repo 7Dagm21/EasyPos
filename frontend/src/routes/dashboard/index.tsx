@@ -17,10 +17,11 @@ import {
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { inventoryAlertsQueryOptions } from "@/routes/dashboard/inventory/-queries";
-import { reconciliationSummaryQueryOptions } from "@/routes/dashboard/reconciliation/-queries";
+import { reconciliationSummaryQueryOptions } from "@/routes/dashboard/reports/-queries";
 import { LowStockTable } from "./-components/low-stock-table";
 import { MetricCards } from "./-components/metric-cards";
 import { OverviewCharts } from "./-components/overview-charts";
+import { RecentSales } from "./-components/recent-sales";
 import { ShiftStatus } from "./-components/shift-status";
 
 export const Route = createFileRoute("/dashboard/")({
@@ -55,6 +56,7 @@ function OverviewPage() {
           <OverviewCharts />
         </>
       )}
+      <RecentSales />
       <RestockCard />
     </div>
   );

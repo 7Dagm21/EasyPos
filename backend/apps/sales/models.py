@@ -1,12 +1,12 @@
 """Database models for EasyPOS sales and receipts."""
 
 import uuid
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 
 from django.conf import settings
 from django.db import models, transaction
-from django.db.models import Count, Q, Sum
+from django.db.models import Count, F, Q, Sum
 from django.db.models.functions import TruncDate
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
@@ -84,20 +84,19 @@ class SaleManager(models.Manager.from_queryset(SaleQuerySet)):
         StockMovement.objects.record_sale(products, quantities, cashier, sale.receipt_number)
         return sale
 
-    def daily_totals(self, workspace, days: int) -> list[dict]:
-        """Sales and money taken on each of the last `days` days, including today.
+    def daily_totals(self, workspace, first: date, last: date) -> list[dict]:
+        """Sales and money taken on each day from `first` to `last`, also without sales.
 
         `revenue` is also split by payment method.
         """
-        today = timezone.localdate()
-        first = today - timedelta(days=days - 1)
         zero = Decimal("0.00")
         methods = [method for method, _ in self.model.PAYMENT_CHOICES]
         rows = (
-            self.filter(workspace=workspace, created_at__date__gte=first)
+            self.filter(workspace=workspace)
+            .matching(date_from=first, date_to=last)
             .order_by()  # The default ordering would split the days into single sales.
-            .annotate(date=TruncDate("created_at"))
-            .values("date")
+            .annotate(day=TruncDate("created_at"))
+            .values("day")
             .annotate(
                 sales_count=Count("id"),
                 revenue=Sum("total"),
@@ -107,10 +106,35 @@ class SaleManager(models.Manager.from_queryset(SaleQuerySet)):
                 },
             )
         )
-        by_date = {row["date"]: row for row in rows}
+        by_day = {row.pop("day"): row for row in rows}
         empty = {"sales_count": 0, "revenue": zero, **dict.fromkeys(methods, zero)}
-        dates = (first + timedelta(days=offset) for offset in range(days))
-        return [by_date.get(date, {"date": date, **empty}) for date in dates]
+        days = (first + timedelta(days=offset) for offset in range((last - first).days + 1))
+        return [{"date": day, **by_day.get(day, empty)} for day in days]
+
+    def best_sellers(self, workspace, first: date, last: date, limit: int) -> list[dict]:
+        """The products that brought in the most money, at the prices they were sold for."""
+        sales = self.filter(workspace=workspace).matching(date_from=first, date_to=last)
+        return list(
+            SaleItem.objects.filter(sale__in=sales.order_by())
+            .values("product_id", name=F("product__name"))
+            .annotate(units_sold=Sum("quantity"), revenue=Sum("subtotal"))
+            .order_by("-revenue", "name")[:limit]
+        )
+
+    def report(self, workspace, first: date, last: date, best_seller_count: int) -> dict:
+        """Totals for the days from `first` to `last`. They always add up to the daily totals."""
+        days = self.daily_totals(workspace, first, last)
+        revenue = sum((day["revenue"] for day in days), Decimal("0.00"))
+        count = sum(day["sales_count"] for day in days)
+        return {
+            "date_from": first,
+            "date_to": last,
+            "sales_count": count,
+            "revenue": revenue,
+            "average_sale": revenue / count if count else revenue,
+            "days": days,
+            "best_sellers": self.best_sellers(workspace, first, last, best_seller_count),
+        }
 
 
 class Sale(models.Model):

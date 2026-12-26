@@ -1,5 +1,6 @@
 """Reconciliation API views backed by live database metrics."""
 
+from datetime import timedelta
 from decimal import Decimal
 
 from django.db.models import F, Sum
@@ -22,6 +23,8 @@ from apps.reconciliation.serializers import (
     DailySalesSerializer,
     OpenShiftSerializer,
     ReconciliationSummarySerializer,
+    ReportFilterSerializer,
+    SalesReportSerializer,
 )
 from apps.sales.models import Sale
 
@@ -31,6 +34,7 @@ class ReconciliationViewSet(viewsets.ViewSet):
 
     permission_classes = [IsAuthenticated, IsWorkspaceManager]
     CHART_DAYS = 14
+    BEST_SELLER_COUNT = 10
 
     @extend_schema(responses=ReconciliationSummarySerializer)
     @action(detail=False)
@@ -71,8 +75,25 @@ class ReconciliationViewSet(viewsets.ViewSet):
     @action(detail=False)
     def daily(self, request):
         """Sales and money taken on each of the last 14 days."""
-        totals = Sale.objects.daily_totals(get_user_workspace(request.user), days=self.CHART_DAYS)
+        today = timezone.localdate()
+        totals = Sale.objects.daily_totals(
+            get_user_workspace(request.user), today - timedelta(days=self.CHART_DAYS - 1), today
+        )
         return Response(DailySalesSerializer(totals, many=True).data)
+
+    @extend_schema(parameters=[ReportFilterSerializer], responses=SalesReportSerializer)
+    @action(detail=False, url_path="reports/sales")
+    def sales_report(self, request):
+        """Totals, sales per day, and best sellers for a range of days."""
+        filters = ReportFilterSerializer(data=request.query_params)
+        filters.is_valid(raise_exception=True)
+        report = Sale.objects.report(
+            get_user_workspace(request.user),
+            filters.validated_data["date_from"],
+            filters.validated_data["date_to"],
+            best_seller_count=self.BEST_SELLER_COUNT,
+        )
+        return Response(SalesReportSerializer(report).data)
 
 
 class ShiftPagination(PageNumberPagination):
