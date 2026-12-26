@@ -90,7 +90,7 @@ function CategoryCard({ category, onDeleted }: { category: Category; onDeleted: 
             <Button
               size="sm"
               variant="destructive"
-              disabled={remove.isPending}
+              isBusy={remove.isPending}
               // A callback passed to mutate() is skipped once this card is gone from the list.
               // A failure is shown above through remove.error.
               onClick={() => void remove.mutateAsync(category.id).then(onDeleted, () => undefined)}

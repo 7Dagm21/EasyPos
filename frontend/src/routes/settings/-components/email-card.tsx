@@ -86,7 +86,7 @@ function ChangeEmail({ currentEmail, onSent, onCancel }: ChangeEmailProps) {
       />
       <FormStatus error={form.formError} />
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={form.isSubmitting}>
+        <Button type="submit" isBusy={form.isSubmitting}>
           {form.isSubmitting ? "Sending..." : "Send code"}
         </Button>
         <Button type="button" variant="outline" onClick={onCancel}>
@@ -112,7 +112,7 @@ function ConfirmEmail({ sentCode }: { sentCode?: SentCode }) {
       <Button
         type="button"
         variant="ghost"
-        disabled={cancel.isPending}
+        isBusy={cancel.isPending}
         onClick={() => cancel.mutate()}
       >
         Keep current email

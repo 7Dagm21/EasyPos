@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { MoreHorizontal } from "lucide-react";
+import { ProductThumbnail } from "@/components/product-thumbnail";
 import { StockStatusBadge } from "@/components/stock-status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -53,18 +54,23 @@ export function ProductTable({ products, onArchive }: ProductTableProps) {
             return (
               <TableRow key={product.id}>
                 <TableCell className="py-3 pl-4 break-words whitespace-normal">
-                  <p className="font-medium">
-                    <Link
-                      to="/dashboard/products/$productId"
-                      params={{ productId: String(product.id) }}
-                      className="rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      {product.name}
-                    </Link>{" "}
-                    {!product.is_active && <Badge variant="secondary">Archived</Badge>}
-                  </p>
-                  <p className="text-muted-foreground">{product.sku}</p>
-                  <div className="mt-1 sm:hidden">{stock}</div>
+                  <div className="flex items-center gap-3">
+                    <ProductThumbnail image={product.cover_image} className="size-11" />
+                    <div className="min-w-0">
+                      <p className="font-medium">
+                        <Link
+                          to="/dashboard/products/$productId"
+                          params={{ productId: String(product.id) }}
+                          className="rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          {product.name}
+                        </Link>{" "}
+                        {!product.is_active && <Badge variant="secondary">Archived</Badge>}
+                      </p>
+                      <p className="text-muted-foreground">{product.sku}</p>
+                      <div className="mt-1 sm:hidden">{stock}</div>
+                    </div>
+                  </div>
                 </TableCell>
                 <TableCell className="hidden text-muted-foreground tabular-nums lg:table-cell">
                   {product.barcode || "None"}

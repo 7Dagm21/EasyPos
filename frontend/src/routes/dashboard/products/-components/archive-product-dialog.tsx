@@ -42,7 +42,7 @@ export function ArchiveProductDialog({ product, onClose, onDone }: ArchiveProduc
           </Button>
           <Button
             variant={isActive ? "destructive" : "default"}
-            disabled={toggle.isPending}
+            isBusy={toggle.isPending}
             onClick={() => toggle.mutate(product, { onSuccess: onDone })}
           >
             {toggle.isPending ? "Saving..." : isActive ? "Archive product" : "Restore product"}

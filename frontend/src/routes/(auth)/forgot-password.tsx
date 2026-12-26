@@ -52,7 +52,7 @@ function ForgotPasswordPage() {
           autoFocus
         />
         <FormStatus error={form.formError} />
-        <Button type="submit" className="w-full" disabled={form.isSubmitting}>
+        <Button type="submit" className="w-full" isBusy={form.isSubmitting}>
           {form.isSubmitting ? "Sending..." : "Send link"}
         </Button>
       </form>

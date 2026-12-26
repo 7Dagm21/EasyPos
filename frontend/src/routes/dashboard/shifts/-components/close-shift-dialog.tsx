@@ -55,7 +55,7 @@ export function CloseShiftDialog({ onClose, onClosed }: CloseShiftDialogProps) {
             <Button type="button" variant="outline" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit" disabled={form.isSubmitting}>
+            <Button type="submit" isBusy={form.isSubmitting}>
               {form.isSubmitting ? "Closing..." : "Close shift"}
             </Button>
           </DialogFooter>

@@ -101,7 +101,7 @@ function PasswordStep({ onChallenge }: { onChallenge: (challenge: LoginChallenge
           autoComplete="current-password"
         />
         <FormStatus error={form.formError} />
-        <Button type="submit" className="w-full" disabled={form.isSubmitting}>
+        <Button type="submit" className="w-full" isBusy={form.isSubmitting}>
           {form.isSubmitting ? "Signing in..." : "Sign in"}
         </Button>
         <p className="text-center text-sm">

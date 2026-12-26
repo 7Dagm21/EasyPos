@@ -97,13 +97,14 @@ export function CodeForm({
       )}
       <FormStatus error={form.formError ?? resend.error} success={resend.success} />
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={form.isSubmitting}>
+        <Button type="submit" isBusy={form.isSubmitting}>
           {form.isSubmitting ? "Checking..." : submitLabel}
         </Button>
         <Button
           type="button"
           variant="outline"
-          disabled={wait > 0 || resend.isSending}
+          disabled={wait > 0}
+          isBusy={resend.isSending}
           onClick={() => void handleResend()}
         >
           {resend.isSending

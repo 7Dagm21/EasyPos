@@ -85,9 +85,14 @@ export function useSessionSync() {
     if (!user || !profile || user.id !== profile.id) {
       return;
     }
-    const { full_name, email, role } = profile;
-    if (user.full_name !== full_name || user.email !== email || user.role !== role) {
-      updateSessionUser({ full_name, email, role });
+    const { full_name, email, role, photo } = profile;
+    if (
+      user.full_name !== full_name ||
+      user.email !== email ||
+      user.role !== role ||
+      user.photo?.thumbnail_url !== photo?.thumbnail_url
+    ) {
+      updateSessionUser({ full_name, email, role, photo });
     }
     // Only when the server's answer changes: the session is what gets updated.
   }, [profile]);

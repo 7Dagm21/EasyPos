@@ -130,7 +130,8 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
   const url = `${API_BASE_URL}${normalizedPath}`;
 
   const headers = new Headers(init.headers);
-  if (init.body && !headers.has("Content-Type")) {
+  // The browser sets the type of a file upload itself.
+  if (init.body && !(init.body instanceof FormData) && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
 

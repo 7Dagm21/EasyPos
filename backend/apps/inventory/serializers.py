@@ -4,10 +4,13 @@ from decimal import Decimal
 from typing import cast
 
 from django.db import transaction
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.accounts.permissions import get_user_workspace
-from apps.inventory.models import Category, Product, StockMovement
+from apps.inventory.models import Category, Product, ProductImage, StockMovement
+from apps.uploads.models import UploadedImage
+from apps.uploads.serializers import ImageField, ImageSerializer
 
 # Far above any real shelf, and small enough that totals always fit the database column.
 MAX_UNITS = 1_000_000
@@ -65,7 +68,27 @@ class CategorySerializer(serializers.ModelSerializer):
 
 
 class ProductSerializer(serializers.ModelSerializer):
-    """Serializer for creating, updating, and listing catalog products."""
+    """Serializer for creating, updating, and listing catalog products.
+
+    Pictures are uploaded to `/api/uploads/` first, then saved here by ID.
+    """
+
+    cover_image = ImageField()
+    cover_image_id = serializers.PrimaryKeyRelatedField(
+        source="cover_image",
+        queryset=UploadedImage.objects.all(),
+        allow_null=True,
+        write_only=True,
+        required=False,
+    )
+    images = serializers.SerializerMethodField()
+    image_ids = serializers.ListField(
+        source="images",
+        child=serializers.PrimaryKeyRelatedField(queryset=UploadedImage.objects.all()),
+        max_length=ProductImage.MAX_PER_PRODUCT,
+        write_only=True,
+        required=False,
+    )
 
     category = CategorySummarySerializer(read_only=True)
     category_id = serializers.PrimaryKeyRelatedField(
@@ -91,6 +114,10 @@ class ProductSerializer(serializers.ModelSerializer):
             "barcode",
             "name",
             "description",
+            "cover_image",
+            "cover_image_id",
+            "images",
+            "image_ids",
             "category",
             "category_id",
             "unit_price",
@@ -136,6 +163,26 @@ class ProductSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError("A product with this barcode already exists.")
         return normalized
 
+    @extend_schema_field(ImageSerializer(many=True))
+    def get_images(self, product: Product) -> list[dict[str, str]]:
+        return [links for item in product.images.all() if (links := item.image.links())]
+
+    def check_images(self, images: list[UploadedImage]) -> None:
+        workspace = get_user_workspace(self.context["request"].user)
+        own = UploadedImage.objects.for_products(workspace)
+        if own.filter(pk__in=[image.pk for image in images]).count() != len(images):
+            raise serializers.ValidationError("Upload this picture again.")
+
+    def validate_cover_image_id(self, value: UploadedImage | None) -> UploadedImage | None:
+        if value:
+            self.check_images([value])
+        return value
+
+    def validate_image_ids(self, value: list[UploadedImage]) -> list[UploadedImage]:
+        images = list(dict.fromkeys(value))
+        self.check_images(images)
+        return images
+
     def validate(self, attrs: dict) -> dict:
         if self.instance is not None and "stock" in self.initial_data:
             raise serializers.ValidationError(
@@ -146,10 +193,29 @@ class ProductSerializer(serializers.ModelSerializer):
     def create(self, validated_data: dict) -> Product:
         request = self.context.get("request")
         user = request.user if request and request.user.is_authenticated else None
+        images = self.pop_images(validated_data)
         with transaction.atomic():
             product = super().create(validated_data)
+            product.set_images(**images)
             StockMovement.objects.record_initial(product, user, "Initial catalog stock")
         return product
+
+    @transaction.atomic
+    def update(self, instance: Product, validated_data: dict) -> Product:
+        images = self.pop_images(validated_data)
+        # Read again and locked, so saving can't undo a sale made in the meantime.
+        instance.refresh_from_db(from_queryset=Product.objects.select_for_update())
+        product = super().update(instance, validated_data)
+        product.set_images(**images)
+        return product
+
+    @staticmethod
+    def pop_images(validated_data: dict) -> dict:
+        return {
+            name: validated_data.pop(name)
+            for name in ("cover_image", "images")
+            if name in validated_data
+        }
 
 
 class StockMovementCreateSerializer(serializers.Serializer):

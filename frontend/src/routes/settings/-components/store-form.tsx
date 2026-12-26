@@ -35,7 +35,7 @@ export function StoreForm({ store }: { store: Workspace }) {
             error={form.formError}
             success={form.isSaved && "Store details are saved."}
           />
-          <Button type="submit" disabled={!isChanged || form.isSubmitting}>
+          <Button type="submit" disabled={!isChanged} isBusy={form.isSubmitting}>
             {form.isSubmitting ? "Saving..." : "Save changes"}
           </Button>
         </form>

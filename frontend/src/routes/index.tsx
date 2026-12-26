@@ -43,7 +43,7 @@ function HomePage() {
       ) : (
         <div className={GRID_CLASS}>
           {Array.from({ length: 8 }, (_, index) => (
-            <Skeleton key={index} className="h-32 rounded-xl" />
+            <Skeleton key={index} className="h-96 rounded-xl" />
           ))}
         </div>
       )}

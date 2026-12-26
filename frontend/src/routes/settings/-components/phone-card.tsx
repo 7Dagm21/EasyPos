@@ -67,7 +67,7 @@ function PhoneForm({ profile, onClose }: { profile: Profile; onClose: () => void
       />
       <FormStatus error={form.formError} />
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={form.isSubmitting}>
+        <Button type="submit" isBusy={form.isSubmitting}>
           {form.isSubmitting ? "Saving..." : "Save phone number"}
         </Button>
         <Button type="button" variant="outline" onClick={onClose}>

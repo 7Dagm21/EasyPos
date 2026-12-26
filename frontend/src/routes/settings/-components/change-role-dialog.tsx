@@ -44,7 +44,7 @@ export function ChangeRoleDialog({ member, onClose, onChanged }: ChangeRoleDialo
             <Button type="button" variant="outline" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit" disabled={role === member.role || update.isPending}>
+            <Button type="submit" disabled={role === member.role} isBusy={update.isPending}>
               {update.isPending ? "Saving..." : "Change role"}
             </Button>
           </DialogFooter>

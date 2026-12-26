@@ -13,6 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatDateTime, formatMoney } from "@/lib/utils";
 import { dailyStockQueryOptions } from "@/routes/dashboard/inventory/-queries";
 import { ArchiveProductDialog } from "../-components/archive-product-dialog";
+import { ProductGallery } from "../-components/product-gallery";
 import { ProductLoader } from "../-components/product-loader";
 import type { Product } from "../-type";
 
@@ -73,6 +74,7 @@ function ProductDetails({ product }: { product: Product }) {
             <CardTitle>Details</CardTitle>
           </CardHeader>
           <CardContent className="space-y-5">
+            <ProductGallery product={product} canManage={canManage} />
             <p className="break-words whitespace-pre-line text-muted-foreground">
               {product.description || "No description."}
             </p>

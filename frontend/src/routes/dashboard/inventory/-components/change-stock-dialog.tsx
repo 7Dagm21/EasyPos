@@ -128,7 +128,7 @@ export function ChangeStockDialog({ product, onClose, onSaved }: ChangeStockDial
             <Button type="button" variant="outline" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit" disabled={form.isSubmitting}>
+            <Button type="submit" isBusy={form.isSubmitting}>
               {form.isSubmitting ? "Saving..." : "Update stock"}
             </Button>
           </DialogFooter>

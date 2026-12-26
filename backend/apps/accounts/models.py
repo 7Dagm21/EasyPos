@@ -21,6 +21,7 @@ from rest_framework import status
 from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
 
 from apps.accounts.exceptions import EmailDeliveryError, OTPError, SMSDeliveryError
+from apps.uploads.models import UploadedImage
 
 
 def send_account_email(to: str, subject: str, body: str) -> None:
@@ -70,6 +71,9 @@ class UserProfile(models.Model):
         related_name="profile",
     )
     full_name = models.CharField(max_length=150, blank=True)
+    photo = models.ForeignKey(
+        UploadedImage, on_delete=models.SET_NULL, related_name="profiles", null=True, blank=True
+    )
     is_email_verified = models.BooleanField(default=False)
     phone = models.CharField(
         max_length=16, null=True, blank=True, unique=True, help_text="Such as +251911223344."
@@ -91,6 +95,15 @@ class UserProfile(models.Model):
 
     def __str__(self) -> str:
         return self.full_name or self.user.username
+
+    @transaction.atomic
+    def set_photo(self, photo: UploadedImage | None) -> None:
+        """Replace the photo, or remove it with None."""
+        previous_id = self.photo_id
+        self.photo = photo
+        self.save(update_fields=["photo"])
+        if previous_id and previous_id != self.photo_id:
+            UploadedImage.objects.delete_unused([previous_id])
 
     def set_phone(self, phone: str | None) -> None:
         """Codes were confirmed for the old number, so a new one turns them off."""
@@ -373,7 +386,7 @@ class WorkspaceMembershipManager(models.Manager["WorkspaceMembership"]):
 
     def with_people(self) -> "models.QuerySet[WorkspaceMembership]":
         """Loads what `MemberSerializer` shows."""
-        return self.select_related("user__profile").prefetch_related("user__workspace_memberships")
+        return self.select_related("user__profile__photo").prefetch_related("user__workspace_memberships")
 
     def usable_by(self, user) -> "models.QuerySet[WorkspaceMembership]":
         """The stores the user can open, oldest membership first."""

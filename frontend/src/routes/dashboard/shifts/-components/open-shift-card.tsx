@@ -47,7 +47,7 @@ export function OpenShiftCard({ onOpened }: { onOpened: () => void }) {
             step="0.01"
           />
           <FormStatus error={form.formError} />
-          <Button type="submit" disabled={form.isSubmitting}>
+          <Button type="submit" isBusy={form.isSubmitting}>
             {form.isSubmitting ? "Opening..." : "Open shift"}
           </Button>
         </form>

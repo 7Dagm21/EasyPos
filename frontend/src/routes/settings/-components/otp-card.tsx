@@ -110,7 +110,7 @@ function ConfirmPassword({ submitLabel, onSubmit, onCancel }: ConfirmPasswordPro
       />
       <FormStatus error={form.formError} />
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={form.isSubmitting}>
+        <Button type="submit" isBusy={form.isSubmitting}>
           {form.isSubmitting ? "Checking..." : submitLabel}
         </Button>
         <Button type="button" variant="outline" onClick={onCancel}>

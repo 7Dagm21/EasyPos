@@ -1,6 +1,7 @@
 import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
+import { LoaderCircle } from "lucide-react"
 import { Slot } from "radix-ui"
 
 const buttonVariants = cva(
@@ -46,9 +47,20 @@ const Button = React.forwardRef<
   React.ComponentPropsWithoutRef<"button"> &
     VariantProps<typeof buttonVariants> & {
       asChild?: boolean
+      /** Shows a spinner before the text and blocks clicks. Not for `asChild`. */
+      isBusy?: boolean
     }
 >(function Button(
-  { className, variant = "default", size = "default", asChild = false, ...props },
+  {
+    className,
+    variant = "default",
+    size = "default",
+    asChild = false,
+    isBusy = false,
+    disabled,
+    children,
+    ...props
+  },
   ref
 ) {
   const Comp = asChild ? Slot.Root : "button"
@@ -60,8 +72,19 @@ const Button = React.forwardRef<
       data-variant={variant}
       data-size={size}
       className={cn(buttonVariants({ variant, size, className }))}
+      disabled={disabled || isBusy}
+      aria-busy={isBusy || undefined}
       {...props}
-    />
+    >
+      {isBusy && !asChild ? (
+        <>
+          <LoaderCircle className="animate-spin" aria-hidden="true" />
+          {children}
+        </>
+      ) : (
+        children
+      )}
+    </Comp>
   )
 })
 

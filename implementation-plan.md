@@ -86,7 +86,8 @@ EasyPOS is a small-to-medium university project: a complete, working point-of-sa
 | Record | Exists today | Planned change | Module |
 | :--- | :--- | :--- | :--- |
 | Workspace | `Workspace`, `WorkspaceMembership.role` (`owner`, `manager`, `cashier`) | None | 1 |
-| Product / SKU | `sku` and `barcode` (unique per workspace), `description`, `unit_price`, `is_active` | None | 2 |
+| Product / SKU | `sku` and `barcode` (unique per workspace), `description`, `unit_price`, `is_active` | `cover_image` added, and `ProductImage` for up to 4 more pictures | 2 |
+| Uploaded picture | None | `UploadedImage`: Cloudinary's `asset_id`, `public_id`, `version`, `format`, `width`, `height`, and `bytes`, with its store and who uploaded it. Products and profiles link to it | 2 |
 | Category | `workspace`, `name`, `slug` (unique per workspace) | None | 2 |
 | Stock quantity | `Product.stock`, `low_stock_threshold`, `StockMovement` | None | 2 |
 | Sale | `workspace`, `receipt_number`, `cashier`, `total`, `currency`, `payment_method`, `created_at` | `customer_name` added (blank means walk-in). `shift` added (empty without an open shift) | 3, 5 |
@@ -103,6 +104,8 @@ Only completed sales are saved, so every saved sale is paid. Receipts show "Paid
 4. **Stock changes only through `StockMovement.objects`** (`adjust()` and `record_sale()`), and each one writes a `StockMovement`. Sale movements store the receipt number in `reference`.
 5. **Receipts and reports read `Sale` and `SaleItem`.** Never recalculate past sales from current product prices.
 6. **Day boundaries use the store's timezone.** `TIME_ZONE` is `Africa/Addis_Ababa`; the database stores UTC.
+
+7. **Every picture is uploaded to `POST /api/uploads/`,** which stores it on Cloudinary in `media/images/products/<store>/` or `media/images/profiles/<user>/`. Pictures can be up to 2 MB. The returned `id` is then saved on the product or profile, which accepts only its own store's or person's pictures.
 
 ### Role access
 

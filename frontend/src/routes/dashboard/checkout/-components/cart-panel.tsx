@@ -96,7 +96,8 @@ export function CartPanel({ cart, onCheckout }: CartPanelProps) {
               type="submit"
               size="lg"
               className="h-12 w-full text-base"
-              disabled={form.isSubmitting || isOverStock}
+              disabled={isOverStock}
+              isBusy={form.isSubmitting}
             >
               {form.isSubmitting ? "Saving the sale..." : `Charge ${formatMoney(cart.total)}`}
             </Button>

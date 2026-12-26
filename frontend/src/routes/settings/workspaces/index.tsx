@@ -107,6 +107,7 @@ function WorkspaceList({ workspaces }: { workspaces: Workspace[] }) {
                     variant="outline"
                     aria-label={`Switch to ${name}`}
                     disabled={open.isPending}
+                    isBusy={open.isPending && open.variables === id}
                     onClick={() => open.mutate(id)}
                   >
                     Switch
