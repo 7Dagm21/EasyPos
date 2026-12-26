@@ -10,7 +10,7 @@ export const ROLE_LABELS: Record<UserRole, string> = {
 export const ROLE_SUMMARIES: Record<UserRole, string> = {
   owner: "Full access, including managers, roles, and store details. A store has one owner.",
   cashier: "Sells at the till and looks up products and stock.",
-  manager: "Everything a cashier does, plus edits products and stock, sees daily sales, and manages cashiers.",
+  manager: "Everything a cashier does, plus edits products and stock, sees reports, and manages cashiers.",
 };
 
 const EVERYONE: readonly UserRole[] = ["owner", "manager", "cashier"];
@@ -21,8 +21,10 @@ const OWNER: readonly UserRole[] = ["owner"];
 export const ROLE_ACCESS: readonly { action: string; roles: readonly UserRole[] }[] = [
   { action: "Sell at the point of sale", roles: EVERYONE },
   { action: "Look up products and stock", roles: EVERYONE },
+  { action: "Find and print receipts", roles: EVERYONE },
+  { action: "Open and close their own shift", roles: EVERYONE },
   { action: "Edit products, categories, and stock", roles: MANAGERS },
-  { action: "See daily sales", roles: MANAGERS },
+  { action: "See reports and everyone's shifts, and export sales", roles: MANAGERS },
   { action: "Add, edit, deactivate, and remove cashiers", roles: MANAGERS },
   { action: "Create new stores", roles: MANAGERS },
   { action: "Manage managers the same way, and change roles", roles: OWNER },

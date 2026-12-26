@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useLocation } from "@tanstack/react-router";
+import { Link, useLocation } from "@tanstack/react-router";
 import { WifiOff } from "lucide-react";
 import type { ReactNode } from "react";
 import { useAuth } from "@/auth/AuthContext";
@@ -37,7 +37,12 @@ function AppFooter() {
     <footer className="border-t bg-card text-sm text-muted-foreground print:hidden">
       <Container className="flex flex-wrap justify-between gap-x-6 gap-y-1 py-4">
         <span>{profile?.workspace?.name}</span>
-        <span>EasyPOS {new Date().getFullYear()}</span>
+        <span className="flex gap-4">
+          <Link to="/help" className="underline-offset-4 hover:text-foreground hover:underline">
+            Help
+          </Link>
+          EasyPOS {new Date().getFullYear()}
+        </span>
       </Container>
     </footer>
   );

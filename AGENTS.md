@@ -13,7 +13,7 @@ Instructions and conventions for AI coding agents and developers working in **Ea
   - `frontend/src/components/`: Components shared by 2+ features; `components/ui/` holds shadcn/ui (`@/*` path alias)
   - `frontend/src/lib/`: Native `fetch` client (`api-client.ts`), query key roots (`query-keys.ts`) & shared helpers
   - `frontend/src/auth/`: Session storage & `AuthContext`
-  - `frontend/tests/`: Frontend tests
+  - `frontend/tests/`: Vitest tests
 - `nginx/`: Reverse-proxy config (`nginx.conf`) routing `/` to frontend and `/api/`, `/admin/`, `/static/` to backend
 - `docker-compose.dev.yml`: Containerized local dev (PostgreSQL, Django `runserver`, Vite HMR)
 - `docker-compose.yml`: Production stack (PostgreSQL, Gunicorn, frontend Nginx, gateway Nginx, Docker secrets)
@@ -49,6 +49,7 @@ Instructions and conventions for AI coding agents and developers working in **Ea
 - **Frontend:**
   ```bash
   npm --prefix frontend run build
+  npm --prefix frontend test
   ```
 - **Docker Compose:**
   ```bash

@@ -22,24 +22,25 @@ Browser ──► Nginx (:80) / Vite Dev (:5173)
 
 ---
 
-## 2. Current Status (2026-12-26, after PR #12)
+## 2. Current Status (2026-12-26, after PR #13)
 
 | Module | Area | Status | Next step |
 | :--- | :--- | :--- | :--- |
 | **1** | Authentication & accounts | Merged (PR #4, #5); rebuilt in step 3 (PR #8) | Done |
 | **2** | Product catalog & inventory | Merged (PR #3); access-control defects fixed in step 1 (PR #6); pages rebuilt in step 4 (PR #9) | Done |
 | **3** | Point of sale & checkout | Rebuilt in step 5 (PR #10) | Done |
-| **4** | Receipts & reports | Receipts and CSV built in step 6 (PR #11); reports built in step 8 | Review step 8 |
-| **5** | Dashboard, shifts & integration | Layout, role-aware navigation (PR #7), and overview charts (PR #9) merged; shifts built in step 7 (PR #12) | Help page, integration tests |
+| **4** | Receipts & reports | Receipts and CSV built in step 6 (PR #11); reports built in step 8 (PR #13) | Done |
+| **5** | Dashboard, shifts & integration | Layout, role-aware navigation (PR #7), and overview charts (PR #9) merged; shifts built in step 7 (PR #12); help page built in step 9 | Full scenario on the production stack |
 
 - The screens in this repository already read live data from the API. No sample operational data remains in `frontend/src`. There are no demo accounts: people sign up, and `seed_data --username <name>` can add sample products to their store.
 - All 127 backend tests pass; the two for competing checkouts and shifts need PostgreSQL, so CI, which uses SQLite, skips them. The checkout, API, inventory, and reconciliation tests were also run on PostgreSQL during step 5.
-- The frontend has no working automated tests: `npm test` calls Jest without TypeScript support, and CI runs only the build.
+- All 34 frontend tests (Vitest) pass. They cover the cart, the pages each role can open, barcode entry, store days, and money fields, and run in CI.
 
 ### What's left
-Seven of the nine steps are merged, and step 8 (reports) is ready for review. Then:
+Eight of the nine steps are merged. Step 9 has two pull requests:
 
-1. **Help and release (next):** help page, working frontend tests in CI, the full scenario on the production stack, the three SCM documents (still empty), and release `EPOS-BL-001`.
+1. **Help and tests (ready for review):** help page, and working frontend tests in CI.
+2. **Release:** the full scenario on the production stack, the three SCM documents (still empty), and release `EPOS-BL-001`.
 
 Section 6 has the details of each.
 
@@ -55,8 +56,8 @@ One developer builds everything, so work top to bottom. Each step belongs to one
 | **5** | 3 | `checkout` | Restyle point of sale; barcode entry; optional customer name | 5.7, 6.3 | Merged (PR #10) |
 | **6** | 4 | `receipts` | Receipt search, details, print, and CSV export; store timezone | 6.4 | Merged (PR #11) |
 | **7** | 5 | `shifts` | Open and close a cash drawer | 6.5 | Merged (PR #12) |
-| **8** | 4 | `reports` | Sales report and the finished overview page | 5.7, 6.4 | Ready for review |
-| **9** | 5 | `help-and-release` | Help page, final checks, SCM documents, release `EPOS-BL-001` | 6.5, 7–9 | |
+| **8** | 4 | `reports` | Sales report and the finished overview page | 5.7, 6.4 | Merged (PR #13) |
+| **9** | 5 | `help-and-tests`, `release` | Help page, frontend tests, final checks, SCM documents, release `EPOS-BL-001` | 6.5, 7–9 | Help and tests ready for review |
 
 If time runs short, cut the help page first. Do not cut steps 1, 6, or 9.
 
@@ -174,7 +175,7 @@ The top bar holds the logo, which links to the home page, the Dashboard tab, and
 
 - **Profile menu (top right):** name and email linking to the profile, then Account Settings (opens the first page the user may see), Workspaces, and Sign out.
 - **Above the sidebar:** the signed-in user's avatar, name, and email, linking to their profile. Phones use the profile menu instead.
-- **Footer:** store name, and a link to Help (`/help`) once it exists.
+- **Footer:** store name, and a link to Help (`/help`).
 - **Old routes:** `/settings/*` replaced `/profile` and `/workspace`. `/dashboard/receipts` and `/dashboard/reports` replaced `/dashboard/reconciliation`.
 - Show a link only when its page exists.
 
@@ -304,8 +305,8 @@ These pages replace `profile.tsx` and `workspace.tsx`. Their API calls moved fro
   - Checkout links the sale to the cashier's open shift. Checkout still works with no open shift.
 - [x] Shift screen (`/dashboard/shifts`).
 - [x] The redesigned overview (section 5.7).
-- [ ] A short static help page (`/help`).
-- [ ] Add each new page to the navigation as it is merged (section 5.2).
+- [x] A short static help page (`/help`).
+- [x] Add each new page to the navigation as it is merged (section 5.2).
 
 **Done when:** each role sees only pages it can use, and the full store workflow passes end to end.
 
@@ -330,7 +331,7 @@ Write backend tests with each feature. Before release, run this scenario by hand
 - A second store cannot see or change any of the first store's data.
 
 **Automation:**
-- Replace the non-working Jest script with Vitest and a small set of tests: cart totals and limits, and role-based navigation. Run them in CI.
+- Done: Vitest replaced the non-working Jest script. Run the tests with `npm --prefix frontend test`; CI runs them too.
 - Run the scenario once on the production Compose stack before release.
 
 ---
@@ -351,7 +352,7 @@ Keep them short and accurate to what was built.
 **Every pull request:**
 - `backend/.venv/bin/python backend/manage.py check` and `makemigrations --check --dry-run` are clean.
 - `backend/.venv/bin/python backend/manage.py test tests --verbosity=2` passes, including new tests for the change.
-- `npm --prefix frontend run build` passes, and frontend tests pass once section 7 automation is in place.
+- `npm --prefix frontend run build` passes, and so does `npm --prefix frontend test`.
 - `docker compose config --quiet` and `docker compose -f docker-compose.dev.yml config --quiet` pass.
 - New store data is workspace-scoped, with a test proving another store cannot access it.
 - `CHANGELOG.md` is updated, and the change is merged through a pull request with passing CI.
