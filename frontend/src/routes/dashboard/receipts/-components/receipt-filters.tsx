@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
+import { DateFilter } from "@/components/date-filter";
 import { SearchInput } from "@/components/search-input";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import type { ReceiptFilters as Filters } from "../-type";
 
@@ -58,27 +58,5 @@ export function ReceiptFilters({ filters, onChange }: ReceiptFiltersProps) {
         </Button>
       )}
     </div>
-  );
-}
-
-interface DateFilterProps {
-  label: string;
-  value?: string;
-  min?: string;
-  max?: string;
-  onChange: (value: string | undefined) => void;
-}
-
-function DateFilter({ label, value = "", onChange, ...limits }: DateFilterProps) {
-  return (
-    <label className="min-w-0 flex-1 space-y-1.5 text-sm font-medium sm:flex-none">
-      <span className="block">{label}</span>
-      <Input
-        type="date"
-        value={value}
-        onChange={(event) => onChange(event.target.value || undefined)}
-        {...limits}
-      />
-    </label>
   );
 }

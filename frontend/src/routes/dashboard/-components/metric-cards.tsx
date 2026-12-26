@@ -1,7 +1,7 @@
 import { AlertTriangle, Banknote, Receipt, ShoppingBag } from "lucide-react";
 import { StatCard } from "@/components/stat-card";
 import { formatMoney } from "@/lib/utils";
-import type { ReconciliationSummary } from "@/routes/dashboard/reconciliation/-type";
+import type { ReconciliationSummary } from "@/routes/dashboard/reports/-type";
 
 export function MetricCards({ summary }: { summary?: ReconciliationSummary }) {
   const averageSale = summary?.today_sales_count

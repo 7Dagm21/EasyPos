@@ -2,7 +2,6 @@ import {
   Archive,
   Banknote,
   Boxes,
-  CalendarDays,
   ChartColumn,
   FolderOpen,
   KeyRound,
@@ -26,7 +25,7 @@ export interface NavPage {
     | "/dashboard/checkout"
     | "/dashboard/receipts"
     | "/dashboard/shifts"
-    | "/dashboard/reconciliation"
+    | "/dashboard/reports"
     | "/dashboard/products"
     | "/dashboard/products/categories"
     | "/dashboard/products/archived"
@@ -60,12 +59,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       { to: "/dashboard/checkout", label: "Point of sale", icon: ShoppingCart },
       { to: "/dashboard/receipts", label: "Receipts", icon: ReceiptText },
       { to: "/dashboard/shifts", label: "Shifts", icon: Banknote },
-      {
-        to: "/dashboard/reconciliation",
-        label: "Daily sales",
-        icon: CalendarDays,
-        roles: MANAGERS,
-      },
+      { to: "/dashboard/reports", label: "Reports", icon: ChartColumn, roles: MANAGERS },
     ],
   },
   {

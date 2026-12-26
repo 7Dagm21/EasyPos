@@ -13,11 +13,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Changing your email needs your password. Members' passwords follow the same rules as everyone else's, instead of a 4-character minimum.
 
 ### Added
+- Reports (`/dashboard/reports`), for owners and managers: total sales, transactions, average sale, sales per day, payment methods, and best sellers for up to a year, with a CSV export of the same days (`GET /api/reconciliation/reports/sales/`).
+- The overview lists the five latest sales, for everyone in the store.
 - Shifts (`/dashboard/shifts`): enter the cash you start with, and count it again when you finish to see whether any is missing or extra. The page explains how it works. Sales belong to the cashier's open shift; selling still works without one. Cashiers see their own shifts, owners and managers see everyone's. The overview and point of sale show whether a shift is open.
 - Receipts (`/dashboard/receipts`): everyone in the store can search past sales by receipt number, customer, or cashier, filter them by date, open one (`GET /api/sales/<receipt_number>/`), and print it, also right after a sale. Prints fit an 80mm roll or ordinary paper.
 - Export receipts to a CSV file (`GET /api/sales/export/`), for owners and managers. It has every receipt that matches the search and dates.
 - Checkout: scan a barcode, or type it or a SKU and press Enter, to add a product; filter by category; and add an optional customer name, shown on the receipt.
-- Charts, using shadcn's chart component and Recharts. Inventory: units in and out each day (`GET /api/inventory/stock-movements/daily/`, with `?sku=` for one product) and stock value by category. Overview: daily sales, stock in and out, and point of sale takings by payment method (`GET /api/reconciliation/daily/`); daily sales is also on the Daily sales page. Products: best sellers (`GET /api/inventory/stock-movements/best-sellers/`) and products by category. They cover the last 14 days and are for owners and managers.
+- Charts, using shadcn's chart component and Recharts. Inventory: units in and out each day (`GET /api/inventory/stock-movements/daily/`, with `?sku=` for one product) and stock value by category. Overview: daily sales, stock in and out, and point of sale takings by payment method (`GET /api/reconciliation/daily/`). Products: best sellers (`GET /api/inventory/stock-movements/best-sellers/`) and products by category. They cover the last 14 days and are for owners and managers.
 - A page for each product (`/dashboard/products/<id>`) with its details, stock, and a chart of its stock in and out. Everyone in the store can open it.
 - Products have an optional description.
 - Search the stock history by product, SKU, or receipt number.
@@ -51,7 +53,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 - Days start at midnight in Addis Ababa instead of 03:00 (`TIME_ZONE`), in sales totals, charts, and date filters.
-- `GET /api/sales/` returns pages of 20 (`count`, `results`) instead of the latest 50 in `sales`, and accepts `search`, `date_from`, and `date_to`. The recent sales table on Daily sales is replaced by a link to Receipts.
+- `GET /api/sales/` returns pages of 20 (`count`, `results`) instead of the latest 50 in `sales`, and accepts `search`, `date_from`, and `date_to`.
+- Reports replaces the Daily sales page (`/dashboard/reconciliation`). The stock value is on Inventory.
 - Point of sale has the new design and works on phones, with products in pages of 10. The cart follows price and stock changes while it is open, and marks products that have run out.
 - Products and Inventory have the new design and work on phones. Cashiers see them without edit buttons. Products are added and edited on their own pages instead of in a dialog, and archived ones have their own page in the sidebar, as do categories, for owners and managers. Archiving a product and deleting a category ask for confirmation, and form errors appear beside their field.
 - Inventory lists what needs restocking first. One "Update stock" form records deliveries, added units, lost or damaged units, and counts. It replaces the "+5" button and the "Attention Needed" list.

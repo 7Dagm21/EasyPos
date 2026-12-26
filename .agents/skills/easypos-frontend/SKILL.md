@@ -29,7 +29,7 @@ frontend/
         ├── __root.tsx       # Layout and auth guard (PUBLIC_PATHS)
         ├── -layout/         # Header, sidebars, footer (centered with components/container.tsx); navigation.ts lists pages and roles
         ├── index.tsx        # Home: products only, no sidebar; its components live in -home/
-        ├── dashboard/       # /dashboard/*: overview, checkout, receipts, shifts, reconciliation, products, inventory
+        ├── dashboard/       # /dashboard/*: overview, checkout, receipts, shifts, reports, products, inventory
         └── <feature>/       # (auth), settings, dashboard/<page>
             ├── index.tsx    # Route config and page composition
             ├── -api.ts      # apiFetch calls
@@ -59,7 +59,7 @@ frontend/
 3. **Route Loaders & Queries (`queryOptions`):**
    - Keep typed `queryOptions({ queryKey, queryFn, staleTime })` factories in the feature's `-queries.ts`, with keys built from `queryKeys` in `src/lib/query-keys.ts`, so both route `loader`s and React components share identical keys and return types.
    - Prefetch route data inside `loader: ({ context: { queryClient } }) => queryClient.query({ ...options, staleTime: "static" })` (`ensureQueryData` is deprecated) and consume it in components via `useQuery(...)` / `useSuspenseQuery(...)`.
-   - Wrap writes in `useMutation` hooks in `-queries.ts` (`checkout`, product creation, stock updates), invalidating with `invalidateStockData(queryClient)` so dashboard, inventory, and reconciliation views stay synchronized.
+   - Wrap writes in `useMutation` hooks in `-queries.ts` (`checkout`, product creation, stock updates), invalidating with `invalidateStockData(queryClient)` so dashboard, inventory, and report views stay synchronized.
 
 ---
 
@@ -81,6 +81,7 @@ frontend/
 - Use `usePages` with `Pagination` for loaded lists, and `canManageStore(user)` to hide edit actions from cashiers.
 - Use `PageHeader`, `StatCard`, `EmptyState`, and `ErrorState` from `src/components/` for page structure and states.
 - Printing leaves out the header, sidebar, and footer. Add `print:hidden` to anything else on a page that should not be printed.
+- Work out days with `lib/store-dates.ts`, so they match the server's `TIME_ZONE` instead of the browser's.
 - Use the `success`, `warning`, and `destructive` tokens for status colors, never palette classes such as `bg-amber-50`. The app is light mode only.
 - Style exclusively with Tailwind CSS utility classes and semantic shadcn theme tokens (`bg-background`, `text-foreground`, `text-muted-foreground`, `bg-card`, `text-destructive`) defined in `frontend/src/index.css`—do not write ad-hoc inline style objects or separate raw CSS stylesheets unless defining `@media print` receipt rules.
 

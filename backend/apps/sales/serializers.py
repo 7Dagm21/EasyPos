@@ -31,12 +31,9 @@ class CheckoutSerializer(serializers.Serializer):
         return quantities
 
 
-class SaleFilterSerializer(serializers.Serializer):
-    """Validates the query parameters of the receipt list."""
+class DateRangeSerializer(serializers.Serializer):
+    """Validates the days a list or report covers."""
 
-    search = serializers.CharField(
-        required=False, allow_blank=True, help_text="Receipt number, customer, or cashier"
-    )
     date_from = serializers.DateField(required=False, help_text="First day, included")
     date_to = serializers.DateField(required=False, help_text="Last day, included")
 
@@ -47,6 +44,14 @@ class SaleFilterSerializer(serializers.Serializer):
                 {"date_to": "The last day can't be before the first day."}
             )
         return attrs
+
+
+class SaleFilterSerializer(DateRangeSerializer):
+    """Validates the query parameters of the receipt list."""
+
+    search = serializers.CharField(
+        required=False, allow_blank=True, help_text="Receipt number, customer, or cashier"
+    )
 
 
 class SaleItemSerializer(serializers.ModelSerializer):

@@ -35,7 +35,6 @@ function ReceiptsPage() {
       <PageHeader title="Receipts" description="Find a past sale, open it, and print it.">
         {canManageStore(user) && (
           <Button
-            variant="outline"
             title="Download every receipt that matches the search and dates"
             disabled={!data?.count || exportCsv.isPending}
             onClick={() => exportCsv.mutate(filters)}

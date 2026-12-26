@@ -22,25 +22,24 @@ Browser ──► Nginx (:80) / Vite Dev (:5173)
 
 ---
 
-## 2. Current Status (2026-12-26, after PR #11)
+## 2. Current Status (2026-12-26, after PR #12)
 
 | Module | Area | Status | Next step |
 | :--- | :--- | :--- | :--- |
 | **1** | Authentication & accounts | Merged (PR #4, #5); rebuilt in step 3 (PR #8) | Done |
 | **2** | Product catalog & inventory | Merged (PR #3); access-control defects fixed in step 1 (PR #6); pages rebuilt in step 4 (PR #9) | Done |
 | **3** | Point of sale & checkout | Rebuilt in step 5 (PR #10) | Done |
-| **4** | Receipts & reports | Receipts and CSV built in step 6 (PR #11); today's totals and 14-day sales charts exist | Reports |
-| **5** | Dashboard, shifts & integration | Layout, role-aware navigation (PR #7), and overview charts (PR #9) merged; shifts built in step 7 | Review step 7; then help page, integration tests |
+| **4** | Receipts & reports | Receipts and CSV built in step 6 (PR #11); reports built in step 8 | Review step 8 |
+| **5** | Dashboard, shifts & integration | Layout, role-aware navigation (PR #7), and overview charts (PR #9) merged; shifts built in step 7 (PR #12) | Help page, integration tests |
 
 - The screens in this repository already read live data from the API. No sample operational data remains in `frontend/src`. There are no demo accounts: people sign up, and `seed_data --username <name>` can add sample products to their store.
-- All 120 backend tests pass; the two for competing checkouts and shifts need PostgreSQL, so CI, which uses SQLite, skips them. The checkout, API, inventory, and reconciliation tests were also run on PostgreSQL during step 5.
+- All 127 backend tests pass; the two for competing checkouts and shifts need PostgreSQL, so CI, which uses SQLite, skips them. The checkout, API, inventory, and reconciliation tests were also run on PostgreSQL during step 5.
 - The frontend has no working automated tests: `npm test` calls Jest without TypeScript support, and CI runs only the build.
 
 ### What's left
-Six of the nine steps are merged, and step 7 (shifts) is ready for review. Then, in build order:
+Seven of the nine steps are merged, and step 8 (reports) is ready for review. Then:
 
-1. **Reports (next):** sales report for a date range, and the finished overview (recent sales).
-2. **Help and release:** help page, working frontend tests in CI, the full scenario on the production stack, the three SCM documents (still empty), and release `EPOS-BL-001`.
+1. **Help and release (next):** help page, working frontend tests in CI, the full scenario on the production stack, the three SCM documents (still empty), and release `EPOS-BL-001`.
 
 Section 6 has the details of each.
 
@@ -55,8 +54,8 @@ One developer builds everything, so work top to bottom. Each step belongs to one
 | **4** | 2 | `products-and-inventory` | Restyle products and inventory; hide edit actions from cashiers; move `apps/inventory/services.py` into models and managers; category pages; charts | 5.7, 6.2 | Merged (PR #9) |
 | **5** | 3 | `checkout` | Restyle point of sale; barcode entry; optional customer name | 5.7, 6.3 | Merged (PR #10) |
 | **6** | 4 | `receipts` | Receipt search, details, print, and CSV export; store timezone | 6.4 | Merged (PR #11) |
-| **7** | 5 | `shifts` | Open and close a cash drawer | 6.5 | Ready for review |
-| **8** | 4 | `reports` | Sales report and the finished overview page | 5.7, 6.4 | |
+| **7** | 5 | `shifts` | Open and close a cash drawer | 6.5 | Merged (PR #12) |
+| **8** | 4 | `reports` | Sales report and the finished overview page | 5.7, 6.4 | Ready for review |
 | **9** | 5 | `help-and-release` | Help page, final checks, SCM documents, release `EPOS-BL-001` | 6.5, 7–9 | |
 
 If time runs short, cut the help page first. Do not cut steps 1, 6, or 9.
@@ -176,7 +175,7 @@ The top bar holds the logo, which links to the home page, the Dashboard tab, and
 - **Profile menu (top right):** name and email linking to the profile, then Account Settings (opens the first page the user may see), Workspaces, and Sign out.
 - **Above the sidebar:** the signed-in user's avatar, name, and email, linking to their profile. Phones use the profile menu instead.
 - **Footer:** store name, and a link to Help (`/help`) once it exists.
-- **Old routes:** `/settings/*` replaced `/profile` and `/workspace`. Remove `/dashboard/reconciliation` when receipts and reports replace it.
+- **Old routes:** `/settings/*` replaced `/profile` and `/workspace`. `/dashboard/receipts` and `/dashboard/reports` replaced `/dashboard/reconciliation`.
 - Show a link only when its page exists.
 
 ### 5.3 Theme
@@ -218,7 +217,7 @@ These pages replace `profile.tsx` and `workspace.tsx`. Their API calls moved fro
 
 | Page | Main purpose | Key changes | Module |
 | :--- | :--- | :--- | :--- |
-| Overview | "How is the store doing, and what needs attention?" | Sales, transactions, average sale, low stock, and charts are done. The current shift is shown. Left: recent sales | 5 |
+| Overview | "How is the store doing, and what needs attention?" | Sales, transactions, average sale, low stock, charts, the current shift, and recent sales | 5 |
 | Point of sale | Complete a sale quickly | Focused search/scan field, category filter, product grid, fixed cart with a large charge button | 3 |
 | Products | Manage what the store sells | Clear table, filters, add/edit form, category management | 2 |
 | Inventory | Know what to restock and do it | Status counts that filter the table, stock actions, movement history | 2 |
@@ -282,15 +281,15 @@ These pages replace `profile.tsx` and `workspace.tsx`. Their API calls moved fro
 **Done when:** a cashier can scan products and check out; stock never goes negative; and a failed checkout records nothing.
 
 ### 6.4 Module 4 — Receipts and Reports
-- [x] Today's totals on `/dashboard/reconciliation`.
+- [x] Today's totals on the overview.
 - [x] Sales per day and by payment method for the last 14 days: `GET /api/reconciliation/daily/`.
 - [x] Transaction history: extend `GET /api/sales/` with pagination, `search` (receipt number, customer, cashier), `date_from`, and `date_to`.
 - [x] Receipt details: `GET /api/sales/<receipt_number>/` and `/dashboard/receipts/<receipt_number>`.
 - [x] Printable receipt using `window.print()` and `@media print`, available after checkout and from history.
-- [ ] Sales report: `GET /api/reconciliation/reports/sales/?date_from=&date_to=` returning total revenue, transaction count, average sale, daily totals, and best-selling products; shown at `/dashboard/reports`.
+- [x] Sales report: `GET /api/reconciliation/reports/sales/?date_from=&date_to=` returning total revenue, transaction count, average sale, daily totals, and best-selling products for at most a year; shown at `/dashboard/reports`.
 - [x] CSV export of the receipts that match the search and dates: `GET /api/sales/export/`.
 - [x] Set the store timezone (section 4, rule 6).
-- [ ] Tests: report totals equal the sum of the matching sales, date boundaries are correct, and other stores' sales never appear.
+- [x] Tests: report totals equal the sum of the matching sales, date boundaries are correct, and other stores' sales never appear.
 
 **Done when:** any completed sale can be found, opened, and printed, and the report, CSV, and receipts agree for the same date range.
 
@@ -304,7 +303,8 @@ These pages replace `profile.tsx` and `workspace.tsx`. Their API calls moved fro
   - `expected_cash` = `opening_float` + the shift's paid cash sales; `variance` = `counted_cash` − `expected_cash`. It is shown only after closing, so cashiers enter what they really counted.
   - Checkout links the sale to the cashier's open shift. Checkout still works with no open shift.
 - [x] Shift screen (`/dashboard/shifts`).
-- [ ] A short static help page (`/help`), and the redesigned overview (section 5.7).
+- [x] The redesigned overview (section 5.7).
+- [ ] A short static help page (`/help`).
 - [ ] Add each new page to the navigation as it is merged (section 5.2).
 
 **Done when:** each role sees only pages it can use, and the full store workflow passes end to end.
