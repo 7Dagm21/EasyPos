@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { ShoppingCart } from "lucide-react";
 import { useRef, useState } from "react";
 import { ErrorState } from "@/components/error-state";
@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { Sale } from "@/lib/sale";
 import { formatMoney } from "@/lib/utils";
 import { productsQueryOptions } from "@/routes/dashboard/products/-queries";
+import { currentShiftQueryOptions } from "@/routes/dashboard/shifts/-queries";
 import { CartPanel } from "./-components/cart-panel";
 import { ProductPicker } from "./-components/product-picker";
 import { ReceiptCard } from "./-components/receipt-card";
@@ -25,6 +26,7 @@ function CheckoutPage() {
     ...productsQueryOptions(),
     refetchInterval: 30_000,
   });
+  const { data: shift } = useQuery(currentShiftQueryOptions());
   const cart = useCart(products);
   const checkout = useCheckout();
   const [receipt, setReceipt] = useState<Sale | null>(null);
@@ -73,7 +75,18 @@ function CheckoutPage() {
             </Button>
           )}
         </div>
-        <div ref={cartRef} className="scroll-mt-24 lg:sticky lg:top-24">
+        <div ref={cartRef} className="scroll-mt-24 space-y-4 lg:sticky lg:top-24">
+          {shift === null && (
+            <p className="text-sm text-muted-foreground print:hidden">
+              You have no open shift, so cash sales aren&apos;t tracked.{" "}
+              <Link
+                to="/dashboard/shifts"
+                className="font-medium text-primary underline-offset-4 hover:underline"
+              >
+                Open a shift
+              </Link>
+            </p>
+          )}
           {receipt && cart.units === 0 ? (
             <ReceiptCard sale={receipt} onNewSale={() => setReceipt(null)} />
           ) : (

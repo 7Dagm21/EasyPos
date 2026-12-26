@@ -12,6 +12,7 @@ export function useCheckout() {
     onSettled: () => {
       void invalidateStockData(queryClient);
       void queryClient.invalidateQueries({ queryKey: queryKeys.sales });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.shifts });
     },
   });
 }

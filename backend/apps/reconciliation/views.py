@@ -5,15 +5,24 @@ from decimal import Decimal
 from django.db.models import F, Sum
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
-from rest_framework import viewsets
+from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from apps.accounts.permissions import IsWorkspaceManager, get_user_workspace
+from apps.accounts.models import WorkspaceMembership
+from apps.accounts.permissions import IsWorkspaceManager, get_user_membership, get_user_workspace
 from apps.inventory.models import Product
 from apps.inventory.serializers import ProductSerializer
-from apps.reconciliation.serializers import DailySalesSerializer, ReconciliationSummarySerializer
+from apps.reconciliation.models import CashierShift
+from apps.reconciliation.serializers import (
+    CashierShiftSerializer,
+    CloseShiftSerializer,
+    DailySalesSerializer,
+    OpenShiftSerializer,
+    ReconciliationSummarySerializer,
+)
 from apps.sales.models import Sale
 
 
@@ -64,3 +73,57 @@ class ReconciliationViewSet(viewsets.ViewSet):
         """Sales and money taken on each of the last 14 days."""
         totals = Sale.objects.daily_totals(get_user_workspace(request.user), days=self.CHART_DAYS)
         return Response(DailySalesSerializer(totals, many=True).data)
+
+
+class ShiftPagination(PageNumberPagination):
+    page_size = 20
+
+
+class CashierShiftViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
+    """Everyone opens and closes their own shift. Owners and managers see everyone's."""
+
+    serializer_class = CashierShiftSerializer
+    pagination_class = ShiftPagination
+
+    def get_queryset(self):
+        membership = get_user_membership(self.request.user)
+        shifts = CashierShift.objects.with_details().filter(workspace=membership.workspace)
+        if membership.role == WorkspaceMembership.ROLE_CASHIER:
+            shifts = shifts.filter(cashier=self.request.user)
+        return shifts
+
+    def shift_response(self, shift: CashierShift, status_code: int = status.HTTP_200_OK):
+        return Response(
+            self.get_serializer(self.get_queryset().get(pk=shift.pk)).data, status=status_code
+        )
+
+    @extend_schema(responses={200: CashierShiftSerializer, 204: None})
+    @action(detail=False, pagination_class=None)
+    def current(self, request):
+        """The user's own open shift, or 204 when there is none."""
+        shift = CashierShift.objects.open_for(get_user_workspace(request.user), request.user).first()
+        if shift is None:
+            return Response(status=status.HTTP_204_NO_CONTENT)
+        return self.shift_response(shift)
+
+    @extend_schema(request=OpenShiftSerializer, responses={201: CashierShiftSerializer})
+    @action(detail=False, methods=["post"])
+    def open(self, request):
+        """Start a shift with the cash that is in the drawer."""
+        data = OpenShiftSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        shift = CashierShift.objects.open(
+            get_user_workspace(request.user), request.user, **data.validated_data
+        )
+        return self.shift_response(shift, status.HTTP_201_CREATED)
+
+    @extend_schema(request=CloseShiftSerializer, responses=CashierShiftSerializer)
+    @action(detail=False, methods=["post"])
+    def close(self, request):
+        """End the user's own shift with the cash they counted."""
+        data = CloseShiftSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        shift = CashierShift.objects.close(
+            get_user_workspace(request.user), request.user, **data.validated_data
+        )
+        return self.shift_response(shift)

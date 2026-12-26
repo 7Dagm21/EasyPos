@@ -22,26 +22,25 @@ Browser ──► Nginx (:80) / Vite Dev (:5173)
 
 ---
 
-## 2. Current Status (2026-12-26, after PR #10)
+## 2. Current Status (2026-12-26, after PR #11)
 
 | Module | Area | Status | Next step |
 | :--- | :--- | :--- | :--- |
 | **1** | Authentication & accounts | Merged (PR #4, #5); rebuilt in step 3 (PR #8) | Done |
 | **2** | Product catalog & inventory | Merged (PR #3); access-control defects fixed in step 1 (PR #6); pages rebuilt in step 4 (PR #9) | Done |
 | **3** | Point of sale & checkout | Rebuilt in step 5 (PR #10) | Done |
-| **4** | Receipts & reports | Receipts built in step 6; today's totals and 14-day sales charts exist | Review step 6; then reports |
-| **5** | Dashboard, shifts & integration | Layout, role-aware navigation (PR #7), and overview charts (PR #9) merged | Shifts, help page, integration tests |
+| **4** | Receipts & reports | Receipts and CSV built in step 6 (PR #11); today's totals and 14-day sales charts exist | Reports |
+| **5** | Dashboard, shifts & integration | Layout, role-aware navigation (PR #7), and overview charts (PR #9) merged; shifts built in step 7 | Review step 7; then help page, integration tests |
 
 - The screens in this repository already read live data from the API. No sample operational data remains in `frontend/src`. There are no demo accounts: people sign up, and `seed_data --username <name>` can add sample products to their store.
-- All 113 backend tests pass; the one for competing checkouts needs PostgreSQL, so CI, which uses SQLite, skips it. The checkout, API, inventory, and reconciliation tests were also run on PostgreSQL during step 5.
+- All 120 backend tests pass; the two for competing checkouts and shifts need PostgreSQL, so CI, which uses SQLite, skips them. The checkout, API, inventory, and reconciliation tests were also run on PostgreSQL during step 5.
 - The frontend has no working automated tests: `npm test` calls Jest without TypeScript support, and CI runs only the build.
 
 ### What's left
-Five of the nine steps are merged, and step 6 (receipts) is ready for review. Then, in build order:
+Six of the nine steps are merged, and step 7 (shifts) is ready for review. Then, in build order:
 
-1. **Shifts (next):** open and close a cash drawer, and compare expected with counted cash.
-2. **Reports:** sales report for a date range, and the finished overview (current shift and recent sales).
-3. **Help and release:** help page, working frontend tests in CI, the full scenario on the production stack, the three SCM documents (still empty), and release `EPOS-BL-001`.
+1. **Reports (next):** sales report for a date range, and the finished overview (recent sales).
+2. **Help and release:** help page, working frontend tests in CI, the full scenario on the production stack, the three SCM documents (still empty), and release `EPOS-BL-001`.
 
 Section 6 has the details of each.
 
@@ -55,8 +54,8 @@ One developer builds everything, so work top to bottom. Each step belongs to one
 | **3** | 1 | `account-and-settings` | Rebuild authentication; settings pages; restyle sign-in pages; no demo accounts | 5.6, 5.7, 6.1 | Merged (PR #8) |
 | **4** | 2 | `products-and-inventory` | Restyle products and inventory; hide edit actions from cashiers; move `apps/inventory/services.py` into models and managers; category pages; charts | 5.7, 6.2 | Merged (PR #9) |
 | **5** | 3 | `checkout` | Restyle point of sale; barcode entry; optional customer name | 5.7, 6.3 | Merged (PR #10) |
-| **6** | 4 | `receipts` | Receipt search, details, print, and CSV export; store timezone | 6.4 | Ready for review |
-| **7** | 5 | `shifts` | Open and close a cash drawer | 6.5 | |
+| **6** | 4 | `receipts` | Receipt search, details, print, and CSV export; store timezone | 6.4 | Merged (PR #11) |
+| **7** | 5 | `shifts` | Open and close a cash drawer | 6.5 | Ready for review |
 | **8** | 4 | `reports` | Sales report and the finished overview page | 5.7, 6.4 | |
 | **9** | 5 | `help-and-release` | Help page, final checks, SCM documents, release `EPOS-BL-001` | 6.5, 7–9 | |
 
@@ -90,10 +89,10 @@ EasyPOS is a small-to-medium university project: a complete, working point-of-sa
 | Product / SKU | `sku` and `barcode` (unique per workspace), `description`, `unit_price`, `is_active` | None | 2 |
 | Category | `workspace`, `name`, `slug` (unique per workspace) | None | 2 |
 | Stock quantity | `Product.stock`, `low_stock_threshold`, `StockMovement` | None | 2 |
-| Sale | `workspace`, `receipt_number`, `cashier`, `total`, `currency`, `payment_method`, `created_at` | `customer_name` added (blank means walk-in). Add `shift` (nullable) | 3, 5 |
+| Sale | `workspace`, `receipt_number`, `cashier`, `total`, `currency`, `payment_method`, `created_at` | `customer_name` added (blank means walk-in). `shift` added (empty without an open shift) | 3, 5 |
 | Sale items | `sku`, `product_name`, `quantity`, `unit_price`, `subtotal`, copied at time of sale | None | 3 |
 | Receipt | The `Sale` record, identified by `receipt_number` | No separate table | 4 |
-| Shift | — | `CashierShift` (section 6.5) | 5 |
+| Shift | `CashierShift` (section 6.5) | None | 5 |
 
 Only completed sales are saved, so every saved sale is paid. Receipts show "Paid" without a separate status field.
 
@@ -219,7 +218,7 @@ These pages replace `profile.tsx` and `workspace.tsx`. Their API calls moved fro
 
 | Page | Main purpose | Key changes | Module |
 | :--- | :--- | :--- | :--- |
-| Overview | "How is the store doing, and what needs attention?" | Sales, transactions, average sale, low stock, and charts are done. Left: current shift and recent sales, once shifts and receipts exist | 5 |
+| Overview | "How is the store doing, and what needs attention?" | Sales, transactions, average sale, low stock, and charts are done. The current shift is shown. Left: recent sales | 5 |
 | Point of sale | Complete a sale quickly | Focused search/scan field, category filter, product grid, fixed cart with a large charge button | 3 |
 | Products | Manage what the store sells | Clear table, filters, add/edit form, category management | 2 |
 | Inventory | Know what to restock and do it | Status counts that filter the table, stock actions, movement history | 2 |
@@ -299,12 +298,13 @@ These pages replace `profile.tsx` and `workspace.tsx`. Their API calls moved fro
 - [x] Dashboard with live metrics and low-stock list, and shared navigation.
 - [x] Theme, shared components, and app shell (sections 5.3–5.5).
 - [x] Role-aware navigation and route guards following the table in section 4. Buttons follow as each page is restyled.
-- [x] Cashier overview: shows a checkout shortcut and low stock instead of the manager-only summary. Add their shift in step 7.
-- [ ] Shifts: `CashierShift` with `workspace`, `cashier`, `opened_at`, `closed_at`, `opening_float`, `expected_cash`, `counted_cash`, `variance`, `status` (`open`, `closed`), and `notes`. Allow one open shift per cashier in a workspace.
-  - `POST /api/reconciliation/shifts/open/`, `POST /api/reconciliation/shifts/close/`, `GET /api/reconciliation/shifts/current/`, and `GET /api/reconciliation/shifts/` (owner and manager).
-  - `expected_cash` = `opening_float` + the shift's paid cash sales; `variance` = `counted_cash` − `expected_cash`.
+- [x] Cashier overview: shows a checkout shortcut and low stock instead of the manager-only summary. Their shift is shown too.
+- [x] Shifts: `CashierShift` with `workspace`, `cashier`, `opened_at`, `closed_at` (empty while open), `opening_float`, `expected_cash`, `counted_cash`, and `notes`. `variance` is calculated. Allow one open shift per cashier in a workspace.
+  - `POST /api/reconciliation/shifts/open/`, `POST /api/reconciliation/shifts/close/`, `GET /api/reconciliation/shifts/current/`, and `GET /api/reconciliation/shifts/` (cashiers get only their own).
+  - `expected_cash` = `opening_float` + the shift's paid cash sales; `variance` = `counted_cash` − `expected_cash`. It is shown only after closing, so cashiers enter what they really counted.
   - Checkout links the sale to the cashier's open shift. Checkout still works with no open shift.
-- [ ] Shift screen (`/dashboard/shifts`), a short static help page (`/help`), and the redesigned overview (section 5.7).
+- [x] Shift screen (`/dashboard/shifts`).
+- [ ] A short static help page (`/help`), and the redesigned overview (section 5.7).
 - [ ] Add each new page to the navigation as it is merged (section 5.2).
 
 **Done when:** each role sees only pages it can use, and the full store workflow passes end to end.
