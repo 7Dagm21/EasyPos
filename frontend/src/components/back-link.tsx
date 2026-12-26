@@ -11,7 +11,7 @@ export function BackLink({ children, ...link }: BackLinkProps) {
   return (
     <Link
       {...link}
-      className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+      className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground print:hidden"
     >
       <ArrowLeft className="size-4" aria-hidden="true" />
       {children}

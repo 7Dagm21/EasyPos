@@ -1,13 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/query-keys";
-import { fetchDailySales, fetchReconciliationSummary, fetchSales } from "./-api";
-
-export const salesQueryOptions = () =>
-  queryOptions({
-    queryKey: queryKeys.sales,
-    queryFn: fetchSales,
-    staleTime: 15_000,
-  });
+import { fetchDailySales, fetchReconciliationSummary } from "./-api";
 
 export const reconciliationSummaryQueryOptions = () =>
   queryOptions({

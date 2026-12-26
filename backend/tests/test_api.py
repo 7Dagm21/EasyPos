@@ -126,8 +126,8 @@ class EasyPOSAPITests(APITestCase):
 
         sales_res = self.client.get("/api/sales/")
         self.assertEqual(sales_res.status_code, 200)
-        self.assertEqual(len(sales_res.data["sales"]), 1)
-        self.assertEqual(sales_res.data["sales"][0]["receipt_number"], ok_res.data["receipt_number"])
+        self.assertEqual(len(sales_res.data["results"]), 1)
+        self.assertEqual(sales_res.data["results"][0]["receipt_number"], ok_res.data["receipt_number"])
 
     def test_token_refresh_and_inventory_crud_search(self) -> None:
         login_res = self.client.post(
@@ -244,7 +244,7 @@ class EasyPOSAPITests(APITestCase):
             self.client.patch("/api/inventory/products/SKU-101/", {"stock": 999}, format="json").status_code,
             404,
         )
-        self.assertEqual(self.client.get("/api/sales/").data["sales"], [])
+        self.assertEqual(self.client.get("/api/sales/").data["results"], [])
         rec_b = self.client.get("/api/reconciliation/summary/").data
         self.assertEqual(rec_b["sku_count"], 0)
         self.assertEqual(rec_b["today_sales_count"], 0)

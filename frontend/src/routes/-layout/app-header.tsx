@@ -6,7 +6,7 @@ import { UserMenu } from "./user-menu";
 
 export function AppHeader() {
   return (
-    <header className="sticky top-0 z-20 border-b bg-card">
+    <header className="sticky top-0 z-20 border-b bg-card print:hidden">
       <Container className="flex h-16 items-center justify-between">
         <Link
           to="/"

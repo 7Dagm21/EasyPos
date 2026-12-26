@@ -1,6 +1,7 @@
 import {
   Archive,
   Boxes,
+  CalendarDays,
   ChartColumn,
   FolderOpen,
   KeyRound,
@@ -22,6 +23,7 @@ const OWNER: readonly UserRole[] = ["owner"];
 export interface NavPage {
   to:
     | "/dashboard/checkout"
+    | "/dashboard/receipts"
     | "/dashboard/reconciliation"
     | "/dashboard/products"
     | "/dashboard/products/categories"
@@ -54,7 +56,13 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     label: "Sell",
     pages: [
       { to: "/dashboard/checkout", label: "Point of sale", icon: ShoppingCart },
-      { to: "/dashboard/reconciliation", label: "Daily sales", icon: ReceiptText, roles: MANAGERS },
+      { to: "/dashboard/receipts", label: "Receipts", icon: ReceiptText },
+      {
+        to: "/dashboard/reconciliation",
+        label: "Daily sales",
+        icon: CalendarDays,
+        roles: MANAGERS,
+      },
     ],
   },
   {

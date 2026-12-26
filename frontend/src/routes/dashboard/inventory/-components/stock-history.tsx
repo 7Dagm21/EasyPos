@@ -26,6 +26,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
+import { formatDateTime } from "@/lib/utils";
 import { MOVEMENTS_PAGE_SIZE } from "../-api";
 import { stockMovementsQueryOptions } from "../-queries";
 import type { MovementType, StockMovement } from "../-type";
@@ -137,10 +138,6 @@ export function StockHistory({ sku, onShowAll }: StockHistoryProps) {
   );
 }
 
-function formatTime(iso: string): string {
-  return new Date(iso).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" });
-}
-
 function MovementTable({ movements }: { movements: StockMovement[] }) {
   return (
     <Card className="py-0">
@@ -165,7 +162,7 @@ function MovementTable({ movements }: { movements: StockMovement[] }) {
                   <p className="text-muted-foreground">{movement.sku}</p>
                   <p className="text-muted-foreground lg:hidden">
                     <span className="sm:hidden">{label}, </span>
-                    {formatTime(movement.created_at)}, {who}
+                    {formatDateTime(movement.created_at, "medium")}, {who}
                   </p>
                 </TableCell>
                 <TableCell className="hidden break-words whitespace-normal sm:table-cell">
@@ -187,7 +184,7 @@ function MovementTable({ movements }: { movements: StockMovement[] }) {
                   </p>
                 </TableCell>
                 <TableCell className="hidden pr-4 pl-6 lg:table-cell">
-                  <p>{formatTime(movement.created_at)}</p>
+                  <p>{formatDateTime(movement.created_at, "medium")}</p>
                   <p className="text-muted-foreground">{who}</p>
                 </TableCell>
               </TableRow>

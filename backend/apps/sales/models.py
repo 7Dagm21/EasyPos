@@ -18,7 +18,24 @@ def new_receipt_number() -> str:
     return f"EPOS-{timezone.now():%Y%m%d%H%M%S}-{uuid.uuid4().hex[:6].upper()}"
 
 
-class SaleManager(models.Manager):
+class SaleQuerySet(models.QuerySet):
+    def matching(self, search: str = "", date_from=None, date_to=None) -> "SaleQuerySet":
+        """Narrow to sales by receipt number, customer, or cashier, and by day."""
+        sales = self
+        if search:
+            sales = sales.filter(
+                Q(receipt_number__icontains=search)
+                | Q(customer_name__icontains=search)
+                | Q(cashier__username__icontains=search)
+            )
+        if date_from:
+            sales = sales.filter(created_at__date__gte=date_from)
+        if date_to:
+            sales = sales.filter(created_at__date__lte=date_to)
+        return sales
+
+
+class SaleManager(models.Manager.from_queryset(SaleQuerySet)):
     @transaction.atomic
     def checkout(self, workspace, cashier, quantities: dict[str, int], **details) -> "Sale":
         """Sell units, given by SKU, at today's prices. When any line fails, nothing is saved."""

@@ -53,10 +53,10 @@ function RootLayout() {
         <Outlet />
       </Layout>
       {import.meta.env.DEV && (
-        <>
+        <div className="print:hidden">
           <TanStackRouterDevtools position="bottom-right" />
           <ReactQueryDevtools initialIsOpen={false} buttonPosition="bottom-left" />
-        </>
+        </div>
       )}
     </>
   );

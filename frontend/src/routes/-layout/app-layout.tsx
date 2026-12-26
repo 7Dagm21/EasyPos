@@ -23,7 +23,7 @@ function OfflineBanner() {
   return (
     <p
       role="alert"
-      className="flex items-center justify-center gap-2 bg-destructive/10 px-4 py-2 text-sm font-medium text-destructive"
+      className="flex items-center justify-center gap-2 bg-destructive/10 px-4 py-2 text-sm font-medium text-destructive print:hidden"
     >
       <WifiOff className="size-4" aria-hidden="true" />
       Can&apos;t reach the server. Changes won&apos;t be saved until the connection is back.
@@ -34,7 +34,7 @@ function OfflineBanner() {
 function AppFooter() {
   const { data: profile } = useQuery(profileQueryOptions());
   return (
-    <footer className="border-t bg-card text-sm text-muted-foreground">
+    <footer className="border-t bg-card text-sm text-muted-foreground print:hidden">
       <Container className="flex flex-wrap justify-between gap-x-6 gap-y-1 py-4">
         <span>{profile?.workspace?.name}</span>
         <span>EasyPOS {new Date().getFullYear()}</span>
