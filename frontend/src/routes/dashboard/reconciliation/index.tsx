@@ -1,24 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { DailySalesChart } from "@/components/daily-sales-chart";
 import { PageHeader } from "@/components/page-header";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { SalesTable } from "./-components/sales-table";
+import { Button } from "@/components/ui/button";
 import { SummaryCards } from "./-components/summary-cards";
-import {
-  dailySalesQueryOptions,
-  reconciliationSummaryQueryOptions,
-  salesQueryOptions,
-} from "./-queries";
+import { dailySalesQueryOptions, reconciliationSummaryQueryOptions } from "./-queries";
 
 export const Route = createFileRoute("/dashboard/reconciliation/")({
   loader: async ({ context: { queryClient } }) => {
-    await Promise.all([
-      queryClient
-        .query({ ...reconciliationSummaryQueryOptions(), staleTime: "static" })
-        .catch(() => null),
-      queryClient.query({ ...salesQueryOptions(), staleTime: "static" }).catch(() => []),
-    ]);
+    await queryClient
+      .query({ ...reconciliationSummaryQueryOptions(), staleTime: "static" })
+      .catch(() => null);
   },
   component: ReconciliationPage,
 });
@@ -27,12 +19,15 @@ function ReconciliationPage() {
   const { data: summary, isPending: summaryPending, error: summaryError } = useQuery(
     reconciliationSummaryQueryOptions(),
   );
-  const { data: sales = [], isPending: salesPending, error: salesError } = useQuery(salesQueryOptions());
   const daily = useQuery(dailySalesQueryOptions());
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Daily sales" description="Today's totals, stock value, and recent sales." />
+      <PageHeader title="Daily sales" description="Today's totals and stock value.">
+        <Button variant="outline" asChild>
+          <Link to="/dashboard/receipts">View receipts</Link>
+        </Button>
+      </PageHeader>
 
       {summaryError && <p className="text-sm text-destructive">{summaryError.message}</p>}
 
@@ -43,25 +38,6 @@ function ReconciliationPage() {
         error={daily.error}
         onRetry={() => void daily.refetch()}
       />
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Recent Sales Receipts</CardTitle>
-          <CardDescription>Latest persisted checkout transactions ordered newest first.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {salesError && <p className="mb-3 text-sm text-destructive">{salesError.message}</p>}
-          {salesPending ? (
-            <p className="text-sm text-muted-foreground">Loading receipts...</p>
-          ) : sales.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              No sales recorded yet. Complete a transaction in Checkout to generate a receipt.
-            </p>
-          ) : (
-            <SalesTable sales={sales} />
-          )}
-        </CardContent>
-      </Card>
     </div>
   );
 }

@@ -22,27 +22,26 @@ Browser ──► Nginx (:80) / Vite Dev (:5173)
 
 ---
 
-## 2. Current Status (2026-12-25, after PR #9)
+## 2. Current Status (2026-12-26, after PR #10)
 
 | Module | Area | Status | Next step |
 | :--- | :--- | :--- | :--- |
 | **1** | Authentication & accounts | Merged (PR #4, #5); rebuilt in step 3 (PR #8) | Done |
 | **2** | Product catalog & inventory | Merged (PR #3); access-control defects fixed in step 1 (PR #6); pages rebuilt in step 4 (PR #9) | Done |
-| **3** | Point of sale & checkout | Rebuilt in step 5 | Review step 5 |
-| **4** | Receipts & reports | A 50-row sales list, today's totals, and 14-day sales charts exist | Receipt search/details, print, reports, CSV |
+| **3** | Point of sale & checkout | Rebuilt in step 5 (PR #10) | Done |
+| **4** | Receipts & reports | Receipts built in step 6; today's totals and 14-day sales charts exist | Review step 6; then reports |
 | **5** | Dashboard, shifts & integration | Layout, role-aware navigation (PR #7), and overview charts (PR #9) merged | Shifts, help page, integration tests |
 
 - The screens in this repository already read live data from the API. No sample operational data remains in `frontend/src`. There are no demo accounts: people sign up, and `seed_data --username <name>` can add sample products to their store.
-- All 103 backend tests pass; the one for competing checkouts needs PostgreSQL, so CI, which uses SQLite, skips it. The checkout, API, inventory, and reconciliation tests were also run on PostgreSQL during step 5.
+- All 113 backend tests pass; the one for competing checkouts needs PostgreSQL, so CI, which uses SQLite, skips it. The checkout, API, inventory, and reconciliation tests were also run on PostgreSQL during step 5.
 - The frontend has no working automated tests: `npm test` calls Jest without TypeScript support, and CI runs only the build.
 
 ### What's left
-Four of the nine steps are merged, and step 5 (checkout) is ready for review. Then, in build order:
+Five of the nine steps are merged, and step 6 (receipts) is ready for review. Then, in build order:
 
-1. **Receipts (next):** search past sales, open one, and print it.
-2. **Shifts:** open and close a cash drawer, and compare expected with counted cash.
-3. **Reports:** sales report for a date range, CSV export, store timezone, and the finished overview (current shift and recent sales).
-4. **Help and release:** help page, working frontend tests in CI, the full scenario on the production stack, the three SCM documents (still empty), and release `EPOS-BL-001`.
+1. **Shifts (next):** open and close a cash drawer, and compare expected with counted cash.
+2. **Reports:** sales report for a date range, and the finished overview (current shift and recent sales).
+3. **Help and release:** help page, working frontend tests in CI, the full scenario on the production stack, the three SCM documents (still empty), and release `EPOS-BL-001`.
 
 Section 6 has the details of each.
 
@@ -55,13 +54,13 @@ One developer builds everything, so work top to bottom. Each step belongs to one
 | **2** | 5 | `app-layout` | Theme, shared components, top bar, sidebar, footer, profile menu | 5.3–5.5 | Merged (PR #7) |
 | **3** | 1 | `account-and-settings` | Rebuild authentication; settings pages; restyle sign-in pages; no demo accounts | 5.6, 5.7, 6.1 | Merged (PR #8) |
 | **4** | 2 | `products-and-inventory` | Restyle products and inventory; hide edit actions from cashiers; move `apps/inventory/services.py` into models and managers; category pages; charts | 5.7, 6.2 | Merged (PR #9) |
-| **5** | 3 | `checkout` | Restyle point of sale; barcode entry; optional customer name | 5.7, 6.3 | Ready for review |
-| **6** | 4 | `receipts` | Receipt search, details, and print | 6.4 | |
+| **5** | 3 | `checkout` | Restyle point of sale; barcode entry; optional customer name | 5.7, 6.3 | Merged (PR #10) |
+| **6** | 4 | `receipts` | Receipt search, details, print, and CSV export; store timezone | 6.4 | Ready for review |
 | **7** | 5 | `shifts` | Open and close a cash drawer | 6.5 | |
-| **8** | 4 | `reports` | Sales report, CSV, and the finished overview page | 5.7, 6.4 | |
+| **8** | 4 | `reports` | Sales report and the finished overview page | 5.7, 6.4 | |
 | **9** | 5 | `help-and-release` | Help page, final checks, SCM documents, release `EPOS-BL-001` | 6.5, 7–9 | |
 
-If time runs short, cut in this order: CSV export, customer name, help page. Do not cut steps 1, 6, or 9.
+If time runs short, cut the help page first. Do not cut steps 1, 6, or 9.
 
 ---
 
@@ -104,7 +103,7 @@ Only completed sales are saved, so every saved sale is paid. Receipts show "Paid
 3. **Checkout deducts stock one way:** `Sale.objects.checkout()` locks the products with `select_for_update()`, validates every line, creates the `Sale`, then calls `StockMovement.objects.record_sale()`, all inside one `transaction.atomic()`. Any failure leaves both stock and sales unchanged.
 4. **Stock changes only through `StockMovement.objects`** (`adjust()` and `record_sale()`), and each one writes a `StockMovement`. Sale movements store the receipt number in `reference`.
 5. **Receipts and reports read `Sale` and `SaleItem`.** Never recalculate past sales from current product prices.
-6. **Day boundaries use the store's timezone.** `TIME_ZONE` is `UTC` today, so "today" starts at 03:00 in Addis Ababa. Change it to `Africa/Addis_Ababa` with the reports work.
+6. **Day boundaries use the store's timezone.** `TIME_ZONE` is `Africa/Addis_Ababa`; the database stores UTC.
 
 ### Role access
 
@@ -284,14 +283,14 @@ These pages replace `profile.tsx` and `workspace.tsx`. Their API calls moved fro
 **Done when:** a cashier can scan products and check out; stock never goes negative; and a failed checkout records nothing.
 
 ### 6.4 Module 4 — Receipts and Reports
-- [x] Basic recent sales list (latest 50) and today's totals on `/dashboard/reconciliation`.
+- [x] Today's totals on `/dashboard/reconciliation`.
 - [x] Sales per day and by payment method for the last 14 days: `GET /api/reconciliation/daily/`.
-- [ ] Transaction history: extend `GET /api/sales/` with pagination, `search` (receipt number, customer, cashier), `date_from`, and `date_to`.
-- [ ] Receipt details: `GET /api/sales/<receipt_number>/` and `/dashboard/receipts/<receipt_number>`.
-- [ ] Printable receipt using `window.print()` and `@media print`, available after checkout and from history.
+- [x] Transaction history: extend `GET /api/sales/` with pagination, `search` (receipt number, customer, cashier), `date_from`, and `date_to`.
+- [x] Receipt details: `GET /api/sales/<receipt_number>/` and `/dashboard/receipts/<receipt_number>`.
+- [x] Printable receipt using `window.print()` and `@media print`, available after checkout and from history.
 - [ ] Sales report: `GET /api/reconciliation/reports/sales/?date_from=&date_to=` returning total revenue, transaction count, average sale, daily totals, and best-selling products; shown at `/dashboard/reports`.
-- [ ] CSV export: `GET /api/reconciliation/export/` for the same date range.
-- [ ] Set the store timezone (section 4, rule 6).
+- [x] CSV export of the receipts that match the search and dates: `GET /api/sales/export/`.
+- [x] Set the store timezone (section 4, rule 6).
 - [ ] Tests: report totals equal the sum of the matching sales, date boundaries are correct, and other stores' sales never appear.
 
 **Done when:** any completed sale can be found, opened, and printed, and the report, CSV, and receipts agree for the same date range.

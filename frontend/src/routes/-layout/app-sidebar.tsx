@@ -49,7 +49,7 @@ function SidebarTabs({ label, groups, className, badges, children }: SidebarTabs
   }, [pathname]);
 
   return (
-    <div className="shrink-0 md:sticky md:top-24 md:w-52 md:space-y-4 md:self-start">
+    <div className="shrink-0 md:sticky md:top-24 md:w-52 md:space-y-4 md:self-start print:hidden">
       {/* Phones have the same shortcut in the header's profile menu. */}
       {user && (
         <Link

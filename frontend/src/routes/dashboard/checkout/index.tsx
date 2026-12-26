@@ -6,13 +6,13 @@ import { ErrorState } from "@/components/error-state";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import type { Sale } from "@/lib/sale";
 import { formatMoney } from "@/lib/utils";
 import { productsQueryOptions } from "@/routes/dashboard/products/-queries";
 import { CartPanel } from "./-components/cart-panel";
 import { ProductPicker } from "./-components/product-picker";
 import { ReceiptCard } from "./-components/receipt-card";
 import { useCheckout } from "./-queries";
-import type { Sale } from "./-type";
 import { useCart } from "./-use-cart";
 
 export const Route = createFileRoute("/dashboard/checkout/")({
@@ -32,9 +32,14 @@ function CheckoutPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Point of sale (Checkout)" description="Scan or add products, then take payment." />
+      <div className="print:hidden">
+        <PageHeader
+          title="Point of sale (Checkout)"
+          description="Scan or add products, then take payment."
+        />
+      </div>
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <div className="min-w-0">
+        <div className="min-w-0 print:hidden">
           {products ? (
             <ProductPicker
               // A new sale starts with an empty, focused search field.

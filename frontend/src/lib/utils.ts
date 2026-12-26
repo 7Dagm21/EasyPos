@@ -15,6 +15,6 @@ export function formatDate(iso: string, month: "long" | "short" = "long"): strin
   });
 }
 
-export function formatDateTime(iso: string): string {
-  return new Date(iso).toLocaleString("en-US", { dateStyle: "long", timeStyle: "short" });
+export function formatDateTime(iso: string, dateStyle: "long" | "medium" = "long"): string {
+  return new Date(iso).toLocaleString("en-US", { dateStyle, timeStyle: "short" });
 }

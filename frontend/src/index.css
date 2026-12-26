@@ -71,6 +71,11 @@
     --radius: 0.625rem;
 }
 
+/* Fits both receipt rolls and ordinary paper. */
+@page {
+  margin: 5mm;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
