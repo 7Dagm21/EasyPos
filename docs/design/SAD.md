@@ -66,16 +66,18 @@ erDiagram
 
 | Area | Endpoint | Notes |
 | :--- | :--- | :--- |
-| Auth & Accounts | `/api/accounts/*` | Register, login/refresh (JWT), logout, password reset, OTP, profile, workspaces, team & roles. |
-| Inventory | `/api/inventory/*` | Workspace-scoped categories, products, archive, stock adjustments, movement history. |
-| Sales & Receipts | `GET /api/sales/` | Paginated & filtered (`search`, `date_from`, `date_to`). |
-| Sales & Receipts | `POST /api/sales/` | Atomic checkout; rejects overselling; links open shift if present. |
+| Health & Docs | `/api/health/`, `/api/schema/`, `/api/docs/` | Service health check (`AllowAny`), OpenAPI schema, Swagger UI. |
+| Auth & Accounts | `/api/auth/*` | `jwt/create/`, `jwt/refresh/`, register, password reset, OTP, profile, `workspaces/`, `workspace/members/`. |
+| Inventory | `/api/inventory/*` | `categories/`, `products/`, `stock-movements/`, `alerts/`, archive and stock adjustments. |
+| Sales & Receipts | `GET /api/sales/` | Paginated (20/page) & filtered (`search`, `date_from`, `date_to`). |
+| Sales & Receipts | `POST /api/sales/checkout/` | Atomic checkout; rejects overselling; links open shift if present. |
 | Sales & Receipts | `GET /api/sales/<receipt_number>/` | Single receipt detail. |
 | Sales & Receipts | `GET /api/sales/export/` | CSV export matching search/date filters (Owner/Manager). |
+| Reconciliation | `GET /api/reconciliation/summary/` | Today's sales and stock value (Owner/Manager). |
 | Reconciliation | `GET /api/reconciliation/daily/` | Sales per day & payment method (last 14 days). |
 | Reconciliation | `GET /api/reconciliation/reports/sales/` | Revenue, count, average sale, daily totals, best sellers (`date_from`, `date_to`). |
 | Shifts | `/api/reconciliation/shifts/{open,close,current}/`, `GET /api/reconciliation/shifts/` | One open shift per cashier per workspace; variance shown after closing. |
-| Uploads | `/api/uploads/*` | Authenticated Cloudinary image upload. |
+| Uploads | `POST /api/uploads/` | Authenticated Cloudinary image upload (2 MB limit). |
 
 ---
 
