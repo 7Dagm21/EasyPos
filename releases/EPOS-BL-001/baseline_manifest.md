@@ -48,11 +48,11 @@
 
 ## 3. Verification Checklist
 
-- [ ] `backend/.venv/bin/python backend/manage.py check`
-- [ ] `backend/.venv/bin/python backend/manage.py makemigrations --check --dry-run`
-- [ ] `backend/.venv/bin/python backend/manage.py test tests --verbosity=2`
-- [ ] `npm --prefix frontend run build`
-- [ ] `npm --prefix frontend test`
-- [ ] `docker compose config --quiet`
-- [ ] `docker compose -f docker-compose.dev.yml config --quiet`
-- [ ] End-to-end manual scenario on the production Compose stack (owner → manager → cashier shift → sale → receipt print → report/CSV → close shift)
+- [ ] `backend\.venv\Scripts\python.exe backend\manage.py check` *(pending — pip install interrupted due to slow PyPI download)*
+- [ ] `backend\.venv\Scripts\python.exe backend\manage.py makemigrations --check --dry-run` *(pending)*
+- [ ] `backend\.venv\Scripts\python.exe backend\manage.py test tests --verbosity=2` *(pending)*
+- [x] `npm --prefix frontend run build` (`vite build && tsc --noEmit`, exit 0, 2026-12-27)
+- [x] `npm --prefix frontend test` (`vitest run`: 5 test files, 43 tests passed, exit 0, 2026-12-27)
+- [x] `docker compose config --quiet` (exit 0, 2026-12-27)
+- [x] `docker compose -f docker-compose.dev.yml config --quiet` (exit 0, 2026-12-27)
+- [ ] End-to-end manual scenario on the production Compose stack *(pending — Docker Desktop daemon was not running)*
