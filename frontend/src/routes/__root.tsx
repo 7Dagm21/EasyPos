@@ -4,15 +4,15 @@ import { createRootRouteWithContext, Outlet, redirect, useLocation } from "@tans
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 import type { AuthContextValue } from "@/auth/AuthContext";
 import { useAuth } from "@/auth/AuthContext";
-import { AppLayout, PublicLayout } from "./-layout/app-layout";
-import { canOpenPath, isCatalogPath } from "./-layout/navigation";
+import { AppLayout, FullWidthLayout, PublicLayout } from "./-layout/app-layout";
+import { canOpenPath, isFullWidthPage, isPublicPage } from "./-layout/navigation";
 
 export interface RouterContext {
   queryClient: QueryClient;
   auth: AuthContextValue;
 }
 
-/** Routes for signing in. Only these and the product pages are reachable while signed out. */
+/** Routes for signing in. Only these and isPublicPage are reachable while signed out. */
 const PUBLIC_PATHS = new Set([
   "/login",
   "/register",
@@ -27,7 +27,7 @@ function normalizePath(pathname: string): string {
 export const Route = createRootRouteWithContext<RouterContext>()({
   beforeLoad: ({ context, location }) => {
     const pathname = normalizePath(location.pathname);
-    if (PUBLIC_PATHS.has(pathname) || isCatalogPath(pathname)) {
+    if (PUBLIC_PATHS.has(pathname) || isPublicPage(pathname)) {
       return;
     }
     if (!context.auth.isAuthenticated) {
@@ -40,10 +40,17 @@ export const Route = createRootRouteWithContext<RouterContext>()({
   component: RootLayout,
 });
 
+function layoutFor(pathname: string, isAuthenticated: boolean) {
+  if (isFullWidthPage(pathname)) {
+    return FullWidthLayout;
+  }
+  return isAuthenticated && !PUBLIC_PATHS.has(pathname) ? AppLayout : PublicLayout;
+}
+
 function RootLayout() {
   const { isAuthenticated } = useAuth();
   const pathname = useLocation({ select: (location) => normalizePath(location.pathname) });
-  const Layout = isAuthenticated && !PUBLIC_PATHS.has(pathname) ? AppLayout : PublicLayout;
+  const Layout = layoutFor(pathname, isAuthenticated);
 
   return (
     <>

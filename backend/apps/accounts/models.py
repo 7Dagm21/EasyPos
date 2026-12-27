@@ -524,3 +524,16 @@ class WorkspaceMembership(models.Model):
         BlacklistedToken.objects.bulk_create(
             [BlacklistedToken(token=token) for token in tokens], ignore_conflicts=True
         )
+
+
+class NewsletterSubscriber(models.Model):
+    """An email address that asked for news about EasyPOS. It doesn't need an account."""
+
+    email = models.EmailField(unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return self.email

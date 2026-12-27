@@ -67,7 +67,7 @@ function TeamPage() {
           onRetry={() => void refetch()}
         />
       ) : (
-        <Skeleton className="h-60 rounded-xl" />
+        <Skeleton className="h-60 rounded-2xl" />
       )}
 
       <MemberDialogs

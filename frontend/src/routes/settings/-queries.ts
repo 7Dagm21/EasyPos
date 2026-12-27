@@ -26,7 +26,6 @@ import {
   setMemberActive,
   startEmailChange,
   startOtp,
-  updateLoginMethods,
   updateMember,
   updatePhone,
   updateProfile,
@@ -155,10 +154,6 @@ export function useCancelEmailChange() {
 
 export function useUpdatePhone() {
   return useMutation({ mutationFn: updatePhone, onSuccess: useSetProfile() });
-}
-
-export function useUpdateLoginMethods() {
-  return useMutation({ mutationFn: updateLoginMethods, onSuccess: useSetProfile() });
 }
 
 export function useStartOtp() {

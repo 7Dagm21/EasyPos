@@ -31,7 +31,7 @@ function ProfilePage() {
           onRetry={() => void refetch()}
         />
       ) : (
-        <Skeleton className="h-80 rounded-xl" />
+        <Skeleton className="h-80 rounded-2xl" />
       )}
     </div>
   );

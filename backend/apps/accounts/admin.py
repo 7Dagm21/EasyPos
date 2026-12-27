@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from apps.accounts.models import UserProfile, Workspace, WorkspaceMembership
+from apps.accounts.models import NewsletterSubscriber, UserProfile, Workspace, WorkspaceMembership
 
 
 @admin.register(UserProfile)
@@ -21,3 +21,9 @@ class WorkspaceAdmin(admin.ModelAdmin):
     list_display = ("name", "owner", "created_at")
     search_fields = ("name", "owner__username")
     inlines = [MembershipInline]
+
+
+@admin.register(NewsletterSubscriber)
+class NewsletterSubscriberAdmin(admin.ModelAdmin):
+    list_display = ("email", "created_at")
+    search_fields = ("email",)

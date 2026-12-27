@@ -27,12 +27,8 @@ export interface Profile {
   otp_enabled: boolean;
   /** False when the server has no way to send text messages. */
   otp_available: boolean;
-  /** What the user may type to sign in. */
-  login_methods: LoginMethods;
   workspace: { id: number; name: string } | null;
 }
-
-export type LoginMethods = Record<"username" | "email" | "phone", boolean>;
 
 /** A store the user belongs to, and their role in it. */
 export interface Workspace {

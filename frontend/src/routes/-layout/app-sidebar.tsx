@@ -15,12 +15,11 @@ import {
 } from "./navigation";
 
 const TAB_CLASS =
-  "flex h-10 shrink-0 items-center gap-3 rounded-lg px-3 text-[0.9375rem] font-medium outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-[current=page]:bg-accent aria-[current=page]:text-accent-foreground";
+  "group/tab flex h-10 shrink-0 items-center gap-3 rounded-xl px-3 text-[0.9375rem] font-medium outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground aria-[current=page]:[&_svg]:text-brand";
 
 interface SidebarTabsProps {
   label: string;
   groups: readonly NavGroup[];
-  className?: string;
   /** Extra text at the end of a tab, such as a count. */
   badges?: Partial<Record<string, ReactNode>>;
   /** Shown before the first group. */
@@ -28,7 +27,7 @@ interface SidebarTabsProps {
 }
 
 /** The signed-in user, then vertical tabs grouped by topic. On phones the tabs become a scrolling row above the page. */
-function SidebarTabs({ label, groups, className, badges, children }: SidebarTabsProps) {
+function SidebarTabs({ label, groups, badges, children }: SidebarTabsProps) {
   const { user } = useAuth();
   const pathname = useLocation({ select: (location) => location.pathname });
   const currentPage = findPage(pathname);
@@ -55,7 +54,7 @@ function SidebarTabs({ label, groups, className, badges, children }: SidebarTabs
         <Link
           to="/settings/profile"
           title="Open your profile"
-          className="hidden rounded-xl bg-card p-3 ring-1 ring-foreground/10 outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring md:block"
+          className="hidden rounded-2xl bg-card p-3 shadow-card ring-1 ring-primary/8 outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring md:block"
         >
           <UserHandle user={user} />
         </Link>
@@ -63,10 +62,7 @@ function SidebarTabs({ label, groups, className, badges, children }: SidebarTabs
       <nav
         ref={navRef}
         aria-label={label}
-        className={cn(
-          "relative flex gap-1 overflow-x-auto md:flex-col md:gap-4",
-          className,
-        )}
+        className="relative flex gap-1 overflow-x-auto rounded-2xl bg-card p-1.5 shadow-card ring-1 ring-primary/8 md:flex-col md:gap-4 md:p-2"
       >
         {children}
         {visibleGroups(groups, user?.role).map((group) => (
@@ -100,10 +96,9 @@ export function DashboardSidebar() {
     <SidebarTabs
       label="Dashboard"
       groups={NAV_GROUPS}
-      className="rounded-xl bg-card p-1.5 ring-1 ring-foreground/10 md:p-2"
       badges={{
         "/dashboard/inventory": restockCount > 0 && (
-          <span className="text-sm font-normal text-warning tabular-nums md:ml-auto">
+          <span className="text-sm font-normal text-warning tabular-nums group-aria-[current=page]/tab:text-primary-foreground md:ml-auto">
             <span aria-hidden="true">{restockCount} low</span>
             <span className="sr-only">{restockCount} products need restocking</span>
           </span>

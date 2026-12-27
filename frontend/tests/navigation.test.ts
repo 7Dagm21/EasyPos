@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
   canOpenPath,
   findPage,
-  isCatalogPath,
+  isPublicPage,
   NAV_GROUPS,
   SETTINGS_GROUPS,
   visibleGroups,
@@ -43,14 +43,14 @@ describe("pages for each role", () => {
 });
 
 describe("without signing in", () => {
-  test.each(["/", "/products/5"])("anyone can open %s", (path) => {
-    expect(isCatalogPath(path)).toBe(true);
+  test.each(["/", "/about", "/products", "/products/5"])("anyone can open %s", (path) => {
+    expect(isPublicPage(path)).toBe(true);
   });
 
-  test.each(["/dashboard", "/dashboard/products/5", "/settings/profile", "/help", "/products-old"])(
+  test.each(["/dashboard", "/dashboard/products/5", "/settings/profile", "/help", "/products-old", "/about-us"])(
     "%s needs an account",
     (path) => {
-      expect(isCatalogPath(path)).toBe(false);
+      expect(isPublicPage(path)).toBe(false);
     },
   );
 });

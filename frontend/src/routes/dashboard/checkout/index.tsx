@@ -83,7 +83,7 @@ function CheckoutPage() {
               onRetry={() => void refetch()}
             />
           ) : (
-            <Skeleton className="h-96 rounded-xl" />
+            <Skeleton className="h-96 rounded-2xl" />
           )}
           {/* On phones the cart is below the products. */}
           {cart.units > 0 && (

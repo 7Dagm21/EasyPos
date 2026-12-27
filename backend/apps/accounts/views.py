@@ -28,6 +28,7 @@ from apps.accounts.serializers import (
     MemberHistorySerializer,
     MemberSerializer,
     MemberUpdateSerializer,
+    NewsletterSerializer,
     OverviewPeriodSerializer,
     OverviewSerializer,
     OTPConfirmSerializer,
@@ -48,6 +49,7 @@ from apps.accounts.serializers import (
 from apps.accounts.throttles import (
     AccountThrottle,
     LoginThrottle,
+    NewsletterThrottle,
     PasswordResetThrottle,
     PublicAuthThrottle,
     ThrottledMessageMixin,
@@ -91,6 +93,7 @@ class AuthViewSet(ThrottledMessageMixin, ActionSerializerMixin, viewsets.Generic
         "forgot_password": ForgotPasswordSerializer,
         "reset_password": PasswordResetSerializer,
         "logout": LogoutSerializer,
+        "newsletter": NewsletterSerializer,
     }
 
     @action(detail=False, methods=["post"])
@@ -125,6 +128,12 @@ class AuthViewSet(ThrottledMessageMixin, ActionSerializerMixin, viewsets.Generic
 
     @action(detail=False, methods=["post"], throttle_classes=[])
     def logout(self, request):
+        self.save(request)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @action(detail=False, methods=["post"], throttle_classes=[NewsletterThrottle])
+    def newsletter(self, request):
+        """Answers the same way whether or not the address was already on the list."""
         self.save(request)
         return Response(status=status.HTTP_204_NO_CONTENT)
 

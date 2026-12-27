@@ -9,7 +9,7 @@ export const ROLE_LABELS: Record<UserRole, string> = {
 
 export const ROLE_SUMMARIES: Record<UserRole, string> = {
   owner: "Full access, including managers, roles, and store details. A store has one owner.",
-  cashier: "Sells at the till and looks up products and stock.",
+  cashier: "Sells at the checkout and looks up products and stock.",
   manager: "Everything a cashier does, plus edits products and stock, sees reports, and manages cashiers.",
 };
 

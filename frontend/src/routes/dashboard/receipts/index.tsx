@@ -64,7 +64,7 @@ function ReceiptsPage() {
           onRetry={() => void refetch()}
         />
       ) : !data ? (
-        <Skeleton className="h-80 rounded-xl" />
+        <Skeleton className="h-80 rounded-2xl" />
       ) : data.count === 0 ? (
         <EmptyState
           icon={ReceiptText}

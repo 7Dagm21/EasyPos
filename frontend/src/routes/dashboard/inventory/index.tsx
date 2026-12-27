@@ -110,7 +110,7 @@ function InventoryPage() {
           onRetry={() => void refetch()}
         />
       ) : (
-        <Skeleton className="h-96 rounded-xl" />
+        <Skeleton className="h-96 rounded-2xl" />
       )}
 
       {changing && (

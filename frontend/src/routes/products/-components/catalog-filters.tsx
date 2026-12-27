@@ -12,10 +12,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
-import { catalogChoicesQueryOptions } from "@/routes/products/-queries";
-import { CATALOG_ADDED, CATALOG_SORTS } from "@/routes/products/-schema";
-import type { CatalogFilters as Filters } from "@/routes/products/-type";
-import { focusProductSearch, PRODUCT_SEARCH_ID } from "../-layout/product-search-link";
+import { catalogChoicesQueryOptions } from "../-queries";
+import { CATALOG_ADDED, CATALOG_SORTS } from "../-schema";
+import type { CatalogFilters as Filters } from "../-type";
+import { focusProductSearch, PRODUCT_SEARCH_ID } from "../../-layout/product-search-link";
 
 const ALL = "all";
 
@@ -61,7 +61,7 @@ export function CatalogFilters({ filters, storeName, onChange }: CatalogFiltersP
         placeholder="Search products, categories, or stores"
         value={text}
         onChange={setText}
-        className="mx-auto max-w-xl [&_input]:h-11 [&_input]:scroll-mt-24 [&_input]:rounded-full"
+        className="mx-auto max-w-2xl [&_input]:h-14 [&_input]:scroll-mt-24 [&_input]:rounded-full [&_input]:border-transparent [&_input]:pl-12 [&_input]:text-base [&_input]:shadow-[0_0.5rem_1.5rem_rgb(11_46_107/0.12)] [&_input]:ring-1 [&_input]:ring-primary/10 [&_svg]:left-5"
       />
       <div className="flex flex-wrap items-center justify-center gap-3">
         <FilterSelect
@@ -87,6 +87,7 @@ export function CatalogFilters({ filters, storeName, onChange }: CatalogFiltersP
         {store && (
           <Button
             variant="secondary"
+            className="h-10 rounded-full px-4"
             aria-label={`Show every store, not only ${storeName ?? "this one"}`}
             onClick={() => onChange({ store: undefined })}
           >
@@ -98,6 +99,7 @@ export function CatalogFilters({ filters, storeName, onChange }: CatalogFiltersP
         {(search || category || added) && (
           <Button
             variant="outline"
+            className="h-10 rounded-full px-4"
             onClick={() => {
               setText("");
               onChange({ search: undefined, category: undefined, added: undefined });
@@ -132,7 +134,7 @@ function FilterSelect<Value extends string>({
       value={value ?? ALL}
       onValueChange={(next) => onChange(next === ALL ? undefined : (next as Value))}
     >
-      <SelectTrigger aria-label={label} className="w-full sm:w-56">
+      <SelectTrigger aria-label={label} className="w-full rounded-full border-primary/10 bg-card px-4 data-[size=default]:h-10 sm:w-52">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
