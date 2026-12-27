@@ -2,9 +2,11 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { cn } from "cn";
 import { Package } from "lucide-react";
+import { Container } from "@/components/container";
 import { EmptyState } from "@/components/empty-state";
 import { ErrorState } from "@/components/error-state";
-import { PageHeader } from "@/components/page-header";
+import { HeroBackground } from "@/components/hero-background";
+import { HeroTitle } from "@/components/hero-title";
 import { Pagination } from "@/components/pagination";
 import { ProductCard } from "@/components/product-card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -19,7 +21,7 @@ export const Route = createFileRoute("/products/")({
   component: CatalogPage,
 });
 
-const GRID_CLASS = "grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4";
+const GRID_CLASS = "grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4";
 
 /** Every store's products, for anyone. */
 function CatalogPage() {
@@ -28,23 +30,33 @@ function CatalogPage() {
   const { data } = useQuery(catalogQueryOptions(filters));
 
   return (
-    <div className="space-y-6">
-      <PageHeader title="Products" description="See what each store sells, and where to find it." />
-      <CatalogFilters
-        filters={filters}
-        storeName={data?.results.find(({ store }) => store.id === filters.store)?.store.name}
-        onChange={(patch) =>
-          // Other results start again from page 1.
-          void navigate({
-            search: (current) => ({ ...current, ...patch, page: undefined }),
-            replace: true,
-          })
-        }
-      />
-      <Results
-        filters={filters}
-        onPageChange={(page) => void navigate({ search: (current) => ({ ...current, page }) })}
-      />
+    <div className="bg-card">
+      <section className="relative isolate">
+        <HeroBackground />
+        <Container className="pt-14 pb-10 text-center lg:pt-20 lg:pb-14">
+          <HeroTitle>Find what you need, shop by shop</HeroTitle>
+          <p className="mx-auto mt-3 mb-9 max-w-xl text-lg text-pretty text-muted-foreground">
+            See what each store sells, what it costs, and how to reach them.
+          </p>
+          <CatalogFilters
+            filters={filters}
+            storeName={data?.results.find(({ store }) => store.id === filters.store)?.store.name}
+            onChange={(patch) =>
+              // Other results start again from page 1.
+              void navigate({
+                search: (current) => ({ ...current, ...patch, page: undefined }),
+                replace: true,
+              })
+            }
+          />
+        </Container>
+      </section>
+      <Container className="space-y-8 pb-20 lg:pb-24">
+        <Results
+          filters={filters}
+          onPageChange={(page) => void navigate({ search: (current) => ({ ...current, page }) })}
+        />
+      </Container>
     </div>
   );
 }
@@ -69,7 +81,7 @@ function Results({ filters, onPageChange }: ResultsProps) {
     return (
       <div className={GRID_CLASS}>
         {Array.from({ length: 8 }, (_, index) => (
-          <Skeleton key={index} className="h-96 rounded-xl" />
+          <Skeleton key={index} className="h-96 rounded-2xl" />
         ))}
       </div>
     );

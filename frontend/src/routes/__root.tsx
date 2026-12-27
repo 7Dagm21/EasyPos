@@ -4,8 +4,8 @@ import { createRootRouteWithContext, Outlet, redirect, useLocation } from "@tans
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 import type { AuthContextValue } from "@/auth/AuthContext";
 import { useAuth } from "@/auth/AuthContext";
-import { AppLayout, MarketingLayout, PublicLayout } from "./-layout/app-layout";
-import { canOpenPath, isMarketingPage, isPublicPage } from "./-layout/navigation";
+import { AppLayout, FullWidthLayout, PublicLayout } from "./-layout/app-layout";
+import { canOpenPath, isFullWidthPage, isPublicPage } from "./-layout/navigation";
 
 export interface RouterContext {
   queryClient: QueryClient;
@@ -41,8 +41,8 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 });
 
 function layoutFor(pathname: string, isAuthenticated: boolean) {
-  if (isMarketingPage(pathname)) {
-    return MarketingLayout;
+  if (isFullWidthPage(pathname)) {
+    return FullWidthLayout;
   }
   return isAuthenticated && !PUBLIC_PATHS.has(pathname) ? AppLayout : PublicLayout;
 }

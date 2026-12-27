@@ -37,7 +37,7 @@ function ShiftsPage() {
           onRetry={() => void refetch()}
         />
       ) : (
-        <Skeleton className="h-48 rounded-xl" />
+        <Skeleton className="h-48 rounded-2xl" />
       )}
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">

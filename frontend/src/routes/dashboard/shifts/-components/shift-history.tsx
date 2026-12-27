@@ -36,7 +36,7 @@ export function ShiftHistory() {
     );
   }
   if (!data) {
-    return <Skeleton className="h-60 rounded-xl" />;
+    return <Skeleton className="h-60 rounded-2xl" />;
   }
   if (data.count === 0) {
     return <EmptyState icon={History} title="No shifts yet" />;

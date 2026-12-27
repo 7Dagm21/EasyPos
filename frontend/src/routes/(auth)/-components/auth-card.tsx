@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Brand } from "@/components/brand";
+import { Reveal } from "@/components/reveal";
 import { Card, CardContent } from "@/components/ui/card";
 
 interface AuthCardProps {
@@ -12,21 +13,21 @@ interface AuthCardProps {
 
 export function AuthCard({ title, description, children, footer }: AuthCardProps) {
   return (
-    <div className="mx-auto mt-8 w-full max-w-sm space-y-6">
-      <Card>
+    <Reveal className="mx-auto mt-6 mb-10 w-full max-w-md space-y-6 lg:mt-10">
+      <Card className="sm:[--card-spacing:--spacing(8)]">
         <CardContent className="space-y-6">
           <div className="flex justify-center pt-2">
             <Brand />
           </div>
-          <div className="space-y-1 text-center">
-            <h1 className="text-xl font-semibold">{title}</h1>
+          <Reveal delay={120} className="space-y-1 text-center">
+            <h1 className="text-2xl font-semibold tracking-tight text-primary">{title}</h1>
             {description && <p className="text-sm text-muted-foreground">{description}</p>}
-          </div>
-          {children}
+          </Reveal>
+          <Reveal delay={220}>{children}</Reveal>
         </CardContent>
       </Card>
       {footer && <p className="text-center text-sm text-muted-foreground">{footer}</p>}
-    </div>
+    </Reveal>
   );
 }
 

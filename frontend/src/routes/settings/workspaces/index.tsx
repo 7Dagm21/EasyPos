@@ -49,7 +49,7 @@ function WorkspacesPage() {
           onRetry={() => void refetch()}
         />
       ) : (
-        <Skeleton className="h-40 rounded-xl" />
+        <Skeleton className="h-40 rounded-2xl" />
       )}
       {isCreating && (
         <NewStoreDialog

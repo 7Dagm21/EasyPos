@@ -102,7 +102,7 @@ function StoresOverviewPage() {
               {overview ? (
                 <StoreTotals stores={overview.stores} />
               ) : (
-                <Skeleton className="h-40 rounded-xl" />
+                <Skeleton className="h-40 rounded-2xl" />
               )}
             </div>
           </section>

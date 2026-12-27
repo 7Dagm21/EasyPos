@@ -47,16 +47,14 @@ export interface NavGroup {
   pages: readonly NavPage[];
 }
 
-/** Pages that present EasyPOS. Their sections use the full width of the window. */
-export function isMarketingPage(pathname: string): boolean {
-  return pathname === "/" || pathname === "/about";
+/** Pages with a hero. Their sections use the full width of the window. */
+export function isFullWidthPage(pathname: string): boolean {
+  return pathname === "/" || pathname === "/about" || pathname === "/products";
 }
 
-/** The marketing and product pages, which anyone can open without signing in. */
+/** The homepage, about, and product pages, which anyone can open without signing in. */
 export function isPublicPage(pathname: string): boolean {
-  return (
-    isMarketingPage(pathname) || pathname === "/products" || pathname.startsWith("/products/")
-  );
+  return isFullWidthPage(pathname) || pathname.startsWith("/products/");
 }
 
 /**

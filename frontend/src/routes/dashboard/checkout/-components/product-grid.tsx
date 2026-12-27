@@ -29,7 +29,7 @@ export function ProductGrid({ products, quantityOf, onAdd, disabled }: ProductGr
         return (
           <Card key={product.id} className="justify-between">
             <CardHeader>
-              <CardTitle className="break-words">{product.name}</CardTitle>
+              <CardTitle className="text-balance break-words">{product.name}</CardTitle>
               <CardDescription>
                 {product.sku} · {product.category.name}
               </CardDescription>

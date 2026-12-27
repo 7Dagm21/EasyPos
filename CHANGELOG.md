@@ -13,7 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Changing your email needs your password. Members' passwords follow the same rules as everyone else's, instead of a 4-character minimum.
 
 ### Added
-- A homepage (`/`) that shows what EasyPOS does, how to start, and the newest products. It ends with a footer of links, which every page now shares.
+- A homepage (`/`) with close-ups of the app that shows what EasyPOS does, how to start, and the newest products. It ends with a footer of links, which every page now shares.
 - An about page (`/about`), open to everyone.
 - A newsletter box in the footer (`POST /api/auth/newsletter/`). Addresses are saved and listed in Django admin; no newsletter is sent yet.
 - The EasyPOS logo, in the top bar. The same top bar is on every page, including the sign-in pages.
@@ -64,6 +64,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Upgrading a database created before workspaces no longer crashes `seed_data` on a duplicate barcode: existing products, sales, and staff move into one shared workspace, and accounts that predate email verification stay able to sign in.
 
 ### Changed
+- The homepage, about, and sign-in pages bring their content in as you reach it. People who ask their device for less motion see it at once.
+- One look for the whole app, taken from the homepage: a soft blue and green light behind the top of each page, rounder cards with a light shadow, larger titles, and the logo's navy and green for icons and the open page in the sidebar. Buttons and fields are slightly taller.
 - Get Started replaces the Sign in and Create account buttons. It opens the sign-in page, which links to creating an account.
 - The app's colors are now the logo's navy and green instead of teal.
 - Signing in and creating an account open the dashboard instead of the home page.

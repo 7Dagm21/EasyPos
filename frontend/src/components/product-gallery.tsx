@@ -70,7 +70,7 @@ export function ProductGallery({ product, className, children }: ProductGalleryP
           onScroll={({ currentTarget: box }) =>
             setIndex(Math.round(box.scrollLeft / Math.max(box.clientWidth, 1)))
           }
-          className="flex snap-x snap-mandatory overflow-x-auto rounded-lg border bg-white [scrollbar-width:none]"
+          className="flex snap-x snap-mandatory overflow-x-auto rounded-2xl border bg-white [scrollbar-width:none]"
         >
           {images.map((image, position) => (
             <img

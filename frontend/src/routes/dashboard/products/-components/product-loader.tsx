@@ -19,7 +19,7 @@ export function ProductLoader({ id, children }: ProductLoaderProps) {
   }
   // A product that was just added is missing until the list has been loaded again.
   if (isFetching) {
-    return <Skeleton className="h-80 rounded-xl" />;
+    return <Skeleton className="h-80 rounded-2xl" />;
   }
   return (
     <ErrorState

@@ -1,4 +1,14 @@
 import { createFileRoute, Link, type LinkProps } from "@tanstack/react-router";
+import {
+  Banknote,
+  Boxes,
+  ChartColumn,
+  type LucideIcon,
+  PackagePlus,
+  ReceiptText,
+  ShoppingCart,
+  UserPlus,
+} from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
 import { canManageStore } from "@/auth/roles";
 import { PageHeader } from "@/components/page-header";
@@ -9,6 +19,7 @@ export const Route = createFileRoute("/help/")({
 });
 
 interface Topic {
+  icon: LucideIcon;
   title: string;
   steps: readonly string[];
   link: { to: LinkProps["to"]; label: string };
@@ -16,6 +27,7 @@ interface Topic {
 
 const SELLING: readonly Topic[] = [
   {
+    icon: ShoppingCart,
     title: "Make a sale",
     steps: [
       "Scan a barcode, or search for a product and press Add.",
@@ -26,6 +38,7 @@ const SELLING: readonly Topic[] = [
     link: { to: "/dashboard/checkout", label: "Open point of sale" },
   },
   {
+    icon: Banknote,
     title: "Check your cash with a shift",
     steps: [
       "Before you sell, open a shift with the cash you already have for giving change.",
@@ -35,6 +48,7 @@ const SELLING: readonly Topic[] = [
     link: { to: "/dashboard/shifts", label: "Open shifts" },
   },
   {
+    icon: ReceiptText,
     title: "Find or print an old receipt",
     steps: [
       "Search by receipt number, customer, or cashier, or choose the dates.",
@@ -46,6 +60,7 @@ const SELLING: readonly Topic[] = [
 
 const MANAGING: readonly Topic[] = [
   {
+    icon: PackagePlus,
     title: "Add a product",
     steps: [
       "Press Add product, and enter its name, price, category, and SKU (your own product code).",
@@ -55,6 +70,7 @@ const MANAGING: readonly Topic[] = [
     link: { to: "/dashboard/products", label: "Open products" },
   },
   {
+    icon: Boxes,
     title: "Record a delivery or fix the stock",
     steps: [
       "Find the product and press Update stock.",
@@ -64,6 +80,7 @@ const MANAGING: readonly Topic[] = [
     link: { to: "/dashboard/inventory", label: "Open inventory" },
   },
   {
+    icon: ChartColumn,
     title: "See how the store is doing",
     steps: [
       "Choose the days, such as the last 7.",
@@ -73,6 +90,7 @@ const MANAGING: readonly Topic[] = [
     link: { to: "/dashboard/reports", label: "Open reports" },
   },
   {
+    icon: UserPlus,
     title: "Add someone to your team",
     steps: [
       "Add the person with their email, a username, and a first password.",
@@ -132,10 +150,13 @@ function HelpPage() {
   );
 }
 
-function TopicCard({ topic: { title, steps, link } }: { topic: Topic }) {
+function TopicCard({ topic: { icon: Icon, title, steps, link } }: { topic: Topic }) {
   return (
     <Card>
-      <CardHeader>
+      <CardHeader className="flex items-center gap-3">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary text-brand">
+          <Icon className="size-5" aria-hidden="true" />
+        </span>
         <CardTitle>
           <h2>{title}</h2>
         </CardTitle>

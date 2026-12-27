@@ -35,5 +35,5 @@ function SignInCodes() {
       />
     );
   }
-  return <Skeleton className="h-40 rounded-xl" />;
+  return <Skeleton className="h-40 rounded-2xl" />;
 }

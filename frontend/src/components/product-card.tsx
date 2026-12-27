@@ -22,12 +22,15 @@ interface ProductCardProps {
 /** A public product, linking to its page. */
 export function ProductCard({ product }: ProductCardProps) {
   return (
-    <Card className="relative h-full transition-shadow focus-within:ring-2 focus-within:ring-ring hover:shadow-md">
-      <CardContent className="flex h-full flex-col gap-4">
-        <ProductThumbnail image={product.cover_image} className="aspect-square w-full" />
+    <Card className="relative h-full gap-0 rounded-2xl py-0 transition-shadow focus-within:ring-2 focus-within:ring-ring hover:shadow-[0_1rem_2rem_rgb(11_46_107/0.14)]">
+      <ProductThumbnail
+        image={product.cover_image}
+        className="aspect-square w-full rounded-none border-0"
+      />
+      <CardContent className="flex flex-1 flex-col gap-4 py-5 text-left">
         <div className="space-y-1">
           <p className="text-sm text-muted-foreground">{product.category}</p>
-          <h2 className="font-medium break-words">
+          <h2 className="text-base font-semibold break-words">
             {/* The link covers the whole card. */}
             <Link
               to="/products/$productId"

@@ -10,7 +10,7 @@ Instructions and conventions for AI coding agents and developers working in **Ea
 - `frontend/`: React 18 + TypeScript + Vite 6 + TanStack Router + TanStack Query + Tailwind CSS v4 + shadcn/ui
   - `frontend/src/routes/<feature>/`: One folder per feature (`(auth)` for sign-in pages, `products` for the public catalog, `-home` for the sections of the homepage, `settings`, and `dashboard/` with `checkout`, `receipts`, `shifts`, `reports`, `products`, `inventory`), holding its route and its layers
   - `frontend/src/routes/-layout/`: Header, sidebar, footer, and `navigation.ts`, the one list of pages and the roles allowed to open them
-  - `frontend/src/components/`: Components shared by 2+ features; `components/ui/` holds shadcn/ui (`@/*` path alias)
+  - `frontend/src/components/`: Components shared by 2+ features; `hero-background.tsx` and `hero-title.tsx` open the public pages, and the background is behind the top of every other page; `reveal.tsx` animates content into view; `components/ui/` holds shadcn/ui (`@/*` path alias)
   - `frontend/src/lib/`: Native `fetch` client (`api-client.ts`), query key roots (`query-keys.ts`) & shared helpers
   - `frontend/src/auth/`: Session storage & `AuthContext`
   - `frontend/tests/`: Vitest tests

@@ -31,7 +31,7 @@ function EditCategoryPage() {
           />
         </>
       ) : isPending ? (
-        <Skeleton className="h-60 rounded-xl" />
+        <Skeleton className="h-60 rounded-2xl" />
       ) : (
         <ErrorState
           title="Couldn't open this category"

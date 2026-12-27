@@ -50,7 +50,7 @@ function ProductLoader({ id }: { id: string }) {
       />
     );
   }
-  return <Skeleton className="h-96 rounded-xl" />;
+  return <Skeleton className="h-96 rounded-2xl" />;
 }
 
 /** Pictures and description on the left, everything for buying it on the right. */

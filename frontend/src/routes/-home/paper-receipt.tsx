@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useSeen } from "@/lib/use-seen";
 import { cn } from "@/lib/utils";
 
 const ITEMS = [
@@ -7,27 +7,9 @@ const ITEMS = [
   { name: "White honey 1 kg", amount: "1 × 650.00", subtotal: "650.00" },
 ] as const;
 
-/** The receipt of the sale in the hero's screenshot, with a torn edge. It prints once, when it is scrolled into view. */
+/** The receipt of the sale in the hero's cart, with a torn edge. It prints once, when it is scrolled into view. */
 export function PaperReceipt({ className }: { className: string }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [isSeen, setIsSeen] = useState(false);
-
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry?.isIntersecting) {
-          setIsSeen(true);
-          observer.disconnect();
-        }
-      },
-      { threshold: 0.4 },
-    );
-    if (ref.current) {
-      observer.observe(ref.current);
-    }
-    return () => observer.disconnect();
-  }, []);
-
+  const [ref, isSeen] = useSeen<HTMLDivElement>();
   return (
     <div ref={ref} aria-hidden="true" className={className}>
       {/* The slot the paper comes out of. */}
@@ -35,7 +17,7 @@ export function PaperReceipt({ className }: { className: string }) {
       <div className="mx-3 -mt-1.5 pb-6 [clip-path:inset(0_-2rem_-2rem)]">
         <div
           className={cn(
-            "drop-shadow-[0_14px_18px_rgb(4_22_58/0.28)]",
+            "drop-shadow-[0_0.5rem_0.75rem_rgb(11_46_107/0.16)]",
             isSeen
               ? "motion-safe:animate-[print-receipt_2.2s_steps(14)_backwards]"
               : "motion-safe:-translate-y-full",

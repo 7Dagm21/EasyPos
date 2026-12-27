@@ -12,12 +12,12 @@ export const Route = createFileRoute("/")({
 /** What EasyPOS is, for someone who has never heard of it. */
 function HomePage() {
   return (
-    <>
+    <div className="bg-card">
       <Hero />
       <Showcase />
       <Steps />
       <LatestProducts />
       <Callout />
-    </>
+    </div>
   );
 }

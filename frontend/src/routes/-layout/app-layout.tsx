@@ -4,6 +4,7 @@ import { WifiOff } from "lucide-react";
 import type { ReactNode } from "react";
 import { useAuth } from "@/auth/AuthContext";
 import { Container } from "@/components/container";
+import { HeroBackground } from "@/components/hero-background";
 import { healthQueryOptions } from "@/lib/health";
 import { useSessionSync } from "@/routes/settings/-queries";
 import { AppHeader } from "./app-header";
@@ -43,7 +44,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
   // Every other page needs a store, so don't open it for someone removed from theirs.
   const needsStore = !user?.role && !isSettings && !isPublicPage(pathname);
   return (
-    <div className="flex min-h-svh flex-col">
+    <div className="relative isolate flex min-h-svh flex-col">
+      <HeroBackground className="h-80 opacity-60" />
       <AppHeader />
       <OfflineBanner />
       <Container
@@ -62,7 +64,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
 /** For the sign-in pages, and the product pages while signed out. */
 export function PublicLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-svh flex-col">
+    <div className="relative isolate flex min-h-svh flex-col">
+      <HeroBackground className="h-160" />
       <AppHeader />
       <OfflineBanner />
       <Container className="flex-1 py-6 lg:py-8">
@@ -73,8 +76,8 @@ export function PublicLayout({ children }: { children: ReactNode }) {
   );
 }
 
-/** For the homepage and the about page, signed in or not. */
-export function MarketingLayout({ children }: { children: ReactNode }) {
+/** For the homepage, about, and products pages, signed in or not. */
+export function FullWidthLayout({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-svh flex-col">
       <AppHeader />
