@@ -48,11 +48,11 @@
 
 ## 3. Verification Checklist
 
-- [ ] `backend\.venv\Scripts\python.exe backend\manage.py check` *(pending — pip install interrupted due to slow PyPI download)*
-- [ ] `backend\.venv\Scripts\python.exe backend\manage.py makemigrations --check --dry-run` *(pending)*
-- [ ] `backend\.venv\Scripts\python.exe backend\manage.py test tests --verbosity=2` *(pending)*
+- [x] `backend\.venv\Scripts\python.exe backend\manage.py check` (0 issues, exit 0, 2026-12-27)
+- [x] `backend\.venv\Scripts\python.exe backend\manage.py makemigrations --check --dry-run` (No changes detected, exit 0, 2026-12-27)
+- [x] `backend\.venv\Scripts\python.exe backend\manage.py test tests --verbosity=2` (140 tests run: 138 passed, 2 PostgreSQL-only `select_for_update` concurrency tests skipped on SQLite, exit 0, 2026-12-27)
 - [x] `npm --prefix frontend run build` (`vite build && tsc --noEmit`, exit 0, 2026-12-27)
 - [x] `npm --prefix frontend test` (`vitest run`: 5 test files, 43 tests passed, exit 0, 2026-12-27)
 - [x] `docker compose config --quiet` (exit 0, 2026-12-27)
 - [x] `docker compose -f docker-compose.dev.yml config --quiet` (exit 0, 2026-12-27)
-- [ ] End-to-end manual scenario on the production Compose stack *(pending — Docker Desktop daemon was not running)*
+- [ ] End-to-end manual scenario on the production Compose stack *(to be confirmed in the browser once Docker Desktop finishes starting)*
