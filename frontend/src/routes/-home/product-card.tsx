@@ -1,17 +1,32 @@
+import { Link } from "@tanstack/react-router";
+import { Store } from "lucide-react";
 import { ProductThumbnail } from "@/components/product-thumbnail";
 import { StockStatusBadge } from "@/components/stock-status-badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatMoney } from "@/lib/utils";
-import type { Product } from "@/routes/dashboard/products/-type";
+import type { CatalogProduct } from "@/routes/products/-type";
 
-export function ProductCard({ product }: { product: Product }) {
+export function ProductCard({ product }: { product: CatalogProduct }) {
   return (
-    <Card className="h-full">
+    <Card className="relative h-full transition-shadow focus-within:ring-2 focus-within:ring-ring hover:shadow-md">
       <CardContent className="flex h-full flex-col gap-4">
         <ProductThumbnail image={product.cover_image} className="aspect-square w-full" />
         <div className="space-y-1">
-          <p className="text-sm text-muted-foreground">{product.category.name}</p>
-          <h2 className="font-medium break-words">{product.name}</h2>
+          <p className="text-sm text-muted-foreground">{product.category}</p>
+          <h2 className="font-medium break-words">
+            {/* The link covers the whole card. */}
+            <Link
+              to="/products/$productId"
+              params={{ productId: String(product.id) }}
+              className="outline-none after:absolute after:inset-0"
+            >
+              {product.name}
+            </Link>
+          </h2>
+          <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+            <Store className="size-3.5 shrink-0" aria-hidden="true" />
+            <span className="min-w-0 break-words">{product.store.name}</span>
+          </p>
         </div>
         <div className="mt-auto flex flex-wrap items-center justify-between gap-2">
           <p className="text-lg font-semibold tabular-nums">{formatMoney(product.unit_price)}</p>

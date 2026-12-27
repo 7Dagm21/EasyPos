@@ -85,18 +85,26 @@ class NewEmailField(serializers.EmailField):
         return value
 
 
-class NewPhoneField(serializers.CharField):
-    """A phone number no other account uses, stored like +251911223344. Blank means none."""
+class PhoneField(serializers.CharField):
+    """A phone number, stored like +251911223344. It can be blank."""
 
     def __init__(self, **kwargs):
         super().__init__(allow_blank=True, max_length=30, **kwargs)
 
     def run_validation(self, data=serializers.empty):
         value = normalize_phone(super().run_validation(data))
+        if value and not re.fullmatch(r"\+[1-9]\d{7,14}", value):
+            raise serializers.ValidationError("Enter a phone number, such as 0911223344.")
+        return value
+
+
+class NewPhoneField(PhoneField):
+    """A phone number no other account uses. Blank means none."""
+
+    def run_validation(self, data=serializers.empty):
+        value = super().run_validation(data)
         if not value:
             return None
-        if not re.fullmatch(r"\+[1-9]\d{7,14}", value):
-            raise serializers.ValidationError("Enter a phone number, such as 0911223344.")
         if other_users(self).filter(profile__phone=value).exists():
             raise serializers.ValidationError("Another account already uses this phone number.")
         return value
@@ -641,6 +649,11 @@ class WorkspaceSerializer(serializers.ModelSerializer):
     description = serializers.CharField(
         source="workspace.description", required=False, allow_blank=True
     )
+    phone = PhoneField(source="workspace.phone", required=False)
+    email = serializers.EmailField(source="workspace.email", required=False, allow_blank=True)
+    address = serializers.CharField(
+        source="workspace.address", required=False, allow_blank=True, max_length=255
+    )
     owner_name = serializers.SerializerMethodField()
     member_count = serializers.IntegerField(source="workspace.memberships.count", read_only=True)
     is_open = serializers.SerializerMethodField()
@@ -652,6 +665,9 @@ class WorkspaceSerializer(serializers.ModelSerializer):
             "id",
             "name",
             "description",
+            "phone",
+            "email",
+            "address",
             "owner_name",
             "role",
             "member_count",

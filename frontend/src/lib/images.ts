@@ -45,8 +45,8 @@ interface Area {
 }
 
 /**
- * The square of the original picture that is inside the frame, in its own pixels. It reaches
- * outside the picture when that is zoomed out. `position` is how far the picture was dragged.
+ * The square of the original picture that is inside the frame, in its own pixels. `position` is
+ * how far the picture was dragged.
  */
 export function cropArea(
   media: { width: number; naturalWidth: number; naturalHeight: number },
@@ -66,7 +66,7 @@ export function cropArea(
 /** The most pixels the server keeps on each side. */
 const MAX_SIDE = 1600;
 
-/** Cut out a square as a JPG, with white where there is no picture. */
+/** Cut out a square as a JPG, with white where the picture is transparent. */
 export async function cropImage(file: File, url: string, area: Area): Promise<File> {
   const image = new Image();
   image.src = url;

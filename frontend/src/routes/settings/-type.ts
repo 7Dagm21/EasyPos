@@ -39,6 +39,10 @@ export interface Workspace {
   id: number;
   name: string;
   description: string;
+  /** Shown to everyone on the product pages, like the email and address. */
+  phone: string;
+  email: string;
+  address: string;
   owner_name: string;
   role: UserRole;
   member_count: number;

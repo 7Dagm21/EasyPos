@@ -7,6 +7,7 @@ from django.db import transaction
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from apps.accounts.models import Workspace
 from apps.accounts.permissions import get_user_workspace
 from apps.inventory.models import Category, Product, ProductImage, StockMovement
 from apps.uploads.models import UploadedImage
@@ -65,6 +66,74 @@ class CategorySerializer(serializers.ModelSerializer):
             instance.slug = ""
         instance.save()
         return instance
+
+
+def product_image_links(product: Product) -> list[dict]:
+    return [links for item in product.images.all() if (links := item.image.links())]
+
+
+class CatalogStoreSerializer(serializers.ModelSerializer):
+    """The store a public product is sold in."""
+
+    class Meta:
+        model = Workspace
+        fields = ["id", "name"]
+
+
+class CatalogStoreDetailsSerializer(CatalogStoreSerializer):
+    """The store with the contact details its owner made public."""
+
+    class Meta(CatalogStoreSerializer.Meta):
+        fields = ["id", "name", "phone", "email", "address"]
+
+
+class CatalogProductSerializer(serializers.ModelSerializer):
+    """A product as anyone can see it. Stock numbers, SKUs, and barcodes stay inside the store."""
+
+    category = serializers.CharField(source="category.name")
+    unit_price = serializers.DecimalField(max_digits=10, decimal_places=2, coerce_to_string=False)
+    stock_status = serializers.ChoiceField(choices=Product.StockStatus.choices)
+    cover_image = ImageField()
+    images = serializers.SerializerMethodField()
+    store = CatalogStoreSerializer(source="workspace")
+
+    class Meta:
+        model = Product
+        fields = [
+            "id",
+            "name",
+            "description",
+            "category",
+            "unit_price",
+            "stock_status",
+            "cover_image",
+            "images",
+            "store",
+        ]
+        read_only_fields = fields
+
+    @extend_schema_field(ImageSerializer(many=True))
+    def get_images(self, product: Product) -> list[dict]:
+        return product_image_links(product)
+
+
+class CatalogProductDetailsSerializer(CatalogProductSerializer):
+    """One public product, for its own page."""
+
+    store = CatalogStoreDetailsSerializer(source="workspace")
+    # Days only: the exact time of the last change is often that of the last sale.
+    added_on = serializers.DateTimeField(source="created_at", format="%Y-%m-%d")
+    updated_on = serializers.DateTimeField(source="updated_at", format="%Y-%m-%d")
+
+    class Meta(CatalogProductSerializer.Meta):
+        fields = [*CatalogProductSerializer.Meta.fields, "added_on", "updated_on"]
+        read_only_fields = fields
+
+
+class CatalogFiltersSerializer(serializers.Serializer):
+    """The category names the public products can be narrowed down to."""
+
+    categories = serializers.ListField(child=serializers.CharField())
 
 
 class ProductSerializer(serializers.ModelSerializer):
@@ -164,8 +233,8 @@ class ProductSerializer(serializers.ModelSerializer):
         return normalized
 
     @extend_schema_field(ImageSerializer(many=True))
-    def get_images(self, product: Product) -> list[dict[str, str]]:
-        return [links for item in product.images.all() if (links := item.image.links())]
+    def get_images(self, product: Product) -> list[dict]:
+        return product_image_links(product)
 
     def check_images(self, images: list[UploadedImage]) -> None:
         workspace = get_user_workspace(self.context["request"].user)

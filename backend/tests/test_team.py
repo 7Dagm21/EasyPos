@@ -130,6 +130,21 @@ class SeveralStoresTests(AccountTestCase):
             (self.store.name, self.store.description), ("corner shop", "By the bank")
         )
 
+    def test_owner_sets_the_stores_contact_details(self) -> None:
+        self.login("owner")
+        path = f"workspaces/{self.store.id}/"
+        contact = {"phone": "0911 22 33 44", "email": "shop@example.com", "address": "Bole Road"}
+        saved = self.send("patch", path, contact, status=200).data
+        self.assertEqual(
+            (saved["phone"], saved["email"], saved["address"]),
+            ("+251911223344", "shop@example.com", "Bole Road"),
+        )
+        for wrong in ({"phone": "call me"}, {"email": "shop"}):
+            self.send("patch", path, wrong, status=400)
+        cleared = self.send("patch", path, {"phone": "", "email": "", "address": ""}, status=200)
+        self.assertEqual(cleared.data["phone"], "")
+        self.assertEqual(cleared.data["name"], "Corner Shop")
+
     def test_cashier_cannot_see_members(self) -> None:
         self.add_member("cashier", "cashier")
         self.login("cashier")

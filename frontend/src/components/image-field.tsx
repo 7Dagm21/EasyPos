@@ -43,7 +43,7 @@ export function ImageField({
             <img
               src={image.thumbnail_url}
               alt={max > 1 ? `${label} ${index + 1}` : label}
-              className="size-32 rounded-lg border bg-white object-contain"
+              className="size-32 rounded-lg border bg-white object-cover"
             />
             {"file" in image && (
               <span className="absolute bottom-1.5 left-1.5 rounded bg-background/90 px-1.5 py-0.5 text-xs font-medium">

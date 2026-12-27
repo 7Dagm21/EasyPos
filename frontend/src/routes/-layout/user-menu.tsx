@@ -31,7 +31,7 @@ export function UserMenu() {
 
   async function handleLogout() {
     await logout();
-    void navigate({ to: "/login", search: { redirect: "/" }, replace: true });
+    void navigate({ to: "/login", search: { redirect: "/dashboard" }, replace: true });
   }
 
   return (

@@ -8,7 +8,7 @@ interface ProductThumbnailProps {
   className: string;
 }
 
-/** A product's cover, or an icon without one. All of it is shown, never cut off. Show the product's name next to it. */
+/** A product's cover, or an icon without one. It fills the box. Show the product's name next to it. */
 export function ProductThumbnail({ image, className }: ProductThumbnailProps) {
   return (
     <div
@@ -19,7 +19,7 @@ export function ProductThumbnail({ image, className }: ProductThumbnailProps) {
       )}
     >
       {image ? (
-        <img src={image.thumbnail_url} alt="" loading="lazy" className="size-full object-contain" />
+        <img src={image.thumbnail_url} alt="" loading="lazy" className="size-full object-cover" />
       ) : (
         <Package className="size-1/3 text-muted-foreground/60" aria-hidden="true" />
       )}

@@ -23,7 +23,7 @@ function RegisterPage() {
     initialValues: { full_name: "", username: "", email: "", password: "", password_confirm: "" },
     onSubmit: async (input) => {
       await register.mutateAsync(input);
-      await navigate({ to: "/" });
+      await navigate({ to: "/dashboard" });
     },
   });
 

@@ -154,11 +154,12 @@ The layout follows section 5.2, not the reference screenshots. The screenshots a
 [ footer                                                      ]
 ```
 
-The top bar holds the logo, which links to the home page, the Dashboard tab, and the profile menu. The home page only shows products, with search and categories. Every page for running the store is under `/dashboard`, where the sidebar shows them as grouped vertical tabs. Account settings, opened from the profile menu, have their own tabs, without a border. On phones, the tabs become a scrolling row above the page.
+The top bar holds the logo, which links to the home page, the Dashboard tab, and the profile menu. The home page and each product's page are public: they show every store's products, with a search box, filters for category and date added, and sorting. Search in the top bar leads to the search box. Signed-out visitors see Sign in and Create account in the top bar. Only the store's team can go on from a product to its checkout. Every page for running the store is under `/dashboard`, where the sidebar shows them as grouped vertical tabs. Account settings, opened from the profile menu, have their own tabs, without a border. On phones, the tabs become a scrolling row above the page.
 
 | Group | Tab | Route | Visible to |
 | :--- | :--- | :--- | :--- |
-| Logo | Home: the store's products, without a sidebar | `/` | Everyone |
+| Logo | Home: every store's products, without a sidebar | `/` | Anyone, signed in or not |
+| | Product details, and its store with contact details | `/products/<id>` | Anyone, signed in or not |
 | Top bar | Dashboard | `/dashboard` | Everyone |
 | **Dashboard sidebar** | Overview | `/dashboard` | Everyone |
 | **Sell** | Point of sale | `/dashboard/checkout` | Everyone |

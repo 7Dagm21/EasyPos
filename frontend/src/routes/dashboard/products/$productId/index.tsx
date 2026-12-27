@@ -6,6 +6,7 @@ import { canManageStore } from "@/auth/roles";
 import { BackLink } from "@/components/back-link";
 import { DailyStockChart } from "@/components/daily-stock-chart";
 import { PageHeader } from "@/components/page-header";
+import { ProductGallery } from "@/components/product-gallery";
 import { StockStatusBadge } from "@/components/stock-status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,7 +14,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatDateTime, formatMoney } from "@/lib/utils";
 import { dailyStockQueryOptions } from "@/routes/dashboard/inventory/-queries";
 import { ArchiveProductDialog } from "../-components/archive-product-dialog";
-import { ProductGallery } from "../-components/product-gallery";
 import { ProductLoader } from "../-components/product-loader";
 import type { Product } from "../-type";
 
@@ -74,7 +74,18 @@ function ProductDetails({ product }: { product: Product }) {
             <CardTitle>Details</CardTitle>
           </CardHeader>
           <CardContent className="space-y-5">
-            <ProductGallery product={product} canManage={canManage} />
+            <ProductGallery product={product}>
+              {canManage && (
+                <Button size="sm" variant="outline" className="mt-2" asChild>
+                  <Link
+                    to="/dashboard/products/$productId/edit"
+                    params={{ productId: String(product.id) }}
+                  >
+                    Add pictures
+                  </Link>
+                </Button>
+              )}
+            </ProductGallery>
             <p className="break-words whitespace-pre-line text-muted-foreground">
               {product.description || "No description."}
             </p>

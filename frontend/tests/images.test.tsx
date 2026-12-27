@@ -47,10 +47,6 @@ describe("the part of a picture that is kept", () => {
   test("dragging the picture right shows its left side", () => {
     expect(cropArea(media, 250, { x: 125, y: 0 }, 1)).toEqual({ x: 0, y: 0, size: 500 });
   });
-
-  test("zoomed out, it is whole with space above and below", () => {
-    expect(cropArea(media, 250, { x: 0, y: 0 }, 0.5)).toEqual({ x: 0, y: -250, size: 1000 });
-  });
 });
 
 describe("choosing pictures", () => {
