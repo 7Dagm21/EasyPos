@@ -58,7 +58,7 @@ EasyPOS is a web-based retail point-of-sale and inventory management system supp
 - **FR-5.3:** Cashiers can open a shift with an opening float and close it with counted cash (`POST /api/reconciliation/shifts/open/`, `close/`).
 - **FR-5.4:** Expected cash equals `opening_float` plus paid cash sales during the shift; variance (`counted_cash - expected_cash`) is shown only after closing.
 - **FR-5.5:** One open shift is allowed per cashier per workspace; cashiers view only their own shift history.
-- **FR-5.6:** A static Help page (`/help`) is available for quick user guidance.
+- **FR-5.6:** A static Help page (`/help`, signed-in, linked in the footer) provides step-by-step guidance for common tasks. Signed-out public routes are `/login`, `/register`, `/forgot-password`, and `/reset-password`.
 
 ---
 
