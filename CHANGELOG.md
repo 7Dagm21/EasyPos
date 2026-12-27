@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Changing your email needs your password. Members' passwords follow the same rules as everyone else's, instead of a 4-character minimum.
 
 ### Added
+- SCM release documentation for `EPOS-BL-001`: `docs/requirements/SRS.md` (`EPOS-SRS-001`), `docs/design/SAD.md` (`EPOS-SAD-001`), and `releases/EPOS-BL-001/baseline_manifest.md`.
 - Pictures, stored on Cloudinary. Products have a cover and up to four more, shown in the lists, at the point of sale, and on the product's page. People can add a profile photo. Pictures can be up to 2 MB. They are cropped to a square and previewed when chosen, and uploaded when the form is saved. Every picture goes through one endpoint, `POST /api/uploads/`, into `media/images/products/` or `media/images/profiles/`. Cloudinary's details of each (asset ID, public ID, version, format, size) are kept in `UploadedImage`. Replaced pictures are deleted.
 - A chart of sales per day across all your stores on the settings overview.
 - Production can send real email: set `EMAIL_HOST_USER` and the `email_host_password` secret. Emails are printed until then.
