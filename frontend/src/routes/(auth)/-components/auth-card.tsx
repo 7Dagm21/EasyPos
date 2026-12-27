@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Brand } from "@/components/brand";
 import { Card, CardContent } from "@/components/ui/card";
 
 interface AuthCardProps {
@@ -14,7 +15,10 @@ export function AuthCard({ title, description, children, footer }: AuthCardProps
     <div className="mx-auto mt-8 w-full max-w-sm space-y-6">
       <Card>
         <CardContent className="space-y-6">
-          <div className="space-y-1">
+          <div className="flex justify-center pt-2">
+            <Brand />
+          </div>
+          <div className="space-y-1 text-center">
             <h1 className="text-xl font-semibold">{title}</h1>
             {description && <p className="text-sm text-muted-foreground">{description}</p>}
           </div>

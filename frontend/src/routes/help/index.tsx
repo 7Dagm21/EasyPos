@@ -75,8 +75,8 @@ const MANAGING: readonly Topic[] = [
   {
     title: "Add someone to your team",
     steps: [
-      "Add the person with a username and a first password.",
-      "Give them the password, and ask them to change it under Security.",
+      "Add the person with their email, a username, and a first password.",
+      "They sign in with the email and password. Ask them to change it under Security.",
       "If they leave, deactivate or remove them. Their past sales are kept.",
     ],
     link: { to: "/settings/team", label: "Open team" },

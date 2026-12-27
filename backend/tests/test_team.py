@@ -341,7 +341,7 @@ class TeamTests(AccountTestCase):
         response = self.send(
             "post", "jwt/create/", {**credentials, "password": "wrong"}, status=401
         )
-        self.assertEqual(response.data["detail"], "Wrong sign-in details or password.")
+        self.assertEqual(response.data["detail"], "Wrong email or password.")
         self.send("post", "forgot-password/", {"email": cashier.email}, status=204)
         self.assertEqual(mail.outbox, [])
 

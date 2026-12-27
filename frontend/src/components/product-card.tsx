@@ -3,10 +3,24 @@ import { Store } from "lucide-react";
 import { ProductThumbnail } from "@/components/product-thumbnail";
 import { StockStatusBadge } from "@/components/stock-status-badge";
 import { Card, CardContent } from "@/components/ui/card";
+import type { StoredImage } from "@/lib/images";
+import type { StockStatus } from "@/lib/stock-status";
 import { formatMoney } from "@/lib/utils";
-import type { CatalogProduct } from "@/routes/products/-type";
 
-export function ProductCard({ product }: { product: CatalogProduct }) {
+interface ProductCardProps {
+  product: {
+    id: number;
+    name: string;
+    category: string;
+    unit_price: number;
+    stock_status: StockStatus;
+    cover_image: StoredImage | null;
+    store: { name: string };
+  };
+}
+
+/** A public product, linking to its page. */
+export function ProductCard({ product }: ProductCardProps) {
   return (
     <Card className="relative h-full transition-shadow focus-within:ring-2 focus-within:ring-ring hover:shadow-md">
       <CardContent className="flex h-full flex-col gap-4">

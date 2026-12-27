@@ -27,6 +27,8 @@
     --color-secondary: var(--secondary);
     --color-primary-foreground: var(--primary-foreground);
     --color-primary: var(--primary);
+    --color-brand: var(--brand);
+    --color-brand-foreground: var(--brand-foreground);
     --color-popover-foreground: var(--popover-foreground);
     --color-popover: var(--popover);
     --color-card-foreground: var(--card-foreground);
@@ -43,31 +45,34 @@
 }
 
 :root {
-    --background: #f8f9fa;
-    --foreground: #1c2b2a;
+    --background: #f7f9fc;
+    --foreground: #14213a;
     --card: #ffffff;
-    --card-foreground: #1c2b2a;
+    --card-foreground: #14213a;
     --popover: #ffffff;
-    --popover-foreground: #1c2b2a;
-    --primary: #0f766e;
+    --popover-foreground: #14213a;
+    --primary: #0b2e6b;
     --primary-foreground: #ffffff;
-    --secondary: #eef2f2;
-    --secondary-foreground: #1c2b2a;
-    --muted: #f2f4f5;
-    --muted-foreground: #506462;
-    --accent: #e9f8f5;
-    --accent-foreground: #115e59;
+    /* The logo's green, for the main action on navy. Too light for white text. */
+    --brand: #1fbf58;
+    --brand-foreground: #06204d;
+    --secondary: #edf1f8;
+    --secondary-foreground: #14213a;
+    --muted: #f1f4f9;
+    --muted-foreground: #51607a;
+    --accent: #e6eefb;
+    --accent-foreground: #0b2e6b;
     --success: #166f3b;
     --warning: #955200;
     --destructive: #c2261d;
-    --border: #e1e6e6;
-    --input: #c3d6d2;
-    --ring: #0f766e;
-    --chart-1: #00897b;
+    --border: #dfe5ee;
+    --input: #c0cbdd;
+    --ring: #2f62b5;
+    --chart-1: #1d5fc4;
     --chart-2: #c96a00;
-    --chart-3: #5fb8ad;
-    --chart-4: #115e59;
-    --chart-5: #506462;
+    --chart-3: #7ba4e0;
+    --chart-4: #0b2e6b;
+    --chart-5: #51607a;
     --radius: 0.625rem;
 }
 
@@ -91,4 +96,15 @@
   [role="button"]:not([aria-disabled="true"]) {
     cursor: pointer;
     }
+}
+
+/* The receipt on the homepage. */
+@keyframes print-receipt {
+  from {
+    transform: translateY(-100%);
+  }
+}
+
+@utility torn-edge {
+  mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 14px 100%;
 }

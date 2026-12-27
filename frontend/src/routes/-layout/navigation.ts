@@ -47,15 +47,22 @@ export interface NavGroup {
   pages: readonly NavPage[];
 }
 
-/** The product pages, which anyone can open without signing in. */
-export function isCatalogPath(pathname: string): boolean {
-  return pathname === "/" || pathname.startsWith("/products/");
+/** Pages that present EasyPOS. Their sections use the full width of the window. */
+export function isMarketingPage(pathname: string): boolean {
+  return pathname === "/" || pathname === "/about";
+}
+
+/** The marketing and product pages, which anyone can open without signing in. */
+export function isPublicPage(pathname: string): boolean {
+  return (
+    isMarketingPage(pathname) || pathname === "/products" || pathname.startsWith("/products/")
+  );
 }
 
 /**
  * NAV_GROUPS and SETTINGS_GROUPS are the only lists of pages and their roles, used by the sidebars
- * and the route guard. The product home (/), the overview (/dashboard), and the help page (/help) are
- * open to everyone, so the header, sidebar, and footer link to them directly.
+ * and the route guard. The public pages, the overview (/dashboard), and the help page (/help)
+ * are open to everyone, so the header, sidebar, and footer link to them directly.
  */
 export const NAV_GROUPS: readonly NavGroup[] = [
   {

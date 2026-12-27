@@ -42,7 +42,7 @@ export function MemberList({ members, onAction }: MemberListProps) {
                   note={isSelf ? "(you)" : undefined}
                   className="flex-1 basis-52"
                 />
-                {/* Members can sign in with their username, so keep it visible. */}
+                {/* The username is how sales and history name people. */}
                 <span className="hidden w-40 text-sm text-muted-foreground sm:block">
                   <span className="block truncate">@{member.username}</span>
                   <span className="block text-xs">

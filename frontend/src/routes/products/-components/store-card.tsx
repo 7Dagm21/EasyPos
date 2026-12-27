@@ -34,7 +34,7 @@ export function StoreCard({ product }: { product: CatalogProductDetails }) {
             </span>
             <div className="min-w-0">
               <p className="font-medium break-words">{store.name}</p>
-              <Link to="/" search={{ store: store.id }} className={LINK_CLASS}>
+              <Link to="/products" search={{ store: store.id }} className={LINK_CLASS}>
                 See all its products
               </Link>
             </div>

@@ -19,29 +19,38 @@ export const Route = createFileRoute("/products/$productId/")({
 
 function CatalogProductPage() {
   const { productId } = Route.useParams();
-  const { data: product, error, refetch } = useQuery(catalogProductQueryOptions(productId));
   return (
     <div className="space-y-6">
-      <BackLink to="/">Products</BackLink>
-      {product ? (
-        <Details key={product.id} product={product} />
-      ) : error instanceof ApiError && error.status === 404 ? (
-        <EmptyState
-          icon={Package}
-          title="This product isn't available"
-          description="It may no longer be on sale."
-        />
-      ) : error ? (
-        <ErrorState
-          title="Couldn't load the product"
-          message={error.message}
-          onRetry={() => void refetch()}
-        />
-      ) : (
-        <Skeleton className="h-96 rounded-xl" />
-      )}
+      <BackLink to="/products">Products</BackLink>
+      <ProductLoader id={productId} />
     </div>
   );
+}
+
+function ProductLoader({ id }: { id: string }) {
+  const { data: product, error, refetch } = useQuery(catalogProductQueryOptions(id));
+  if (product) {
+    return <Details key={product.id} product={product} />;
+  }
+  if (error instanceof ApiError && error.status === 404) {
+    return (
+      <EmptyState
+        icon={Package}
+        title="This product isn't available"
+        description="It may no longer be on sale."
+      />
+    );
+  }
+  if (error) {
+    return (
+      <ErrorState
+        title="Couldn't load the product"
+        message={error.message}
+        onRetry={() => void refetch()}
+      />
+    );
+  }
+  return <Skeleton className="h-96 rounded-xl" />;
 }
 
 /** Pictures and description on the left, everything for buying it on the right. */

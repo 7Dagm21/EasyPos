@@ -12,10 +12,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
-import { catalogChoicesQueryOptions } from "@/routes/products/-queries";
-import { CATALOG_ADDED, CATALOG_SORTS } from "@/routes/products/-schema";
-import type { CatalogFilters as Filters } from "@/routes/products/-type";
-import { focusProductSearch, PRODUCT_SEARCH_ID } from "../-layout/product-search-link";
+import { catalogChoicesQueryOptions } from "../-queries";
+import { CATALOG_ADDED, CATALOG_SORTS } from "../-schema";
+import type { CatalogFilters as Filters } from "../-type";
+import { focusProductSearch, PRODUCT_SEARCH_ID } from "../../-layout/product-search-link";
 
 const ALL = "all";
 

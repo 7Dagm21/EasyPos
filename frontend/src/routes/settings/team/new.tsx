@@ -49,7 +49,7 @@ function NewMemberPage() {
       <BackLink to="/settings/team">Team</BackLink>
       <PageHeader
         title={title}
-        description={`They will work in ${profile?.workspace?.name ?? "your store"}. Share the username and password with them.`}
+        description={`They will work in ${profile?.workspace?.name ?? "your store"}. They sign in with this email and password, so share both with them.`}
       />
       <Card>
         <CardContent>

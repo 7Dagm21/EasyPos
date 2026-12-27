@@ -9,6 +9,21 @@ import { UserMenu } from "./user-menu";
 
 const LINK_CLASS =
   "flex h-9 items-center gap-2 rounded-lg px-2 sm:px-3 text-sm font-medium outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring";
+const TAB_CLASS = `${LINK_CLASS} aria-[current=page]:bg-accent aria-[current=page]:text-accent-foreground`;
+
+/** Phones have no room for these. There, the search icon opens the products, and the footer has both. */
+function PublicLinks() {
+  return (
+    <>
+      <Link to="/products" className={`${TAB_CLASS} max-sm:hidden`}>
+        Products
+      </Link>
+      <Link to="/about" className={`${TAB_CLASS} max-sm:hidden`}>
+        About
+      </Link>
+    </>
+  );
+}
 
 export function AppHeader() {
   const { isAuthenticated } = useAuth();
@@ -25,10 +40,11 @@ export function AppHeader() {
         {isAuthenticated ? (
           <div className="flex items-center gap-2 sm:gap-4">
             <nav aria-label="Main" className="flex items-center sm:gap-1">
+              <PublicLinks />
               <ProductSearchLink className={LINK_CLASS} />
               <Link
                 to="/dashboard"
-                className={`${LINK_CLASS} aria-[current=page]:bg-accent aria-[current=page]:text-accent-foreground`}
+                className={TAB_CLASS}
               >
                 <LayoutDashboard className="size-4" aria-hidden="true" />
                 Dashboard
@@ -38,12 +54,10 @@ export function AppHeader() {
           </div>
         ) : (
           <nav aria-label="Main" className="flex items-center gap-1 sm:gap-2">
+            <PublicLinks />
             <ProductSearchLink className={LINK_CLASS} />
-            <Button variant="ghost" asChild>
-              <Link to="/login">Sign in</Link>
-            </Button>
             <Button asChild>
-              <Link to="/register">Create account</Link>
+              <Link to="/login">Get Started</Link>
             </Button>
           </nav>
         )}

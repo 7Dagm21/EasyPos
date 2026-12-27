@@ -13,8 +13,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Changing your email needs your password. Members' passwords follow the same rules as everyone else's, instead of a 4-character minimum.
 
 ### Added
+- A homepage (`/`) that shows what EasyPOS does, how to start, and the newest products. It ends with a footer of links, which every page now shares.
+- An about page (`/about`), open to everyone.
+- A newsletter box in the footer (`POST /api/auth/newsletter/`). Addresses are saved and listed in Django admin; no newsletter is sent yet.
 - The EasyPOS logo, in the top bar. The same top bar is on every page, including the sign-in pages.
-- A public product catalog. Anyone can open the home page (`/`) without signing in, see every store's products on sale, search them, filter them by category and date added, and sort them by date, latest change, price, or name. Search in the top bar opens the search box from any page. Each product has a page (`/products/<id>`) with a slideshow of its pictures, its description, price, and availability, and the store that sells it with its contact details. Owners add those (phone, email, address) in the store's settings. The store's team can go from there to its checkout with the product in the cart; EasyPOS switches to that store if another one is open. The API (`GET /api/inventory/catalog/`) leaves out stock numbers, SKUs, and barcodes.
+- A public product catalog. Anyone can open the products page (`/products`) without signing in, see every store's products on sale, search them, filter them by category and date added, and sort them by date, latest change, price, or name. Search in the top bar opens the search box from any page. Each product has a page (`/products/<id>`) with a slideshow of its pictures, its description, price, and availability, and the store that sells it with its contact details. Owners add those (phone, email, address) in the store's settings. The store's team can go from there to its checkout with the product in the cart; EasyPOS switches to that store if another one is open. The API (`GET /api/inventory/catalog/`) leaves out stock numbers, SKUs, and barcodes.
 - Pictures, stored on Cloudinary. Products have a cover and up to four more, shown in the lists, at the point of sale, and on the product's page. People can add a profile photo. Pictures can be up to 2 MB. They are cropped to a square and previewed when chosen, and uploaded when the form is saved. Every picture goes through one endpoint, `POST /api/uploads/`, into `media/images/products/` or `media/images/profiles/`. Cloudinary's details of each (asset ID, public ID, version, format, size) are kept in `UploadedImage`. Replaced pictures are deleted.
 - A chart of sales per day across all your stores on the settings overview.
 - Production can send real email: set `EMAIL_HOST_USER` and the `email_host_password` secret. Emails are printed until then.
@@ -30,7 +33,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A page for each product (`/dashboard/products/<id>`) with its details, stock, and a chart of its stock in and out. Everyone in the store can open it.
 - Products have an optional description.
 - Search the stock history by product, SKU, or receipt number.
-- Sign in with your username, email, or phone number, and choose in Security which of them work.
+- Sign in with your email. The sign-in, sign-up, and password pages show the logo.
 - Optional sign-in codes sent by text message, off by default. They need a phone number, added in Profile, and an SMS gateway (`SMS_GATEWAY_URL`, `SMS_GATEWAY_TOKEN`).
 - Signing out asks for confirmation.
 - Owners and managers can create more stores, switch between them, and add members to each. The Workspaces page lists your stores, and each has a page with its details and members.
@@ -61,6 +64,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Upgrading a database created before workspaces no longer crashes `seed_data` on a duplicate barcode: existing products, sales, and staff move into one shared workspace, and accounts that predate email verification stay able to sign in.
 
 ### Changed
+- Get Started replaces the Sign in and Create account buttons. It opens the sign-in page, which links to creating an account.
+- The app's colors are now the logo's navy and green instead of teal.
 - Signing in and creating an account open the dashboard instead of the home page.
 - Buttons show a spinner next to their text while they save, send, or export.
 - Days start at midnight in Addis Ababa instead of 03:00 (`TIME_ZONE`), in sales totals, charts, and date filters.
