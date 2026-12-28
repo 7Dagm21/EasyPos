@@ -1,15 +1,17 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link, useLocation } from "@tanstack/react-router";
+import { useLocation } from "@tanstack/react-router";
 import { WifiOff } from "lucide-react";
 import type { ReactNode } from "react";
 import { useAuth } from "@/auth/AuthContext";
-import { Brand } from "@/components/brand";
 import { Container } from "@/components/container";
+import { HeroBackground } from "@/components/hero-background";
 import { healthQueryOptions } from "@/lib/health";
-import { profileQueryOptions, useSessionSync } from "@/routes/settings/-queries";
+import { useSessionSync } from "@/routes/settings/-queries";
 import { AppHeader } from "./app-header";
 import { DashboardSidebar, SettingsSidebar } from "./app-sidebar";
 import { CreateStore } from "./create-store";
+import { isPublicPage } from "./navigation";
+import { SiteFooter } from "./site-footer";
 
 function OfflineBanner() {
   const { isError } = useQuery({
@@ -31,34 +33,19 @@ function OfflineBanner() {
   );
 }
 
-function AppFooter() {
-  const { data: profile } = useQuery(profileQueryOptions());
-  return (
-    <footer className="border-t bg-card text-sm text-muted-foreground print:hidden">
-      <Container className="flex flex-wrap justify-between gap-x-6 gap-y-1 py-4">
-        <span>{profile?.workspace?.name}</span>
-        <span className="flex gap-4">
-          <Link to="/help" className="underline-offset-4 hover:text-foreground hover:underline">
-            Help
-          </Link>
-          EasyPOS {new Date().getFullYear()}
-        </span>
-      </Container>
-    </footer>
-  );
-}
-
 /** Header, page, and footer for every signed-in page. The dashboard and settings add a sidebar. */
 export function AppLayout({ children }: { children: ReactNode }) {
-  const area = useLocation({ select: ({ pathname }) => pathname.split("/")[1] });
+  const pathname = useLocation({ select: (location) => location.pathname });
+  const area = pathname.split("/")[1];
   const isSettings = area === "settings";
   const { user } = useAuth();
   useSessionSync();
 
   // Every other page needs a store, so don't open it for someone removed from theirs.
-  const needsStore = !user?.role && !isSettings;
+  const needsStore = !user?.role && !isSettings && !isPublicPage(pathname);
   return (
-    <div className="flex min-h-svh flex-col">
+    <div className="relative isolate flex min-h-svh flex-col">
+      <HeroBackground className="h-80 opacity-60" />
       <AppHeader />
       <OfflineBanner />
       <Container
@@ -69,21 +56,33 @@ export function AppLayout({ children }: { children: ReactNode }) {
         {area === "dashboard" && !needsStore && <DashboardSidebar />}
         <main className="min-w-0 flex-1">{needsStore ? <CreateStore /> : children}</main>
       </Container>
-      <AppFooter />
+      <SiteFooter />
     </div>
   );
 }
 
-/** Centered layout for sign-in, registration, and password pages. */
-export function AuthLayout({ children }: { children: ReactNode }) {
+/** For the sign-in pages, and the product pages while signed out. */
+export function PublicLayout({ children }: { children: ReactNode }) {
   return (
-    <main className="min-h-svh py-10">
-      <Container>
-        <div className="flex justify-center">
-          <Brand />
-        </div>
-        {children}
+    <div className="relative isolate flex min-h-svh flex-col">
+      <HeroBackground className="h-160" />
+      <AppHeader />
+      <OfflineBanner />
+      <Container className="flex-1 py-6 lg:py-8">
+        <main>{children}</main>
       </Container>
-    </main>
+      <SiteFooter />
+    </div>
+  );
+}
+
+/** For the homepage, about, and products pages, signed in or not. */
+export function FullWidthLayout({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex min-h-svh flex-col">
+      <AppHeader />
+      <main className="flex-1">{children}</main>
+      <SiteFooter />
+    </div>
   );
 }

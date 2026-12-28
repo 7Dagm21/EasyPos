@@ -18,7 +18,7 @@ export function PhoneCard({ profile }: { profile: Profile }) {
       <CardHeader>
         <CardTitle>Phone number</CardTitle>
         <CardDescription>
-          {phone ?? "Add a number to sign in with it or to turn on sign-in codes."}
+          {phone ?? "Add a number to turn on sign-in codes."}
         </CardDescription>
       </CardHeader>
       <CardContent>

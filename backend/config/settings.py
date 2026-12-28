@@ -194,6 +194,7 @@ REST_FRAMEWORK = {
         "password_reset": "5/hour",
         "auth_public": "60/min",
         "auth_account": "10/min",
+        "newsletter": "10/hour",
         "uploads": "200/hour",
     },
     # Trust only the address added by our own Nginx, not ones the client puts in the header.

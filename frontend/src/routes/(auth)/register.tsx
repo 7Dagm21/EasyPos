@@ -23,7 +23,7 @@ function RegisterPage() {
     initialValues: { full_name: "", username: "", email: "", password: "", password_confirm: "" },
     onSubmit: async (input) => {
       await register.mutateAsync(input);
-      await navigate({ to: "/" });
+      await navigate({ to: "/dashboard" });
     },
   });
 
@@ -52,7 +52,7 @@ function RegisterPage() {
           {...form.field("email")}
           type="email"
           label="Email"
-          hint="Used to reset your password if you forget it."
+          hint="You sign in with it, and use it to reset your password."
           autoComplete="email"
         />
         <PasswordField

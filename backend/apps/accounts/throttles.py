@@ -59,6 +59,12 @@ class PublicAuthThrottle(SimpleRateThrottle):
         return self.cache_format % {"scope": self.scope, "ident": self.get_ident(request)}
 
 
+class NewsletterThrottle(PublicAuthThrottle):
+    """Keeps anyone from filling the list with other people's addresses."""
+
+    scope = "newsletter"
+
+
 class AccountThrottle(SimpleRateThrottle):
     """Per user, for actions that check a password or code while signed in."""
 

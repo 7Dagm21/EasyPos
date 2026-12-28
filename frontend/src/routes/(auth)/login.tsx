@@ -1,8 +1,7 @@
 import { createFileRoute, Link, redirect, useLocation, useNavigate } from "@tanstack/react-router";
-import { type ComponentProps, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "@/auth/AuthContext";
 import { CodeForm } from "@/components/code-form";
-import { FilterChips } from "@/components/filter-chips";
 import { FormField } from "@/components/form-field";
 import { FormStatus } from "@/components/form-status";
 import { PasswordField } from "@/components/password-field";
@@ -10,8 +9,8 @@ import { Button } from "@/components/ui/button";
 import { useForm } from "@/lib/use-form";
 import { AUTH_LINK_CLASS, AuthCard } from "./-components/auth-card";
 import { useLogin, useLoginWithCode, useResendLoginCode } from "./-queries";
-import { loginSchemas, loginSearchSchema } from "./-schema";
-import type { LoginChallenge, LoginMethod } from "./-type";
+import { loginSchema, loginSearchSchema } from "./-schema";
+import type { LoginChallenge } from "./-type";
 
 export const Route = createFileRoute("/(auth)/login")({
   validateSearch: loginSearchSchema,
@@ -23,18 +22,6 @@ export const Route = createFileRoute("/(auth)/login")({
   },
   component: LoginPage,
 });
-
-const METHODS = [
-  { value: "username", label: "Username" },
-  { value: "email", label: "Email" },
-  { value: "phone", label: "Phone" },
-] as const;
-
-const FIELDS: Record<LoginMethod, ComponentProps<"input"> & { label: string }> = {
-  username: { label: "Username", autoComplete: "username", autoCapitalize: "none" },
-  email: { label: "Email", type: "email", autoComplete: "email" },
-  phone: { label: "Phone number", type: "tel", autoComplete: "tel", placeholder: "0911223344" },
-};
 
 function LoginPage() {
   const { isAuthenticated } = useAuth();
@@ -57,10 +44,9 @@ function LoginPage() {
 
 function PasswordStep({ onChallenge }: { onChallenge: (challenge: LoginChallenge) => void }) {
   const notice = useLocation({ select: (location) => location.state.notice });
-  const [method, setMethod] = useState<LoginMethod>("username");
   const login = useLogin();
   const form = useForm({
-    schema: loginSchemas[method],
+    schema: loginSchema,
     initialValues: { username: "", password: "" },
     onSubmit: async (credentials) => {
       const result = await login.mutateAsync(credentials);
@@ -84,17 +70,13 @@ function PasswordStep({ onChallenge }: { onChallenge: (challenge: LoginChallenge
     >
       <form onSubmit={form.handleSubmit} className="space-y-4" noValidate>
         <FormStatus success={notice} />
-        <FilterChips
-          label="Sign in with"
-          options={METHODS}
-          value={method}
-          onChange={(value) => {
-            setMethod(value);
-            form.setValue("username", "");
-          }}
+        <FormField
+          {...form.field("username")}
+          type="email"
+          label="Email"
+          autoComplete="username"
+          autoFocus
         />
-        {/* A new key per method, so the browser offers the right saved values. */}
-        <FormField key={method} {...form.field("username")} {...FIELDS[method]} autoFocus />
         <PasswordField
           {...form.field("password")}
           label="Password"

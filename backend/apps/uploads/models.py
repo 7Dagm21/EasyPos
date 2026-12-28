@@ -92,7 +92,8 @@ class UploadedImage(models.Model):
 
     CLOUDINARY_FIELDS = ("asset_id", "public_id", "version", "format", "width", "height", "bytes")
     DISPLAY = {"width": 1200, "height": 1200, "crop": "limit"}
-    THUMBNAIL = {"width": 400, "height": 400, "crop": "limit"}  # Whole, never cut off.
+    # A square around the most interesting part, for pictures that aren't square already.
+    THUMBNAIL = {"width": 400, "height": 400, "crop": "fill", "gravity": "auto"}
 
     asset_id = models.CharField(
         max_length=64, unique=True, help_text="Cloudinary's own ID. It never changes."

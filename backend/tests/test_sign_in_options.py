@@ -80,7 +80,7 @@ class LoginMethodTests(SignInOptionsTestCase):
         data = {"username": identifier, "password": PASSWORD}
         self.send("post", "jwt/create/", data, status=status)
 
-    def test_only_enabled_methods_work(self) -> None:
+    def test_email_always_works_and_other_methods_only_when_enabled(self) -> None:
         self.login("owner")
         self.set_phone()
         tokens = self.login("0911 223 344")
@@ -90,14 +90,17 @@ class LoginMethodTests(SignInOptionsTestCase):
             user["login_methods"], {"username": False, "email": False, "phone": True}
         )
         self.sign_in("owner", status=401)
-        self.sign_in("owner@example.com", status=401)
+        self.sign_in("OWNER@example.com", status=200)
         self.sign_in(PHONE, status=200)
 
         self.use_token(tokens["access"])
-        self.send("patch", "login-methods/", {"email": True}, status=200)
-        self.sign_in("OWNER@example.com", status=200)
+        self.send("patch", "login-methods/", {"phone": False}, status=200)
+        self.sign_in(PHONE, status=401)
+        self.sign_in("owner@example.com", status=200)
 
     def test_one_usable_method_is_always_left(self) -> None:
+        self.owner.email = ""
+        self.owner.save()
         self.login("owner")
         off = {"username": False, "email": False}
         # The phone is turned on, but there is no number to sign in with.

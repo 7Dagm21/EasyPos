@@ -9,7 +9,7 @@ const OPTIONS: readonly {
   icon: LucideIcon;
   iconClass: string;
 }[] = [
-  { label: "All products", icon: Package, iconClass: "bg-primary/10 text-primary" },
+  { label: "All products", icon: Package, iconClass: "bg-primary text-brand" },
   {
     status: "in_stock",
     label: "In stock",
@@ -46,13 +46,13 @@ export function StockStatusCards({ products, value, onChange }: StockStatusCards
           type="button"
           aria-pressed={status === value}
           onClick={() => onChange(status)}
-          className="flex items-center gap-3 rounded-xl bg-card p-3 text-left ring-1 ring-foreground/10 outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-accent aria-pressed:ring-2 aria-pressed:ring-primary sm:p-4"
+          className="flex items-center gap-3 rounded-2xl bg-card p-3 text-left shadow-card ring-1 ring-primary/8 outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-accent aria-pressed:ring-2 aria-pressed:ring-primary sm:p-4"
         >
           <span
-            className={cn("hidden size-9 items-center justify-center rounded-lg sm:flex", iconClass)}
+            className={cn("hidden size-10 items-center justify-center rounded-xl sm:flex", iconClass)}
             aria-hidden="true"
           >
-            <Icon className="size-4.5" />
+            <Icon className="size-5" />
           </span>
           <span>
             <span className="block text-sm text-muted-foreground">{label}</span>

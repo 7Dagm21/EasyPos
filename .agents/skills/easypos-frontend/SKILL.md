@@ -28,7 +28,8 @@ frontend/
     └── routes/
         ├── __root.tsx       # Layout and auth guard (PUBLIC_PATHS)
         ├── -layout/         # Header, sidebars, footer (centered with components/container.tsx); navigation.ts lists pages and roles
-        ├── index.tsx        # Home: products only, no sidebar; its components live in -home/
+        ├── index.tsx        # Homepage, public; its sections and screenshots live in -home/
+        ├── products/        # /products: every store's products, public; /products/<id>: details page
         ├── help/            # /help: steps for common tasks; keep it in step with button names
         ├── dashboard/       # /dashboard/*: overview, checkout, receipts, shifts, reports, products, inventory
         └── <feature>/       # (auth), settings, dashboard/<page>

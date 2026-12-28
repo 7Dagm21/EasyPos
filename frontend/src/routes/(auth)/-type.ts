@@ -1,9 +1,8 @@
 import type { z } from "zod";
 import type { SentCode } from "@/components/code-form";
-import type { loginSchemas, registerSchema, resetPasswordSchema } from "./-schema";
+import type { loginSchema, registerSchema, resetPasswordSchema } from "./-schema";
 
-export type LoginMethod = keyof typeof loginSchemas;
-export type LoginInput = z.output<(typeof loginSchemas)[LoginMethod]>;
+export type LoginInput = z.output<typeof loginSchema>;
 export type RegisterInput = z.output<typeof registerSchema>;
 export type ResetPasswordInput = z.output<typeof resetPasswordSchema> & {
   uid: string;

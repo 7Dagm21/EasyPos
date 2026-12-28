@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
   canOpenPath,
   findPage,
+  isPublicPage,
   NAV_GROUPS,
   SETTINGS_GROUPS,
   visibleGroups,
@@ -39,6 +40,19 @@ describe("pages for each role", () => {
   test("someone without a store only sees their own account", () => {
     expect(labels(visibleGroups(SETTINGS_GROUPS, null))).toEqual(["Profile", "Security"]);
   });
+});
+
+describe("without signing in", () => {
+  test.each(["/", "/about", "/products", "/products/5"])("anyone can open %s", (path) => {
+    expect(isPublicPage(path)).toBe(true);
+  });
+
+  test.each(["/dashboard", "/dashboard/products/5", "/settings/profile", "/help", "/products-old", "/about-us"])(
+    "%s needs an account",
+    (path) => {
+      expect(isPublicPage(path)).toBe(false);
+    },
+  );
 });
 
 describe("opening an address directly", () => {

@@ -154,11 +154,14 @@ The layout follows section 5.2, not the reference screenshots. The screenshots a
 [ footer                                                      ]
 ```
 
-The top bar holds the logo, which links to the home page, the Dashboard tab, and the profile menu. The home page only shows products, with search and categories. Every page for running the store is under `/dashboard`, where the sidebar shows them as grouped vertical tabs. Account settings, opened from the profile menu, have their own tabs, without a border. On phones, the tabs become a scrolling row above the page.
+The top bar holds the logo, which links to the homepage, the Products, About, and Dashboard tabs, and the profile menu. The homepage presents EasyPOS to new visitors. The products page and each product's page are public too: they show every store's products, with a search box, filters for category and date added, and sorting. Search in the top bar leads to the search box. Signed-out visitors see Get Started in the top bar, which opens the sign-in page. Only the store's team can go on from a product to its checkout. Every page for running the store is under `/dashboard`, where the sidebar shows them as grouped vertical tabs. Account settings, opened from the profile menu, have their own tabs, without a border. On phones, the tabs become a scrolling row above the page.
 
 | Group | Tab | Route | Visible to |
 | :--- | :--- | :--- | :--- |
-| Logo | Home: the store's products, without a sidebar | `/` | Everyone |
+| Logo | Homepage: what EasyPOS does, and the newest products | `/` | Anyone, signed in or not |
+| About | What EasyPOS is and why it exists | `/about` | Anyone, signed in or not |
+| Products | Every store's products, without a sidebar | `/products` | Anyone, signed in or not |
+| | Product details, and its store with contact details | `/products/<id>` | Anyone, signed in or not |
 | Top bar | Dashboard | `/dashboard` | Everyone |
 | **Dashboard sidebar** | Overview | `/dashboard` | Everyone |
 | **Sell** | Point of sale | `/dashboard/checkout` | Everyone |
@@ -178,12 +181,12 @@ The top bar holds the logo, which links to the home page, the Dashboard tab, and
 
 - **Profile menu (top right):** name and email linking to the profile, then Account Settings (opens the first page the user may see), Workspaces, and Sign out.
 - **Above the sidebar:** the signed-in user's avatar, name, and email, linking to their profile. Phones use the profile menu instead.
-- **Footer:** store name, and a link to Help (`/help`).
+- **Footer:** the same on every page: links, a newsletter box, and social links. Signed in, it also has the store name and a link to Help (`/help`).
 - **Old routes:** `/settings/*` replaced `/profile` and `/workspace`. `/dashboard/receipts` and `/dashboard/reports` replaced `/dashboard/reconciliation`.
 - Show a link only when its page exists.
 
 ### 5.3 Theme
-- [x] Replace the neutral gray tokens in `frontend/src/index.css` with the new palette. Starting values: white top bar, primary teal `#0F766E`, very light teal `#E9F8F5` for the current tab, canvas `#F8F9FA`, card `#FFFFFF`, text `#1C2B2A`. Also set the matching `--ring`, and `--chart-*` tokens.
+- [x] Replace the neutral gray tokens in `frontend/src/index.css` with the new palette. Starting values: white top bar, primary teal `#0F766E`, very light teal `#E9F8F5` for the current tab, canvas `#F8F9FA`, card `#FFFFFF`, text `#1C2B2A`. Also set the matching `--ring`, and `--chart-*` tokens. (Later changed to the navy and green of the logo.)
 - [x] Add `success` and `warning` tokens so stock and shift labels stop using one-off colors.
 - [x] Use tokens only in components; no hard-coded colors.
 - [x] Light mode only.
@@ -236,13 +239,13 @@ These pages replace `profile.tsx` and `workspace.tsx`. Their API calls moved fro
 ## 6. Modules
 
 ### 6.1 Module 1 — Authentication and Accounts
-- [x] Sign-up, sign-in by username, email, or phone, optional sign-in codes by text message, sign-out with refresh-token blacklisting, and password reset.
+- [x] Sign-up, sign-in by email, optional sign-in codes by text message, sign-out with refresh-token blacklisting, and password reset.
 - [x] Protected pages: every route needs sign-in unless listed in `PUBLIC_PATHS`.
 - [x] Profile editing and password change.
 - [x] Private workspace, member management, and roles.
 - [x] Build the settings area (section 5.6), opened from the profile menu.
 - [x] Restyle the sign-in, registration, and password pages (section 5.7).
-- [x] Sign in with a username or email. No demo accounts or prefilled passwords.
+- [x] Sign in with an email. No demo accounts or prefilled passwords.
 - [x] Limits on password guessing, codes, and reset emails.
 - [x] A password change or reset signs out every other device; removing a member ends their sessions.
 - [x] A new email takes effect only after its code is confirmed, and never changes a member's role or store.

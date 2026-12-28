@@ -1,19 +1,25 @@
 """DRF ViewSets for EasyPOS catalog and inventory."""
 
+from datetime import timedelta
+
 from django.db.models import Count, F, Q, RestrictedError
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.pagination import PageNumberPagination
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
 from apps.accounts.permissions import IsWorkspaceManagerOrReadOnly, get_user_workspace
 from apps.inventory.models import Category, Product, StockMovement
 from apps.inventory.serializers import (
     BestSellerSerializer,
+    CatalogFiltersSerializer,
+    CatalogProductDetailsSerializer,
+    CatalogProductSerializer,
     CategorySerializer,
     DailyStockSerializer,
     InventoryAlertsResponseSerializer,
@@ -134,6 +140,92 @@ class ProductViewSet(viewsets.ModelViewSet):
     def perform_destroy(self, instance: Product) -> None:
         instance.is_active = False
         instance.save(update_fields=["is_active", "updated_at"])
+
+
+class CatalogPagination(PageNumberPagination):
+    page_size = 24
+
+
+class CatalogViewSet(viewsets.ReadOnlyModelViewSet):
+    """Every store's products on sale, for anyone, without signing in."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []  # So an expired token doesn't turn a visitor away.
+    pagination_class = CatalogPagination
+    SORTS = {
+        "newest": "-created_at",
+        "oldest": "created_at",
+        "updated": "-updated_at",
+        "price_low": "unit_price",
+        "price_high": "-unit_price",
+        "name": "name",
+    }
+    ADDED_DAYS = ("1", "7", "30")
+    lookup_value_regex = r"\d+"
+
+    def get_serializer_class(self):
+        if self.action == "retrieve":
+            return CatalogProductDetailsSerializer
+        return CatalogProductSerializer
+
+    def get_queryset(self):
+        queryset = Product.objects.public().with_details().select_related("workspace")
+        if self.action != "list":
+            return queryset
+        search = self.request.query_params.get("search", "").strip()
+        if search:
+            queryset = queryset.filter(
+                Q(name__icontains=search)
+                | Q(category__name__icontains=search)
+                | Q(workspace__name__icontains=search)
+            )
+        category = self.request.query_params.get("category", "").strip()
+        if category:
+            queryset = queryset.filter(category__name__iexact=category)
+        added = self.request.query_params.get("added", "")
+        if added in self.ADDED_DAYS:
+            first_day = timezone.localdate() - timedelta(days=int(added) - 1)
+            queryset = queryset.filter(created_at__date__gte=first_day)
+        sort = self.SORTS.get(self.request.query_params.get("sort", ""), self.SORTS["newest"])
+        # Then by ID, so products with the same price keep their place from page to page.
+        return self.in_chosen_store(queryset).order_by(sort, "-id")
+
+    def in_chosen_store(self, queryset):
+        store = self.request.query_params.get("store", "").strip()
+        if not store:
+            return queryset
+        return queryset.filter(workspace_id=int(store)) if store.isdecimal() else queryset.none()
+
+    @extend_schema(
+        parameters=[
+            OpenApiParameter("search", OpenApiTypes.STR, OpenApiParameter.QUERY, description="Filter by product, category, or store name"),
+            OpenApiParameter("store", OpenApiTypes.INT, OpenApiParameter.QUERY, description="Only this store's products"),
+            OpenApiParameter("category", OpenApiTypes.STR, OpenApiParameter.QUERY, description="Filter by category name"),
+            OpenApiParameter("added", OpenApiTypes.STR, OpenApiParameter.QUERY, enum=ADDED_DAYS, description="Only products added in the last days, including today"),
+            OpenApiParameter("sort", OpenApiTypes.STR, OpenApiParameter.QUERY, enum=list(SORTS), description="Order of the products, newest first by default"),
+        ]
+    )
+    def list(self, request, *args, **kwargs):
+        return super().list(request, *args, **kwargs)
+
+    @extend_schema(
+        responses=CatalogFiltersSerializer,
+        parameters=[
+            OpenApiParameter("store", OpenApiTypes.INT, OpenApiParameter.QUERY, description="Only this store's categories"),
+        ],
+    )
+    @action(detail=False, pagination_class=None)
+    def filters(self, request):
+        """The categories of the products on sale."""
+        products = self.in_chosen_store(Product.objects.public())
+        names = products.values_list("category__name", flat=True).distinct()
+        # Stores name their own categories, so "Food" and "food" are the same choice here.
+        categories = {name.casefold(): name for name in names}
+        return Response(
+            CatalogFiltersSerializer(
+                {"categories": [categories[key] for key in sorted(categories)]}
+            ).data
+        )
 
 
 class StockMovementPagination(PageNumberPagination):

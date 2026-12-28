@@ -10,7 +10,7 @@ from django.db import IntegrityError
 from django.test import override_settings
 from django.utils import timezone
 
-from apps.accounts.models import EmailOTP
+from apps.accounts.models import EmailOTP, NewsletterSubscriber
 from tests.helpers import NEW_PASSWORD, PASSWORD, AccountTestCase, last_code, search
 
 User = get_user_model()
@@ -150,6 +150,29 @@ class PasswordResetTests(AccountTestCase):
     def test_unknown_email_gets_the_same_answer_and_no_email(self) -> None:
         self.send("post", "forgot-password/", {"email": "nobody@example.com"}, status=204)
         self.assertEqual(mail.outbox, [])
+
+
+class NewsletterTests(AccountTestCase):
+    def subscribe(self, email: str, *, status: int = 204):
+        return self.send("post", "newsletter/", {"email": email}, status=status)
+
+    def test_anyone_can_subscribe_and_twice_is_the_same(self) -> None:
+        self.subscribe("Hana@Example.com")
+        self.subscribe("hana@example.com")
+        self.assertEqual(
+            list(NewsletterSubscriber.objects.values_list("email", flat=True)),
+            ["hana@example.com"],
+        )
+
+    def test_the_address_must_be_an_email(self) -> None:
+        self.assertIn("email", self.subscribe("hana", status=400).data)
+        self.assertFalse(NewsletterSubscriber.objects.exists())
+
+    def test_requests_are_limited(self) -> None:
+        for number in range(10):
+            self.subscribe(f"person{number}@example.com")
+        self.subscribe("one.more@example.com", status=429)
+        self.assertEqual(NewsletterSubscriber.objects.count(), 10)
 
 
 class RequestLimitTests(AccountTestCase):

@@ -29,6 +29,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from apps.accounts.exceptions import OTPError
 from apps.accounts.models import (
     EmailOTP,
+    NewsletterSubscriber,
     PhoneOTP,
     UserProfile,
     Workspace,
@@ -85,18 +86,26 @@ class NewEmailField(serializers.EmailField):
         return value
 
 
-class NewPhoneField(serializers.CharField):
-    """A phone number no other account uses, stored like +251911223344. Blank means none."""
+class PhoneField(serializers.CharField):
+    """A phone number, stored like +251911223344. It can be blank."""
 
     def __init__(self, **kwargs):
         super().__init__(allow_blank=True, max_length=30, **kwargs)
 
     def run_validation(self, data=serializers.empty):
         value = normalize_phone(super().run_validation(data))
+        if value and not re.fullmatch(r"\+[1-9]\d{7,14}", value):
+            raise serializers.ValidationError("Enter a phone number, such as 0911223344.")
+        return value
+
+
+class NewPhoneField(PhoneField):
+    """A phone number no other account uses. Blank means none."""
+
+    def run_validation(self, data=serializers.empty):
+        value = super().run_validation(data)
         if not value:
             return None
-        if not re.fullmatch(r"\+[1-9]\d{7,14}", value):
-            raise serializers.ValidationError("Enter a phone number, such as 0911223344.")
         if other_users(self).filter(profile__phone=value).exists():
             raise serializers.ValidationError("Another account already uses this phone number.")
         return value
@@ -250,7 +259,7 @@ class LoginMethodsSerializer(serializers.ModelSerializer):
         enabled = {name: attrs.get(name, getattr(profile, name)) for name in self.SOURCES}
         if not (
             enabled["login_with_username"]
-            or (enabled["login_with_email"] and profile.user.email)
+            or profile.user.email
             or (enabled["login_with_phone"] and profile.phone)
         ):
             raise serializers.ValidationError(
@@ -308,9 +317,7 @@ class PhoneSerializer(CurrentPasswordSerializer):
 
     def validate_phone(self, phone: str | None) -> str | None:
         profile = own_profile(self.context["request"].user)
-        only_phone = not profile.login_with_username and not (
-            profile.login_with_email and profile.user.email
-        )
+        only_phone = not profile.login_with_username and not profile.user.email
         if phone is None and only_phone:
             raise serializers.ValidationError(
                 "You sign in with your phone. Turn on another way to sign in first."
@@ -459,6 +466,15 @@ class ForgotPasswordSerializer(serializers.Serializer):
         )
 
 
+class NewsletterSerializer(serializers.Serializer):
+    """Subscribing twice is fine and changes nothing."""
+
+    email = serializers.EmailField(max_length=254)
+
+    def save(self, **kwargs) -> None:
+        NewsletterSubscriber.objects.get_or_create(email=self.validated_data["email"].lower())
+
+
 class PasswordResetSerializer(serializers.Serializer):
     """Changing the password also ends every session; see CHECK_REVOKE_TOKEN in settings."""
 
@@ -507,12 +523,13 @@ def sign_in(user) -> dict:
 
 
 class LoginSerializer(TokenObtainPairSerializer):
-    """Sign in with a username, email, or phone number, whichever the user left turned on.
+    """Sign in with an email, which always works and is all the sign-in page offers.
 
+    A username or phone number also works through the API, unless the user turned it off.
     Responds with the tokens and the user, or with a challenge when a code is needed too.
     """
 
-    default_error_messages = {"no_active_account": "Wrong sign-in details or password."}
+    default_error_messages = {"no_active_account": "Wrong email or password."}
 
     def validate(self, attrs: dict) -> dict:
         attrs[self.username_field] = self._find_username(attrs[self.username_field])
@@ -548,9 +565,10 @@ class LoginSerializer(TokenObtainPairSerializer):
             ("profile__phone", normalize_phone(identifier), "phone"),
         )
         for lookup, value, method in lookups:
-            matches = User.objects.filter(**{lookup: value}).exclude(
-                **{f"profile__login_with_{method}": False}
-            )[:2]
+            matches = User.objects.filter(**{lookup: value})
+            if method != "email":
+                matches = matches.exclude(**{f"profile__login_with_{method}": False})
+            matches = matches[:2]
             if len(matches) == 1:
                 return matches[0].get_username()
         return ""
@@ -641,6 +659,11 @@ class WorkspaceSerializer(serializers.ModelSerializer):
     description = serializers.CharField(
         source="workspace.description", required=False, allow_blank=True
     )
+    phone = PhoneField(source="workspace.phone", required=False)
+    email = serializers.EmailField(source="workspace.email", required=False, allow_blank=True)
+    address = serializers.CharField(
+        source="workspace.address", required=False, allow_blank=True, max_length=255
+    )
     owner_name = serializers.SerializerMethodField()
     member_count = serializers.IntegerField(source="workspace.memberships.count", read_only=True)
     is_open = serializers.SerializerMethodField()
@@ -652,6 +675,9 @@ class WorkspaceSerializer(serializers.ModelSerializer):
             "id",
             "name",
             "description",
+            "phone",
+            "email",
+            "address",
             "owner_name",
             "role",
             "member_count",

@@ -3,7 +3,6 @@ import type { SentCode } from "@/components/code-form";
 import { apiFetch } from "@/lib/api-client";
 import type {
   EmailInput,
-  LoginMethods,
   Member,
   MemberDetailsInput,
   MemberHistoryPage,
@@ -48,13 +47,6 @@ export function cancelEmailChange(): Promise<Profile> {
 
 export function updatePhone(input: PhoneInput): Promise<Profile> {
   return apiFetch<Profile>("/auth/phone/", { method: "POST", body: JSON.stringify(input) });
-}
-
-export function updateLoginMethods(input: Partial<LoginMethods>): Promise<Profile> {
-  return apiFetch<Profile>("/auth/login-methods/", {
-    method: "PATCH",
-    body: JSON.stringify(input),
-  });
 }
 
 /** Texts a code to the user's phone. Confirming it turns sign-in codes on. */
