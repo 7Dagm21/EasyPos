@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Changing your email needs your password. Members' passwords follow the same rules as everyone else's, instead of a 4-character minimum.
 
 ### Added
+- SCM release documentation for `EPOS-BL-001`: `docs/requirements/SRS.md` (`EPOS-SRS-001`), `docs/design/SAD.md` (`EPOS-SAD-001`), and `releases/EPOS-BL-001/baseline_manifest.md`.
 - A homepage (`/`) with close-ups of the app that shows what EasyPOS does, how to start, and the newest products. It ends with a footer of links, which every page now shares.
 - An about page (`/about`), open to everyone.
 - A newsletter box in the footer (`POST /api/auth/newsletter/`). Addresses are saved and listed in Django admin; no newsletter is sent yet.
