@@ -4,8 +4,11 @@ import { cn } from "cn";
 import { ArrowLeft, LayoutDashboard } from "lucide-react";
 import { type ReactNode, useEffect, useRef } from "react";
 import { useAuth } from "@/auth/AuthContext";
+import { canManageStore } from "@/auth/roles";
 import { UserHandle } from "@/components/user-handle";
 import { inventoryAlertsQueryOptions } from "@/routes/dashboard/inventory/-queries";
+import { unreadNotificationCountQueryOptions } from "@/routes/dashboard/notifications/-queries";
+import { profileQueryOptions } from "@/routes/settings/-queries";
 import {
   findPage,
   NAV_GROUPS,
@@ -89,8 +92,18 @@ function SidebarTabs({ label, groups, badges, children }: SidebarTabsProps) {
 }
 
 export function DashboardSidebar() {
+  const { user } = useAuth();
+  const isManager = canManageStore(user);
+  const { data: profile } = useQuery({
+    ...profileQueryOptions(),
+    enabled: isManager,
+  });
   const { data: alerts } = useQuery(inventoryAlertsQueryOptions());
+  const { data: unreadData } = useQuery(
+    unreadNotificationCountQueryOptions(isManager, profile?.workspace?.id ?? null),
+  );
   const restockCount = alerts ? alerts.counts.low_stock + alerts.counts.sold_out : 0;
+  const unreadCount = unreadData?.unread_count ?? 0;
 
   return (
     <SidebarTabs
@@ -101,6 +114,12 @@ export function DashboardSidebar() {
           <span className="text-sm font-normal text-warning tabular-nums group-aria-[current=page]/tab:text-primary-foreground md:ml-auto">
             <span aria-hidden="true">{restockCount} low</span>
             <span className="sr-only">{restockCount} products need restocking</span>
+          </span>
+        ),
+        "/dashboard/notifications": unreadCount > 0 && (
+          <span className="text-sm font-normal text-destructive tabular-nums group-aria-[current=page]/tab:text-primary-foreground md:ml-auto">
+            <span aria-hidden="true">{unreadCount > 99 ? "99+" : unreadCount}</span>
+            <span className="sr-only">{unreadCount} unread notifications</span>
           </span>
         ),
       }}

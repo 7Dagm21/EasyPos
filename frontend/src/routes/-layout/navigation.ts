@@ -1,6 +1,7 @@
 import {
   Archive,
   Banknote,
+  Bell,
   Boxes,
   ChartColumn,
   FolderOpen,
@@ -30,6 +31,7 @@ export interface NavPage {
     | "/dashboard/products/categories"
     | "/dashboard/products/archived"
     | "/dashboard/inventory"
+    | "/dashboard/notifications"
     | "/settings/profile"
     | "/settings/security"
     | "/settings/overview"
@@ -87,6 +89,17 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         to: "/dashboard/products/archived",
         label: "Archived products",
         icon: Archive,
+        roles: MANAGERS,
+      },
+    ],
+  },
+  {
+    label: "Alerts",
+    pages: [
+      {
+        to: "/dashboard/notifications",
+        label: "Notifications",
+        icon: Bell,
         roles: MANAGERS,
       },
     ],

@@ -11,6 +11,7 @@ export const queryKeys = {
   sales: ["sales"],
   reconciliation: ["reconciliation"],
   shifts: ["shifts"],
+  notifications: ["notifications"],
   profile: ["profile"],
   workspaces: ["workspaces"],
   members: ["members"],
@@ -24,5 +25,6 @@ export async function invalidateStockData(queryClient: QueryClient): Promise<voi
     queryClient.invalidateQueries({ queryKey: queryKeys.categories }),
     queryClient.invalidateQueries({ queryKey: queryKeys.inventory }),
     queryClient.invalidateQueries({ queryKey: queryKeys.reconciliation }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.notifications }),
   ]);
 }
