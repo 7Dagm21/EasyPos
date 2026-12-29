@@ -8,6 +8,8 @@ from django.db.models import Count, Q, Sum
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
+from apps.notifications.models import Notification
+
 
 class CashierShiftQuerySet(models.QuerySet):
     def open_for(self, workspace, cashier) -> "CashierShiftQuerySet":
@@ -48,6 +50,19 @@ class CashierShiftManager(models.Manager.from_queryset(CashierShiftQuerySet)):
         shift.notes = notes
         shift.closed_at = timezone.now()
         shift.save()
+        variance = shift.variance
+        if variance is not None and variance != Decimal("0.00"):
+            direction = "short" if variance < 0 else "over"
+            Notification.objects.publish(
+                workspace=workspace,
+                kind=Notification.KIND_SHIFT_VARIANCE,
+                key=f"shift_variance:{shift.pk}",
+                title=f"Shift variance ({direction}): {cashier.username}",
+                message=(
+                    f"{cashier.username} closed a shift with {variance:+.2f} ETB variance "
+                    f"(expected {shift.expected_cash:.2f} ETB, counted {shift.counted_cash:.2f} ETB)."
+                ),
+            )
         return shift
 
 
