@@ -4,6 +4,7 @@ import { useAuth } from "@/auth/AuthContext";
 import { Brand } from "@/components/brand";
 import { Container } from "@/components/container";
 import { Button } from "@/components/ui/button";
+import { NotificationBell } from "./notification-bell";
 import { ProductSearchLink } from "./product-search-link";
 import { UserMenu } from "./user-menu";
 
@@ -50,6 +51,7 @@ export function AppHeader() {
                 Dashboard
               </Link>
             </nav>
+            <NotificationBell />
             <UserMenu />
           </div>
         ) : (

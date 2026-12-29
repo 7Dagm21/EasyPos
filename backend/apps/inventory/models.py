@@ -10,6 +10,7 @@ from django.utils import timezone
 from django.utils.text import slugify
 from rest_framework.exceptions import ValidationError
 
+from apps.notifications.models import Notification
 from apps.uploads.models import UploadedImage
 
 
@@ -225,6 +226,24 @@ class StockMovementManager(models.Manager["StockMovement"]):
             performed_by=user,
         )
 
+    def _publish_low_stock(self, movement: "StockMovement") -> None:
+        """Publish an alert when a saved movement crosses at or below the threshold."""
+        if movement.pk is None:
+            return
+        product = movement.product
+        threshold = product.low_stock_threshold
+        if movement.stock_before > threshold >= movement.stock_after:
+            Notification.objects.publish(
+                workspace=product.workspace,
+                kind=Notification.KIND_LOW_STOCK,
+                key=f"low_stock:{movement.pk}",
+                title=f"Low stock: {product.name}",
+                message=(
+                    f"{product.name} ({product.sku}) dropped from {movement.stock_before} "
+                    f"to {movement.stock_after} units (threshold: {threshold})."
+                ),
+            )
+
     @transaction.atomic
     def adjust(
         self,
@@ -255,13 +274,14 @@ class StockMovementManager(models.Manager["StockMovement"]):
             )
         movement = self._change(product, delta, performed_by=user, **details)
         movement.save()
+        self._publish_low_stock(movement)
         return movement
 
     def record_sale(
         self, products: dict[str, Product], quantities: dict[str, int], user, receipt_number: str
     ) -> None:
         """Take sold units off products locked by the caller, both given by SKU."""
-        self.bulk_create(
+        movements = self.bulk_create(
             self._change(
                 products[sku],
                 -quantity,
@@ -272,6 +292,8 @@ class StockMovementManager(models.Manager["StockMovement"]):
             )
             for sku, quantity in quantities.items()
         )
+        for movement in movements:
+            self._publish_low_stock(movement)
 
     def best_sellers(self, workspace, days: int, limit: int) -> list[dict]:
         """The active products that sold the most units over `days`, including today."""

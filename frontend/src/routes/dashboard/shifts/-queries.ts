@@ -35,6 +35,10 @@ export function useCloseShift() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: closeShift,
-    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.shifts }),
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.shifts }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.notifications }),
+      ]),
   });
 }

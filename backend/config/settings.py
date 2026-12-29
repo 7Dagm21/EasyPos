@@ -52,6 +52,7 @@ INSTALLED_APPS = [
     "apps.sales",
     "apps.reconciliation",
     "apps.uploads",
+    "apps.notifications",
 ]
 
 MIDDLEWARE = [

@@ -61,6 +61,7 @@ describe("opening an address directly", () => {
     "/dashboard/products/categories",
     "/dashboard/products/categories/new",
     "/dashboard/products/archived",
+    "/dashboard/notifications",
     "/settings/team/5",
     "/settings/roles",
   ])("a cashier can't open %s", (path) => {
