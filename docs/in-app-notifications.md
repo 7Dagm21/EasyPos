@@ -100,29 +100,11 @@ erDiagram
 
 ## 6. UML Component (Ball-and-Socket) Diagram
 
-```mermaid
-flowchart LR
-    subgraph Frontend["EasyPOS Frontend (React + TS)"]
-        Bell["NotificationBell"]
-        Page["NotificationsPage"]
-        Hooks["notifications/-queries & -api"]
-        Bell --> Hooks
-        Page --> Hooks
-    end
+![EasyPOS Notifications UML Component Diagram](./notifications-component.svg)
 
-    subgraph Backend["EasyPOS Backend (Django + DRF)"]
-        Inv["Inventory Component\n(StockMovementManager)"]
-        Rec["Reconciliation Component\n(CashierShiftManager)"]
-        Notif["Notifications Component\n(apps.notifications)"]
-        Acc["Accounts Component\n(WorkspaceMembership & RBAC)"]
-
-        Inv -->|"requires: publish()"| Notif
-        Rec -->|"requires: publish()"| Notif
-        Notif -->|"requires: WorkspaceMembership,\nIsWorkspaceManager"| Acc
-    end
-
-    Hooks -->|"HTTP /api/notifications/"| Notif
-```
+- **Notifications** provides `INotify` (ball); **Inventory** and **Reconciliation** require it (socket).
+- **Notifications** provides `INotificationAPI` (ball); **Web Client** requires it (socket).
+- **Accounts** provides `IAccess` (ball); **Notifications** requires it (socket).
 
 ---
 
